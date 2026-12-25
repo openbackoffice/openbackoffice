@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["src"],
+  "//": [
+    "Tests are excluded from the APP typecheck, not from typechecking (23-C).",
+    "`build` is `tsc && vite build`, so anything tsc sees can break a deploy.",
+    "The first test file reads index.css through node:fs — legitimate for a test",
+    "and impossible for the app, and without @types/node it pulled 40 errors out",
+    "of vite's own .d.ts. Vitest compiles these itself with its own environment;",
+    "adding @types/node to the app instead would let application code import",
+    "node builtins that do not exist in a browser."
+  ],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+}

@@ -1,0 +1,20 @@
+# sovereign-filing@<instance>.service: one filing run of one ERP instance.
+# Started every minute by sovereign-filing@<instance>.timer; ends at once when
+# no document is waiting, which is nearly always.
+#
+# Installed VERBATIM by services/filing/timer-install.sh, so `filing status`
+# can compare it byte for byte with the repository. What belongs to one
+# instance (its user, its directory, this checkout) is in the drop-in
+# sovereign-filing@<instance>.service.d/50-instance.conf.
+
+[Unit]
+Description=sovereign-server filing of instance %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0022
+# User=, Group=, Environment=SOVEREIGN_CHECKOUT=... SOVEREIGN_INSTANCE=... : drop-in.
+ExecStart=/bin/bash ${SOVEREIGN_CHECKOUT}/install.sh filing run ${SOVEREIGN_INSTANCE}
+TimeoutStartSec=30min

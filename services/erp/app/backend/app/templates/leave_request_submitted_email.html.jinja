@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 14px; }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 18px; color: #222; margin-bottom: 16px; }
+    p { line-height: 1.6; margin-bottom: 16px; }
+    .detail { background: #f7f7f5; border-radius: 8px; padding: 14px 18px; margin-bottom: 16px; }
+    .detail td { padding: 3px 12px 3px 0; font-size: 13px; color: #444; }
+    .detail td:first-child { color: #888; }
+    .warning { background: #fdf6ec; border-left: 3px solid #d9a03f; padding: 8px 12px; font-size: 13px; color: #7a5a1e; margin-bottom: 16px; }
+    .button {
+        display: inline-block; background: #b87333; color: #ffffff !important;
+        text-decoration: none; padding: 10px 20px; border-radius: 6px;
+        font-weight: 600; font-size: 14px;
+    }
+    .footer { font-size: 12px; color: #999; margin-top: 32px; border-top: 1px solid #eee; padding-top: 16px; }
+</style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>New leave request</h1>
+        <p>Hi {{ recipient_name }},</p>
+        <p><strong>{{ employee_name }}</strong> ({{ tenant_display_name }}) has filed a leave request via their self-service link:</p>
+        <div class="detail">
+            <table>
+                <tr><td>Type</td><td>{{ leave_type_name }}</td></tr>
+                <tr><td>From</td><td>{{ start_date.strftime('%d.%m.%Y') }}</td></tr>
+                <tr><td>To</td><td>{{ end_date.strftime('%d.%m.%Y') }}</td></tr>
+                <tr><td>Working days</td><td>{{ workdays }}</td></tr>
+            </table>
+        </div>
+        {% for warning in warnings %}
+        <div class="warning">&#9888; This request {{ warning }}.</div>
+        {% endfor %}
+        <p><a class="button" href="{{ approvals_link }}">Open approval queue</a></p>
+        <div class="footer">OpenBackoffice</div>
+    </div>
+</body>
+</html>

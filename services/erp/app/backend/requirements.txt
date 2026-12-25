@@ -1,0 +1,77 @@
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+sqlmodel==0.0.19
+asyncpg==0.29.0
+alembic==1.13.1
+pydantic[email]==2.7.1
+pydantic-settings==2.2.1
+python-jose[cryptography]==3.5.0
+bcrypt==4.2.1
+python-multipart==0.0.32
+httpx==0.27.0
+weasyprint==62.3
+pydyf==0.10.0
+jinja2==3.1.6
+
+# Calendar aggregation (Session 2.9): Google Calendar ICS parsing + recurrence
+# expansion, ZA public holidays (static/offline, no external API).
+icalendar==7.2.0
+recurring-ical-events==3.8.2
+holidays==0.99
+
+# Mail module (Session 7): periodic IMAP poll inside the app process —
+# scope-sync decision 2026-07-23 (APScheduler over threading.Timer/Celery).
+apscheduler==3.10.4
+
+# Session 18: Fernet for the stored mailbox passwords (app/core/secrets.py).
+# Already present transitively via python-jose[cryptography]; pinned as a DIRECT
+# dependency now that our own code imports it — a transitive pin is one
+# dependency bump away from disappearing.
+cryptography==49.0.0
+
+# TOTP second factor (Session SEC-2FA): pyotp implements RFC 6238, qrcode
+# renders the otpauth:// URI as an SVG server-side — no frontend QR dependency,
+# and the secret never travels anywhere the JSON response wasn't already going.
+# Both are pure wheels. qrcode WITHOUT the [pil] extra on purpose: SVG output
+# needs no raster library, and pillow is a system-package magnet.
+pyotp==2.9.0
+qrcode==7.4.2
+
+# Renders PDF pages to PNG for the incoming-invoice scanner (Session 15): the
+# OpenAI-compatible dialect carries images, not documents, so a PDF has to be
+# rasterised before it can be read. A pure wheel — no system package, nothing to
+# reinstall by hand after an image rebuild.
+pymupdf==1.24.10
+
+# Shrinks uploaded logos (NI-2): a 1947×1080 JPEG put 108 KB into every invoice
+# PDF, 600 px puts ~18 KB. Already in the image transitively through weasyprint
+# (the same version) — pinned as a DIRECT dependency now that our own code
+# imports it, for the reason cryptography is pinned above.
+pillow==13.0.0
+
+# The rentals export as a real spreadsheet (RENT-FIN-2 walk-through): a CSV
+# opens unformatted, with several stays crammed into one cell. Pure Python, no
+# dependencies, write-only (nothing in the app reads xlsx).
+XlsxWriter==3.3.5
+
+# Meeting recorder (MEET-1): local speech-to-text. CTranslate2 on the CPU, int8,
+# model `medium` — measured on the bot in step 0 (10 min: 107 s, 2.7 GB peak).
+# The weights are NOT downloaded by the image: production mounts the box's
+# Hugging Face cache read-only and resolves the model as a directory
+# (`meeting_hf_cache_path`). Brings PyAV, which decodes the browser's
+# webm/opus and mp4/aac without a system ffmpeg.
+faster-whisper==1.2.1
+# MEET-2: who spoke when. ONNX runtime only (no torch, no Hugging Face login),
+# Apache-2.0. Measured on the bot: 52 minutes in ~3 minutes, 1.5 GB peak. The
+# two models are fetched at image build with pinned checksums
+# (scripts/fetch_meeting_models.py), not at run time.
+sherpa-onnx==1.13.8
+sherpa-onnx-core==1.13.8
+
+# dev / test
+pytest==8.2.0
+pytest-asyncio==0.23.6
+# PDF text extraction in the 4e generator tests — was a manual container
+# install and vanished on the S7 image rebuild (documented compose lesson);
+# pinned here so builds carry it.
+pypdf==7.4.2

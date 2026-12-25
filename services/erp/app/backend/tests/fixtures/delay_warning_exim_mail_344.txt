@@ -1,0 +1,17 @@
+This message was created automatically by mail delivery software.
+A message that you sent has not yet been delivered to one or more of its
+recipients after more than 24 hours on the queue on se-filter03.mx.example.
+
+The message identifier is:     1aBcDe-000000-A1
+The subject of the message is: News from the lodge, and a gift for you. / Neues aus der Lodge, und ein
+ Geschenk =?utf-8?q?f=C3=BCr?= dich
+The date of the message is:    Mon, 05 Oct 2026 10:00:00 +0000
+
+The address to which the message has not yet been delivered is:
+
+  reader@example.org
+
+No action is required on your part. Delivery attempts will continue for
+some time, and this warning may be repeated at intervals if the message
+remains undelivered. Eventually the mail delivery software will give up,
+and when that happens, the message will be returned to you.

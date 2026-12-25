@@ -1,0 +1,15 @@
+<!-- Favicon: the heart of the "Herzensprojekt" (the operator 2026-07-25).
+     Replaces the bronze-plate version, which read as a brown smudge at 16px —
+     a mid-tone plate under a cream mark leaves almost no contrast at tab size.
+     This one is a pure red heart on transparent: the shape itself carries the
+     silhouette, so it stays crisp on light AND dark browser chrome. Drawn as a
+     path rather than the ❤ emoji, which the OS substitutes with whatever font
+     it likes and renders as mush at small sizes.
+     Red is #e11d2f — deliberately outside the tenant palette, because the tab
+     icon is the app's identity, not the active company's. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path
+    fill="#e11d2f"
+    d="M16 28.2c-.55 0-1.08-.19-1.5-.5C10.32 24.5 2.8 19.05 2.8 12.05A7.25 7.25 0 0 1 16 7.9a7.25 7.25 0 0 1 13.2 4.15c0 7-7.52 12.45-11.7 15.65-.42.31-.95.5-1.5.5z"
+  />
+</svg>

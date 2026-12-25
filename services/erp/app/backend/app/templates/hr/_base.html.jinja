@@ -1,0 +1,78 @@
+{# Shared layout of the disciplinary / HR forms (HR-1). Same visual language as
+   employment_contract.html.jinja, so a personnel file reads as one set.
+   Every form works twice: prefilled from the record (employee given) and as a
+   blank sheet (no employee) — an empty value always prints a line to write on,
+   never "None". The forms are filled in by hand, signed, scanned and linked
+   into the personnel file; nothing about them is stored in the database. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    @page { size: A4; margin: 18mm 18mm 16mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 11px; line-height: 1.5; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+    .header h1 { font-size: 21px; margin-bottom: 4px; color: #333; letter-spacing: 0.4px; }
+    .header .subtitle { font-size: 10.5px; color: #777; }
+    .header-right img { max-width: 140px; height: auto; }
+    .banner { font-size: 10px; color: #8a4b08; border: 1px solid #e5c9a8; background: #fbf5ee;
+              padding: 4px 8px; margin-bottom: 14px; }
+
+    .clause { margin-bottom: 14px; }
+    .clause h2 { font-size: 12.5px; margin-bottom: 7px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+    .clause h3 { font-size: 11px; margin: 8px 0 3px; color: #333; }
+    .clause p { margin-bottom: 6px; }
+    .hint { font-size: 9.5px; color: #999; margin-bottom: 4px; }
+
+    /* Fixed widths, not flex: WeasyPrint gives an empty flex item zero width and
+       the writing line vanishes (seen on the first render). A4 minus margins is
+       ~655px. */
+    .info-line { margin-bottom: 7px; color: #555; }
+    .info-label { display: inline-block; width: 190px; color: #777; vertical-align: bottom; }
+    .fill { display: inline-block; width: 455px; border-bottom: 1px solid #999; height: 14px; vertical-align: bottom; }
+    .value { display: inline-block; width: 455px; vertical-align: bottom; }
+    .blank { display: inline-block; width: 140px; border-bottom: 1px solid #999; height: 12px; }
+    .box { border: 1px solid #bbb; min-height: 70px; margin: 4px 0 8px; }
+    .box.tall { min-height: 130px; }
+    .box.short { min-height: 40px; }
+
+    ul { margin: 3px 0 6px 18px; }
+    li { margin-bottom: 2px; }
+    .checks { columns: 2; margin: 3px 0 6px; }
+    .check { margin-bottom: 3px; break-inside: avoid; }
+    .checkbox { font-size: 12px; margin-right: 5px; }
+
+    .signatures { display: flex; gap: 32px; margin-top: 18px; }
+    .sig-block { flex: 1; }
+    .sig-line { border-top: 1px solid #333; margin-top: 38px; padding-top: 4px; font-size: 10px; color: #555; }
+    .sig-hint { font-size: 9.5px; color: #999; }
+    .refusal { margin-top: 14px; border: 1px dashed #bbb; padding: 6px 8px; font-size: 10px; color: #555; }
+    .refusal .signatures { margin-top: 4px; }
+
+    .clause, .signatures, .refusal { page-break-inside: avoid; }
+    .footer { text-align: center; margin-top: 18px; color: #999; font-size: 9px; }
+</style>
+</head>
+<body>
+    {% set employer = tenant.legal_name or tenant.display_name %}
+    <div class="header">
+        <div class="header-left">
+            <h1>{{ title }}</h1>
+            <div class="subtitle">{{ employer }}{% if tenant.registration_no %} &middot; Reg. No. {{ tenant.registration_no }}{% endif %}</div>
+        </div>
+        {% if logo_data_uri %}
+        <div class="header-right"><img src="{{ logo_data_uri }}" alt="logo"></div>
+        {% endif %}
+    </div>
+    <div class="banner">Private and confidential &mdash; employee personnel file. Personal information is processed under POPIA and shown only to those who need it.</div>
+
+    {% block content %}{% endblock %}
+
+    <div class="footer">
+        OpenBackoffice &middot; {{ title }} &middot; {{ employer }} &middot; form {{ form_key }} v{{ form_version }}
+        &middot; Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}
+    </div>
+</body>
+</html>

@@ -1,0 +1,644 @@
+/* GENERATED FILE — do not edit.
+ *
+ * Source: scripts/build_theme_tokens.mjs   (run `node scripts/build_theme_tokens.mjs`)
+ * Rationale, ladders and the contrast report live in that script and in
+ * docs/design-system.md. Every value here was derived from a stated contrast
+ * target, so editing one by hand silently breaks the guarantee.
+ *
+ * SPECIFICITY IS THE MECHANISM HERE, not source order:
+ *
+ *   :root                                          (0,1,0)  dark
+ *   [data-tenant='<slug>']                          (0,1,0)  + company
+ *   :root[data-theme='light']                       (0,2,0)  light
+ *   :root[data-theme='light'] [data-tenant='…']     (0,3,0)  + company
+ *
+ * The company rows are not in this file (NI-2): lib/tenantAccent.ts writes
+ * them at runtime from tenants.accent_color, with the same selectors.
+ *
+ * Dark lives on the bare :root so a document with no attributes at all — a
+ * failed preference load, a server-rendered error page — is the theme every
+ * existing user already had, never a half-painted white one.
+ *
+ * The company selectors match the attribute on ANY element (14-C): a
+ * tenant-scoped module re-scopes its own subtree by repeating it, and custom
+ * properties resolve from the nearest ancestor that sets them.
+ */
+
+:root {
+    /* Surfaces */
+    --bg-rgb: 22 24 29;
+    --bg: #16181d;
+    --surface-rgb: 27 30 36;
+    --surface: #1b1e24;
+    --card-rgb: 35 38 45;
+    --card: #23262d;
+    --card-raised-rgb: 41 45 53;
+    --card-raised: #292d35;
+    --border-rgb: 58 63 74;
+    --border: #3a3f4a;
+    --border-strong-rgb: 74 80 96;
+    --border-strong: #4a5060;
+
+    /* Foreground ramp — fg == gray-900, subtle == gray-400 */
+    --fg-rgb: 245 245 245;
+    --fg: #f5f5f5;
+    --fg-secondary-rgb: 209 213 221;
+    --fg-secondary: #d1d5dd;
+    --fg-muted-rgb: 178 181 190;
+    --fg-muted: #b2b5be;
+    --fg-subtle-rgb: 159 163 170;
+    --fg-subtle: #9fa3aa;
+
+    /* Elevation */
+    --shadow-card: 0 0 0 1px var(--border);
+    --shadow-card-hover: 0 0 0 1px var(--border-strong);
+    --shadow-overlay: 0 16px 48px -12px rgba(0,0,0,0.7), 0 0 0 1px var(--border);
+
+    /* Default accent — overridden per company at runtime */
+    --accent-fill-rgb: 0 167 225;
+    --accent-fill: #00a7e1;
+    --accent-fill-hover-rgb: 65 189 245;
+    --accent-fill-hover: #41bdf5;
+    --accent-fg-rgb: 18 20 26;
+    --accent-fg: #12141a;
+    --accent-rgb: 0 167 225;
+    --accent: #00a7e1;
+    --accent-hover-rgb: 79 192 245;
+    --accent-hover: #4fc0f5;
+    --accent-deep-rgb: 13 120 190;
+    --accent-deep: #0d78be;
+    --accent-tint-rgb: 12 54 73;
+    --accent-tint: #0c3649;
+    --accent-tint-border-rgb: 19 75 100;
+    --accent-tint-border: #134b64;
+
+    /* Neutral ramp */
+    --c-gray-50: 41 45 53; /* #292d35 */
+    --c-gray-100: 47 51 59; /* #2f333b */
+    --c-gray-200: 58 63 74; /* #3a3f4a */
+    --c-gray-300: 74 80 96; /* #4a5060 */
+    --c-gray-400: 159 163 170; /* #9fa3aa */
+    --c-gray-500: 178 181 190; /* #b2b5be */
+    --c-gray-600: 194 198 206; /* #c2c6ce */
+    --c-gray-700: 209 213 221; /* #d1d5dd */
+    --c-gray-800: 223 226 235; /* #dfe2eb */
+    --c-gray-900: 245 245 245; /* #f5f5f5 */
+    --c-gray-fg: 18 20 26; /* #12141a */
+
+    /* red */
+    --c-red-50: 74 32 31; /* #4a201f */
+    --c-red-100: 85 36 36; /* #552424 */
+    --c-red-200: 104 42 41; /* #682a29 */
+    --c-red-300: 130 58 57; /* #823a39 */
+    --c-red-400: 254 123 120; /* #fe7b78 */
+    --c-red-500: 255 154 150; /* #ff9a96 */
+    --c-red-600: 255 179 174; /* #ffb3ae */
+    --c-red-700: 255 200 196; /* #ffc8c4 */
+    --c-red-800: 254 219 216; /* #fedbd8 */
+    --c-red-900: 255 235 234; /* #ffebea */
+    --c-red-fg: 18 20 26; /* #12141a */
+
+    /* emerald */
+    --c-emerald-50: 14 55 39; /* #0e3727 */
+    --c-emerald-100: 14 63 44; /* #0e3f2c */
+    --c-emerald-200: 5 77 52; /* #054d34 */
+    --c-emerald-300: 23 98 70; /* #176246 */
+    --c-emerald-400: 1 191 134; /* #01bf86 */
+    --c-emerald-500: 48 212 152; /* #30d498 */
+    --c-emerald-600: 74 229 169; /* #4ae5a9 */
+    --c-emerald-700: 93 245 183; /* #5df5b7 */
+    --c-emerald-800: 141 255 204; /* #8dffcc */
+    --c-emerald-900: 216 255 235; /* #d8ffeb */
+    --c-emerald-fg: 18 20 26; /* #12141a */
+
+    /* green */
+    --c-green-50: 14 55 39; /* #0e3727 */
+    --c-green-100: 14 63 44; /* #0e3f2c */
+    --c-green-200: 5 77 52; /* #054d34 */
+    --c-green-300: 23 98 70; /* #176246 */
+    --c-green-400: 1 191 134; /* #01bf86 */
+    --c-green-500: 48 212 152; /* #30d498 */
+    --c-green-600: 74 229 169; /* #4ae5a9 */
+    --c-green-700: 93 245 183; /* #5df5b7 */
+    --c-green-800: 141 255 204; /* #8dffcc */
+    --c-green-900: 216 255 235; /* #d8ffeb */
+    --c-green-fg: 18 20 26; /* #12141a */
+
+    /* amber */
+    --c-amber-50: 59 44 11; /* #3b2c0b */
+    --c-amber-100: 68 50 10; /* #44320a */
+    --c-amber-200: 83 61 3; /* #533d03 */
+    --c-amber-300: 105 79 18; /* #694f12 */
+    --c-amber-400: 210 156 8; /* #d29c08 */
+    --c-amber-500: 230 176 44; /* #e6b02c */
+    --c-amber-600: 248 192 68; /* #f8c044 */
+    --c-amber-700: 254 210 118; /* #fed276 */
+    --c-amber-800: 255 226 171; /* #ffe2ab */
+    --c-amber-900: 255 241 213; /* #fff1d5 */
+    --c-amber-fg: 18 20 26; /* #12141a */
+
+    /* sky */
+    --c-sky-50: 17 51 67; /* #113343 */
+    --c-sky-100: 18 58 77; /* #123a4d */
+    --c-sky-200: 14 70 95; /* #0e465f */
+    --c-sky-300: 30 90 119; /* #1e5a77 */
+    --c-sky-400: 40 178 237; /* #28b2ed */
+    --c-sky-500: 77 197 254; /* #4dc5fe */
+    --c-sky-600: 132 212 255; /* #84d4ff */
+    --c-sky-700: 171 225 255; /* #abe1ff */
+    --c-sky-800: 205 236 254; /* #cdecfe */
+    --c-sky-900: 232 247 255; /* #e8f7ff */
+    --c-sky-fg: 18 20 26; /* #12141a */
+
+    /* orange */
+    --c-orange-50: 68 39 16; /* #442710 */
+    --c-orange-100: 78 44 17; /* #4e2c11 */
+    --c-orange-200: 96 52 15; /* #60340f */
+    --c-orange-300: 120 69 29; /* #78451d */
+    --c-orange-400: 242 138 50; /* #f28a32 */
+    --c-orange-500: 255 161 90; /* #ffa15a */
+    --c-orange-600: 254 185 136; /* #feb988 */
+    --c-orange-700: 255 205 170; /* #ffcdaa */
+    --c-orange-800: 254 223 201; /* #fedfc9 */
+    --c-orange-900: 255 238 228; /* #ffeee4 */
+    --c-orange-fg: 18 20 26; /* #12141a */
+
+    /* blue */
+    --c-blue-50: 29 48 72; /* #1d3048 */
+    --c-blue-100: 32 55 82; /* #203752 */
+    --c-blue-200: 37 66 102; /* #254266 */
+    --c-blue-300: 52 85 126; /* #34557e */
+    --c-blue-400: 100 169 254; /* #64a9fe */
+    --c-blue-500: 136 189 254; /* #88bdfe */
+    --c-blue-600: 166 205 255; /* #a6cdff */
+    --c-blue-700: 192 220 255; /* #c0dcff */
+    --c-blue-800: 215 233 255; /* #d7e9ff */
+    --c-blue-900: 237 244 254; /* #edf4fe */
+    --c-blue-fg: 18 20 26; /* #12141a */
+
+    /* pink */
+    --c-pink-50: 65 37 47; /* #41252f */
+    --c-pink-100: 75 42 54; /* #4b2a36 */
+    --c-pink-200: 92 49 66; /* #5c3142 */
+    --c-pink-300: 115 66 85; /* #734255 */
+    --c-pink-400: 233 133 172; /* #e985ac */
+    --c-pink-500: 253 152 191; /* #fd98bf */
+    --c-pink-600: 254 178 205; /* #feb2cd */
+    --c-pink-700: 254 200 219; /* #fec8db */
+    --c-pink-800: 254 219 231; /* #fedbe7 */
+    --c-pink-900: 255 236 242; /* #ffecf2 */
+    --c-pink-fg: 18 20 26; /* #12141a */
+
+    /* rose */
+    --c-rose-50: 67 37 40; /* #432528 */
+    --c-rose-100: 77 42 46; /* #4d2a2e */
+    --c-rose-200: 94 49 55; /* #5e3137 */
+    --c-rose-300: 118 66 72; /* #764248 */
+    --c-rose-400: 240 132 147; /* #f08493 */
+    --c-rose-500: 254 155 166; /* #fe9ba6 */
+    --c-rose-600: 254 180 187; /* #feb4bb */
+    --c-rose-700: 255 201 206; /* #ffc9ce */
+    --c-rose-800: 254 220 223; /* #fedcdf */
+    --c-rose-900: 254 237 238; /* #feedee */
+    --c-rose-fg: 18 20 26; /* #12141a */
+
+    /* violet */
+    --c-violet-50: 46 43 68; /* #2e2b44 */
+    --c-violet-100: 53 49 78; /* #35314e */
+    --c-violet-200: 64 58 97; /* #403a61 */
+    --c-violet-300: 82 77 120; /* #524d78 */
+    --c-violet-400: 166 153 244; /* #a699f4 */
+    --c-violet-500: 184 174 255; /* #b8aeff */
+    --c-violet-600: 200 194 255; /* #c8c2ff */
+    --c-violet-700: 215 211 254; /* #d7d3fe */
+    --c-violet-800: 229 226 254; /* #e5e2fe */
+    --c-violet-900: 242 240 255; /* #f2f0ff */
+    --c-violet-fg: 18 20 26; /* #12141a */
+
+    /* purple */
+    --c-purple-50: 46 43 68; /* #2e2b44 */
+    --c-purple-100: 53 49 78; /* #35314e */
+    --c-purple-200: 64 58 97; /* #403a61 */
+    --c-purple-300: 82 77 120; /* #524d78 */
+    --c-purple-400: 166 153 244; /* #a699f4 */
+    --c-purple-500: 184 174 255; /* #b8aeff */
+    --c-purple-600: 200 194 255; /* #c8c2ff */
+    --c-purple-700: 215 211 254; /* #d7d3fe */
+    --c-purple-800: 229 226 254; /* #e5e2fe */
+    --c-purple-900: 242 240 255; /* #f2f0ff */
+    --c-purple-fg: 18 20 26; /* #12141a */
+
+    /* lime */
+    --c-lime-50: 42 51 17; /* #2a3311 */
+    --c-lime-100: 47 59 18; /* #2f3b12 */
+    --c-lime-200: 57 71 15; /* #39470f */
+    --c-lime-300: 75 91 30; /* #4b5b1e */
+    --c-lime-400: 146 180 44; /* #92b42c */
+    --c-lime-500: 165 199 69; /* #a5c745 */
+    --c-lime-600: 181 217 88; /* #b5d958 */
+    --c-lime-700: 196 232 104; /* #c4e868 */
+    --c-lime-800: 210 246 119; /* #d2f677 */
+    --c-lime-900: 230 255 178; /* #e6ffb2 */
+    --c-lime-fg: 18 20 26; /* #12141a */
+
+    /* cyan */
+    --c-cyan-50: 19 52 57; /* #133439 */
+    --c-cyan-100: 21 60 66; /* #153c42 */
+    --c-cyan-200: 19 73 80; /* #134950 */
+    --c-cyan-300: 34 93 101; /* #225d65 */
+    --c-cyan-400: 52 183 201; /* #34b7c9 */
+    --c-cyan-500: 77 203 221; /* #4dcbdd */
+    --c-cyan-600: 98 220 239; /* #62dcef */
+    --c-cyan-700: 114 236 254; /* #72ecfe */
+    --c-cyan-800: 175 244 255; /* #aff4ff */
+    --c-cyan-900: 225 250 255; /* #e1faff */
+    --c-cyan-fg: 18 20 26; /* #12141a */
+
+    /* teal */
+    --c-teal-50: 18 54 47; /* #12362f */
+    --c-teal-100: 19 62 54; /* #133e36 */
+    --c-teal-200: 16 75 66; /* #104b42 */
+    --c-teal-300: 32 96 84; /* #206054 */
+    --c-teal-400: 43 188 166; /* #2bbca6 */
+    --c-teal-500: 70 208 184; /* #46d0b8 */
+    --c-teal-600: 92 225 202; /* #5ce1ca */
+    --c-teal-700: 109 241 216; /* #6df1d8 */
+    --c-teal-800: 127 255 230; /* #7fffe6 */
+    --c-teal-900: 214 255 245; /* #d6fff5 */
+    --c-teal-fg: 18 20 26; /* #12141a */
+
+    /* fuchsia */
+    --c-fuchsia-50: 60 37 63; /* #3c253f */
+    --c-fuchsia-100: 69 42 72; /* #452a48 */
+    --c-fuchsia-200: 84 49 89; /* #543159 */
+    --c-fuchsia-300: 106 66 112; /* #6a4270 */
+    --c-fuchsia-400: 216 133 227; /* #d885e3 */
+    --c-fuchsia-500: 236 152 248; /* #ec98f8 */
+    --c-fuchsia-600: 245 174 255; /* #f5aeff */
+    --c-fuchsia-700: 248 197 255; /* #f8c5ff */
+    --c-fuchsia-800: 250 217 255; /* #fad9ff */
+    --c-fuchsia-900: 252 235 254; /* #fcebfe */
+    --c-fuchsia-fg: 18 20 26; /* #12141a */
+
+    /* yellow */
+    --c-yellow-50: 54 47 9; /* #362f09 */
+    --c-yellow-100: 63 53 7; /* #3f3507 */
+    --c-yellow-200: 76 64 0; /* #4c4000 */
+    --c-yellow-300: 97 83 13; /* #61530d */
+    --c-yellow-400: 192 165 7; /* #c0a507 */
+    --c-yellow-500: 212 184 29; /* #d4b81d */
+    --c-yellow-600: 229 201 57; /* #e5c939 */
+    --c-yellow-700: 245 216 77; /* #f5d84d */
+    --c-yellow-800: 255 230 119; /* #ffe677 */
+    --c-yellow-900: 255 244 193; /* #fff4c1 */
+    --c-yellow-fg: 18 20 26; /* #12141a */
+
+    /* slate */
+    --c-slate-50: 45 47 49; /* #2d2f31 */
+    --c-slate-100: 52 54 56; /* #343638 */
+    --c-slate-200: 63 65 69; /* #3f4145 */
+    --c-slate-300: 81 84 88; /* #515458 */
+    --c-slate-400: 162 167 175; /* #a2a7af */
+    --c-slate-500: 180 186 195; /* #b4bac3 */
+    --c-slate-600: 197 202 212; /* #c5cad4 */
+    --c-slate-700: 212 217 227; /* #d4d9e3 */
+    --c-slate-800: 226 231 241; /* #e2e7f1 */
+    --c-slate-900: 239 244 254; /* #eff4fe */
+    --c-slate-fg: 18 20 26; /* #12141a */
+
+    /* indigo */
+    --c-indigo-50: 42 44 71; /* #2a2c47 */
+    --c-indigo-100: 48 50 82; /* #303252 */
+    --c-indigo-200: 58 60 102; /* #3a3c66 */
+    --c-indigo-300: 76 78 126; /* #4c4e7e */
+    --c-indigo-400: 152 156 254; /* #989cfe */
+    --c-indigo-500: 172 178 255; /* #acb2ff */
+    --c-indigo-600: 192 196 255; /* #c0c4ff */
+    --c-indigo-700: 209 213 254; /* #d1d5fe */
+    --c-indigo-800: 225 228 254; /* #e1e4fe */
+    --c-indigo-900: 240 241 255; /* #f0f1ff */
+    --c-indigo-fg: 18 20 26; /* #12141a */
+
+    /* tenant — TenantBadge default; per company at runtime */
+    --c-tenant-50: 16 51 67; /* #103343 */
+    --c-tenant-100: 17 58 77; /* #113a4d */
+    --c-tenant-200: 13 71 95; /* #0d475f */
+    --c-tenant-300: 28 90 119; /* #1c5a77 */
+    --c-tenant-400: 4 116 186; /* #0474ba */
+    --c-tenant-500: 0 167 225; /* #00a7e1 */
+    --c-tenant-600: 0 167 225; /* #00a7e1 */
+    --c-tenant-700: 171 225 254; /* #abe1fe */
+    --c-tenant-800: 204 236 255; /* #ccecff */
+    --c-tenant-900: 233 246 254; /* #e9f6fe */
+    --c-tenant-fg: 18 20 26; /* #12141a */
+}
+
+:root[data-theme='light'] {
+    /* Surfaces */
+    --bg-rgb: 233 237 242;
+    --bg: #e9edf2;
+    --surface-rgb: 242 245 248;
+    --surface: #f2f5f8;
+    --card-rgb: 255 255 255;
+    --card: #ffffff;
+    --card-raised-rgb: 244 247 250;
+    --card-raised: #f4f7fa;
+    --border-rgb: 222 227 234;
+    --border: #dee3ea;
+    --border-strong-rgb: 195 203 214;
+    --border-strong: #c3cbd6;
+
+    /* Foreground ramp — fg == gray-900, subtle == gray-400 */
+    --fg-rgb: 20 23 28;
+    --fg: #14171c;
+    --fg-secondary-rgb: 67 66 66;
+    --fg-secondary: #434242;
+    --fg-muted-rgb: 87 87 87;
+    --fg-muted: #575757;
+    --fg-subtle-rgb: 101 101 101;
+    --fg-subtle: #656565;
+
+    /* Elevation */
+    --shadow-card: 0 1px 2px rgba(16,24,40,0.06), 0 0 0 1px var(--border);
+    --shadow-card-hover: 0 2px 8px rgba(16,24,40,0.10), 0 0 0 1px var(--border-strong);
+    --shadow-overlay: 0 16px 48px -12px rgba(16,24,40,0.28), 0 0 0 1px var(--border);
+
+    /* Default accent — overridden per company at runtime */
+    --accent-fill-rgb: 0 126 170;
+    --accent-fill: #007eaa;
+    --accent-fill-hover-rgb: 4 109 148;
+    --accent-fill-hover: #046d94;
+    --accent-fg-rgb: 255 255 255;
+    --accent-fg: #ffffff;
+    --accent-rgb: 0 110 151;
+    --accent: #006e97;
+    --accent-hover-rgb: 0 93 127;
+    --accent-hover: #005d7f;
+    --accent-deep-rgb: 6 149 201;
+    --accent-deep: #0695c9;
+    --accent-tint-rgb: 231 246 255;
+    --accent-tint: #e7f6ff;
+    --accent-tint-border-rgb: 168 217 244;
+    --accent-tint-border: #a8d9f4;
+
+    /* Neutral ramp */
+    --c-gray-50: 244 247 250; /* #f4f7fa */
+    --c-gray-100: 234 238 243; /* #eaeef3 */
+    --c-gray-200: 222 227 234; /* #dee3ea */
+    --c-gray-300: 195 203 214; /* #c3cbd6 */
+    --c-gray-400: 101 101 101; /* #656565 */
+    --c-gray-500: 87 87 87; /* #575757 */
+    --c-gray-600: 76 76 75; /* #4c4c4b */
+    --c-gray-700: 67 66 66; /* #434242 */
+    --c-gray-800: 58 58 57; /* #3a3a39 */
+    --c-gray-900: 20 23 28; /* #14171c */
+    --c-gray-fg: 255 255 255; /* #ffffff */
+
+    /* red */
+    --c-red-50: 255 242 241; /* #fff2f1 */
+    --c-red-100: 254 228 226; /* #fee4e2 */
+    --c-red-200: 255 200 196; /* #ffc8c4 */
+    --c-red-300: 252 161 157; /* #fca19d */
+    --c-red-400: 187 41 52; /* #bb2934 */
+    --c-red-500: 170 17 37; /* #aa1125 */
+    --c-red-600: 152 0 29; /* #98001d */
+    --c-red-700: 134 0 24; /* #860018 */
+    --c-red-800: 118 0 19; /* #760013 */
+    --c-red-900: 103 0 15; /* #67000f */
+    --c-red-fg: 255 255 255; /* #ffffff */
+
+    /* emerald */
+    --c-emerald-50: 220 255 237; /* #dcffed */
+    --c-emerald-100: 200 248 224; /* #c8f8e0 */
+    --c-emerald-200: 168 232 201; /* #a8e8c9 */
+    --c-emerald-300: 131 209 172; /* #83d1ac */
+    --c-emerald-400: 2 116 79; /* #02744f */
+    --c-emerald-500: 0 100 68; /* #006444 */
+    --c-emerald-600: 2 87 59; /* #02573b */
+    --c-emerald-700: 0 76 51; /* #004c33 */
+    --c-emerald-800: 1 67 44; /* #01432c */
+    --c-emerald-900: 0 58 38; /* #003a26 */
+    --c-emerald-fg: 255 255 255; /* #ffffff */
+
+    /* green */
+    --c-green-50: 220 255 237; /* #dcffed */
+    --c-green-100: 200 248 224; /* #c8f8e0 */
+    --c-green-200: 168 232 201; /* #a8e8c9 */
+    --c-green-300: 131 209 172; /* #83d1ac */
+    --c-green-400: 2 116 79; /* #02744f */
+    --c-green-500: 0 100 68; /* #006444 */
+    --c-green-600: 2 87 59; /* #02573b */
+    --c-green-700: 0 76 51; /* #004c33 */
+    --c-green-800: 1 67 44; /* #01432c */
+    --c-green-900: 0 58 38; /* #003a26 */
+    --c-green-fg: 255 255 255; /* #ffffff */
+
+    /* amber */
+    --c-amber-50: 254 244 224; /* #fef4e0 */
+    --c-amber-100: 253 233 193; /* #fde9c1 */
+    --c-amber-200: 239 212 159; /* #efd49f */
+    --c-amber-300: 217 185 122; /* #d9b97a */
+    --c-amber-400: 128 94 1; /* #805e01 */
+    --c-amber-500: 110 81 0; /* #6e5100 */
+    --c-amber-600: 96 70 2; /* #604602 */
+    --c-amber-700: 84 61 0; /* #543d00 */
+    --c-amber-800: 73 53 1; /* #493501 */
+    --c-amber-900: 65 45 0; /* #412d00 */
+    --c-amber-fg: 255 255 255; /* #ffffff */
+
+    /* sky */
+    --c-sky-50: 235 247 254; /* #ebf7fe */
+    --c-sky-100: 214 240 254; /* #d6f0fe */
+    --c-sky-200: 170 224 254; /* #aae0fe */
+    --c-sky-300: 134 200 235; /* #86c8eb */
+    --c-sky-400: 0 108 147; /* #006c93 */
+    --c-sky-500: 3 93 127; /* #035d7f */
+    --c-sky-600: 2 81 111; /* #02516f */
+    --c-sky-700: 0 70 98; /* #004662 */
+    --c-sky-800: 2 61 86; /* #023d56 */
+    --c-sky-900: 0 53 76; /* #00354c */
+    --c-sky-fg: 255 255 255; /* #ffffff */
+
+    /* orange */
+    --c-orange-50: 254 243 235; /* #fef3eb */
+    --c-orange-100: 254 230 214; /* #fee6d6 */
+    --c-orange-200: 254 204 169; /* #fecca9 */
+    --c-orange-300: 238 174 129; /* #eeae81 */
+    --c-orange-400: 154 79 0; /* #9a4f00 */
+    --c-orange-500: 134 67 0; /* #864300 */
+    --c-orange-600: 117 58 0; /* #753a00 */
+    --c-orange-700: 103 50 0; /* #673200 */
+    --c-orange-800: 90 43 0; /* #5a2b00 */
+    --c-orange-900: 78 37 0; /* #4e2500 */
+    --c-orange-fg: 255 255 255; /* #ffffff */
+
+    /* blue */
+    --c-blue-50: 239 246 254; /* #eff6fe */
+    --c-blue-100: 223 237 255; /* #dfedff */
+    --c-blue-200: 189 218 255; /* #bddaff */
+    --c-blue-300: 152 193 245; /* #98c1f5 */
+    --c-blue-400: 30 100 180; /* #1e64b4 */
+    --c-blue-500: 7 85 164; /* #0755a4 */
+    --c-blue-600: 0 74 146; /* #004a92 */
+    --c-blue-700: 0 64 129; /* #004081 */
+    --c-blue-800: 0 56 113; /* #003871 */
+    --c-blue-900: 0 48 100; /* #003064 */
+    --c-blue-fg: 255 255 255; /* #ffffff */
+
+    /* pink */
+    --c-pink-50: 254 241 245; /* #fef1f5 */
+    --c-pink-100: 255 227 236; /* #ffe3ec */
+    --c-pink-200: 252 198 217; /* #fcc6d9 */
+    --c-pink-300: 231 169 191; /* #e7a9bf */
+    --c-pink-400: 159 67 107; /* #9f436b */
+    --c-pink-500: 143 52 92; /* #8f345c */
+    --c-pink-600: 129 40 81; /* #812851 */
+    --c-pink-700: 118 28 71; /* #761c47 */
+    --c-pink-800: 107 17 62; /* #6b113e */
+    --c-pink-900: 98 3 54; /* #620336 */
+    --c-pink-fg: 255 255 255; /* #ffffff */
+
+    /* rose */
+    --c-rose-50: 254 242 243; /* #fef2f3 */
+    --c-rose-100: 255 228 230; /* #ffe4e6 */
+    --c-rose-200: 255 199 204; /* #ffc7cc */
+    --c-rose-300: 236 169 176; /* #eca9b0 */
+    --c-rose-400: 165 66 83; /* #a54253 */
+    --c-rose-500: 148 51 69; /* #943345 */
+    --c-rose-600: 135 38 58; /* #87263a */
+    --c-rose-700: 123 26 49; /* #7b1a31 */
+    --c-rose-800: 112 13 41; /* #700d29 */
+    --c-rose-900: 102 0 33; /* #660021 */
+    --c-rose-fg: 255 255 255; /* #ffffff */
+
+    /* violet */
+    --c-violet-50: 244 244 255; /* #f4f4ff */
+    --c-violet-100: 234 232 254; /* #eae8fe */
+    --c-violet-200: 214 209 255; /* #d6d1ff */
+    --c-violet-300: 188 182 237; /* #bcb6ed */
+    --c-violet-400: 102 87 170; /* #6657aa */
+    --c-violet-500: 88 72 155; /* #58489b */
+    --c-violet-600: 78 60 142; /* #4e3c8e */
+    --c-violet-700: 68 50 131; /* #443283 */
+    --c-violet-800: 60 41 120; /* #3c2978 */
+    --c-violet-900: 53 32 111; /* #35206f */
+    --c-violet-fg: 255 255 255; /* #ffffff */
+
+    /* purple */
+    --c-purple-50: 244 244 255; /* #f4f4ff */
+    --c-purple-100: 234 232 254; /* #eae8fe */
+    --c-purple-200: 214 209 255; /* #d6d1ff */
+    --c-purple-300: 188 182 237; /* #bcb6ed */
+    --c-purple-400: 102 87 170; /* #6657aa */
+    --c-purple-500: 88 72 155; /* #58489b */
+    --c-purple-600: 78 60 142; /* #4e3c8e */
+    --c-purple-700: 68 50 131; /* #443283 */
+    --c-purple-800: 60 41 120; /* #3c2978 */
+    --c-purple-900: 53 32 111; /* #35206f */
+    --c-purple-fg: 255 255 255; /* #ffffff */
+
+    /* lime */
+    --c-lime-50: 239 251 216; /* #effbd8 */
+    --c-lime-100: 227 243 198; /* #e3f3c6 */
+    --c-lime-200: 206 225 166; /* #cee1a6 */
+    --c-lime-300: 178 200 130; /* #b2c882 */
+    --c-lime-400: 86 109 0; /* #566d00 */
+    --c-lime-500: 74 94 0; /* #4a5e00 */
+    --c-lime-600: 64 82 0; /* #405200 */
+    --c-lime-700: 56 71 0; /* #384700 */
+    --c-lime-800: 48 63 0; /* #303f00 */
+    --c-lime-900: 42 54 0; /* #2a3600 */
+    --c-lime-fg: 255 255 255; /* #ffffff */
+
+    /* cyan */
+    --c-cyan-50: 225 251 255; /* #e1fbff */
+    --c-cyan-100: 204 244 250; /* #ccf4fa */
+    --c-cyan-200: 173 226 235; /* #ade2eb */
+    --c-cyan-300: 138 202 213; /* #8acad5 */
+    --c-cyan-400: 0 111 124; /* #006f7c */
+    --c-cyan-500: 5 96 106; /* #05606a */
+    --c-cyan-600: 1 84 93; /* #01545d */
+    --c-cyan-700: 2 73 82; /* #024952 */
+    --c-cyan-800: 2 64 71; /* #024047 */
+    --c-cyan-900: 0 55 63; /* #00373f */
+    --c-cyan-fg: 255 255 255; /* #ffffff */
+
+    /* teal */
+    --c-teal-50: 220 254 246; /* #dcfef6 */
+    --c-teal-100: 203 246 236; /* #cbf6ec */
+    --c-teal-200: 172 229 216; /* #ace5d8 */
+    --c-teal-300: 136 206 191; /* #88cebf */
+    --c-teal-400: 0 114 99; /* #007263 */
+    --c-teal-500: 5 98 86; /* #056256 */
+    --c-teal-600: 0 86 74; /* #00564a */
+    --c-teal-700: 0 75 65; /* #004b41 */
+    --c-teal-800: 0 66 56; /* #004238 */
+    --c-teal-900: 1 57 49; /* #013931 */
+    --c-teal-fg: 255 255 255; /* #ffffff */
+
+    /* fuchsia */
+    --c-fuchsia-50: 253 240 255; /* #fdf0ff */
+    --c-fuchsia-100: 251 225 255; /* #fbe1ff */
+    --c-fuchsia-200: 241 199 247; /* #f1c7f7 */
+    --c-fuchsia-300: 219 170 226; /* #dbaae2 */
+    --c-fuchsia-400: 145 66 156; /* #91429c */
+    --c-fuchsia-500: 129 51 141; /* #81338d */
+    --c-fuchsia-600: 117 38 128; /* #752680 */
+    --c-fuchsia-700: 106 26 117; /* #6a1a75 */
+    --c-fuchsia-800: 96 13 107; /* #600d6b */
+    --c-fuchsia-900: 86 0 98; /* #560062 */
+    --c-fuchsia-fg: 255 255 255; /* #ffffff */
+
+    /* yellow */
+    --c-yellow-50: 254 246 211; /* #fef6d3 */
+    --c-yellow-100: 246 236 191; /* #f6ecbf */
+    --c-yellow-200: 229 216 157; /* #e5d89d */
+    --c-yellow-300: 206 190 119; /* #cebe77 */
+    --c-yellow-400: 116 99 0; /* #746300 */
+    --c-yellow-500: 101 85 0; /* #655500 */
+    --c-yellow-600: 87 74 2; /* #574a02 */
+    --c-yellow-700: 77 64 0; /* #4d4000 */
+    --c-yellow-800: 67 56 0; /* #433800 */
+    --c-yellow-900: 58 48 0; /* #3a3000 */
+    --c-yellow-fg: 255 255 255; /* #ffffff */
+
+    /* slate */
+    --c-slate-50: 243 245 248; /* #f3f5f8 */
+    --c-slate-100: 233 235 239; /* #e9ebef */
+    --c-slate-200: 213 215 220; /* #d5d7dc */
+    --c-slate-300: 187 190 195; /* #bbbec3 */
+    --c-slate-400: 95 100 108; /* #5f646c */
+    --c-slate-500: 81 86 93; /* #51565d */
+    --c-slate-600: 70 75 82; /* #464b52 */
+    --c-slate-700: 61 65 72; /* #3d4148 */
+    --c-slate-800: 52 56 64; /* #343840 */
+    --c-slate-900: 44 49 56; /* #2c3138 */
+    --c-slate-fg: 255 255 255; /* #ffffff */
+
+    /* indigo */
+    --c-indigo-50: 243 244 254; /* #f3f4fe */
+    --c-indigo-100: 231 233 255; /* #e7e9ff */
+    --c-indigo-200: 208 212 255; /* #d0d4ff */
+    --c-indigo-300: 179 184 245; /* #b3b8f5 */
+    --c-indigo-400: 90 88 181; /* #5a58b5 */
+    --c-indigo-500: 77 73 165; /* #4d49a5 */
+    --c-indigo-600: 66 62 152; /* #423e98 */
+    --c-indigo-700: 58 51 140; /* #3a338c */
+    --c-indigo-800: 51 41 131; /* #332983 */
+    --c-indigo-900: 44 32 121; /* #2c2079 */
+    --c-indigo-fg: 255 255 255; /* #ffffff */
+
+    /* tenant — TenantBadge default; per company at runtime */
+    --c-tenant-50: 235 247 254; /* #ebf7fe */
+    --c-tenant-100: 214 240 254; /* #d6f0fe */
+    --c-tenant-200: 169 224 254; /* #a9e0fe */
+    --c-tenant-300: 133 200 235; /* #85c8eb */
+    --c-tenant-400: 4 116 186; /* #0474ba */
+    --c-tenant-500: 0 167 225; /* #00a7e1 */
+    --c-tenant-600: 0 167 225; /* #00a7e1 */
+    --c-tenant-700: 0 70 98; /* #004662 */
+    --c-tenant-800: 0 61 86; /* #003d56 */
+    --c-tenant-900: 0 53 75; /* #00354b */
+    --c-tenant-fg: 20 23 28; /* #14171c */
+}
+

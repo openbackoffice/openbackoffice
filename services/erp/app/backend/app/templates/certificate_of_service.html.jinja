@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* BCEA s42 Certificate of Service — the MANDATORY exit document. Its content is
+       enumerated by the Act: employee, employer, employment period, job title,
+       remuneration at leaving, bargaining council if any — and the reason for leaving
+       ONLY at the employee's explicit request. A performance assessment does NOT
+       belong here; that is the voluntary Proof of Work Certificate (own template).
+       Facts only, in the REAL employer's look (unlike the POWC). */
+    @page { size: A4; margin: 24mm 20mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 12px; line-height: 1.6; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
+    .header h1 { font-size: 24px; margin-bottom: 6px; color: #333; letter-spacing: 0.5px; }
+    .header .subtitle { font-size: 11px; color: #777; }
+    .header-right img { max-width: 150px; height: auto; }
+
+    table { width: 100%; border-collapse: collapse; margin: 18px 0; }
+    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+    th { color: #777; font-weight: 600; width: 40%; }
+
+    .legal { font-size: 10px; color: #999; margin-top: 24px; }
+
+    .signature { margin-top: 60px; max-width: 300px; }
+    .sig-line { border-top: 1px solid #333; padding-top: 6px; font-size: 11px; color: #555; }
+    .sig-hint { font-size: 10px; color: #999; }
+
+    .footer { text-align: center; margin-top: 44px; color: #999; font-size: 10px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Certificate of Service</h1>
+            <div class="subtitle">{{ tenant.legal_name or tenant.display_name }}
+                {% if tenant.registration_no %} &middot; Reg. No. {{ tenant.registration_no }}{% endif %}</div>
+        </div>
+        {% if logo_data_uri %}
+        <div class="header-right"><img src="{{ logo_data_uri }}" alt="logo"></div>
+        {% endif %}
+    </div>
+
+    <p>This is to certify that the following person was employed by
+    {{ tenant.legal_name or tenant.display_name }}:</p>
+
+    <table>
+        <tr><th>Full name</th><td>{{ employee.first_name }} {{ employee.last_name }}</td></tr>
+        {% if employee.id_number %}
+        <tr><th>ID / Passport No.</th><td>{{ employee.id_number }}</td></tr>
+        {% endif %}
+        <tr><th>Employer</th><td>{{ tenant.legal_name or tenant.display_name }}
+            {% if tenant.physical_address %}<br>{{ tenant.physical_address }}{% endif %}</td></tr>
+        <tr><th>Employed from</th><td>{{ period_from.strftime('%d %B %Y') }}</td></tr>
+        <tr><th>Employed until</th><td>{{ period_to.strftime('%d %B %Y') }}</td></tr>
+        {% if employee.position %}
+        <tr><th>Position / occupation</th><td>{{ employee.position }}</td></tr>
+        {% endif %}
+        {% if remuneration %}
+        <tr><th>Remuneration at leaving</th><td>{{ remuneration }}</td></tr>
+        {% endif %}
+        {# The reason for leaving appears ONLY at the employee's explicit request —
+           BCEA s42(1)(g). Rendering it unasked would put something on a mandatory
+           document the employee never wanted a future employer to see. #}
+        {% if termination_reason %}
+        <tr><th>Reason for termination</th><td>{{ termination_reason }}<br>
+            <span style="font-size: 9.5px; color: #999;">Included at the employee's request (BCEA s42(1)(g)).</span></td></tr>
+        {% endif %}
+    </table>
+
+    <p class="legal">
+        Issued in terms of section 42 of the Basic Conditions of Employment Act 75 of 1997.
+    </p>
+
+    <div class="signature">
+        <div class="sig-line">For and on behalf of the Employer &mdash; name, signature &amp; date</div>
+        <div class="sig-hint">{{ tenant.legal_name or tenant.display_name }}</div>
+    </div>
+
+    <div class="footer">
+        OpenBackoffice &middot; Certificate of Service &middot;
+        {{ tenant.legal_name or tenant.display_name }} &middot;
+        Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}
+    </div>
+</body>
+</html>

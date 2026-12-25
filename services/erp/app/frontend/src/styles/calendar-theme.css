@@ -1,0 +1,202 @@
+/* react-big-calendar surface overrides (Session 14-A, renamed in 14-D).
+ *
+ * The library ships a stylesheet with its own hardcoded colours — white cells,
+ * near-black borders, a pale blue "today" wash — none of which belongs to this
+ * app. These rules restate only the surface-bearing properties against our
+ * tokens; the library keeps ownership of all layout and positioning.
+ *
+ * It was `calendar-dark.css` until 14-D. Nothing in it changed when the light
+ * theme arrived — every value here is already a token, so the file follows the
+ * theme for free. The name was the only thing that would have lied.
+ *
+ * Import this AFTER `react-big-calendar/lib/css/react-big-calendar.css` in
+ * every page that mounts a calendar, so specificity order is guaranteed
+ * regardless of how the bundler orders module-level CSS.
+ */
+
+.rbc-calendar {
+  color: var(--fg-secondary);
+}
+
+/* ---- Toolbar ------------------------------------------------------------ */
+.rbc-toolbar {
+  gap: 0.5rem;
+  /* The library states `font-size: 16px` here — a literal, so the month label
+     and everything inheriting from it sat out the 14-D text scale. Restating it
+     in rem is the same size at 100% and grows from there. */
+  font-size: 1rem;
+}
+
+.rbc-toolbar button {
+  color: var(--fg-muted);
+  background-color: transparent;
+  border-color: var(--border);
+  border-radius: 0.625rem;
+  /* A <button> does not inherit the page font by default, so these stayed at
+     the UA's 16px while the rest of the app scaled (14-D). Stating it in rem
+     puts them back on the workhorse size AND on the text scale. */
+  font-size: 0.875rem;
+}
+
+/* The touch floor, below `md` (Session 23-B). These buttons are react-big-
+   calendar's own markup, so they cannot take the `TOUCH_TARGET` utility the
+   app's own controls carry — the rule has to live here instead. 44px is an
+   absolute value on purpose: everything else in this file scales with the text
+   setting, and a fingertip does not.
+   The width is `min-width` rather than a size, so "Agenda" stays as wide as its
+   label while "Back" stops being 83x38. */
+@media (max-width: 767px) {
+  .rbc-toolbar button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+.rbc-toolbar button:hover,
+.rbc-toolbar button:focus-visible {
+  color: var(--fg);
+  background-color: var(--card-raised);
+  border-color: var(--border-strong);
+}
+
+/* The active view button is a FILL, so it takes `--accent-fill` and not
+   `--accent` (14-D). They are the same colour on dark, which is why this went
+   unnoticed until the light theme existed: there `--accent` is the deep text
+   tone, and near-black ink on it measured 3.22:1. Same distinction as
+   `bg-accent-fill` versus `text-accent-500` in the Tailwind theme. */
+.rbc-toolbar button.rbc-active,
+.rbc-toolbar button.rbc-active:hover,
+.rbc-toolbar button.rbc-active:focus-visible {
+  color: var(--accent-fg);
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+
+.rbc-toolbar-label {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* ---- Grid, headers, cells ----------------------------------------------- */
+.rbc-month-view,
+.rbc-time-view,
+.rbc-agenda-view table.rbc-agenda-table {
+  border-color: var(--border);
+  background-color: var(--card);
+  border-radius: 0.625rem;
+  overflow: hidden;
+}
+
+.rbc-header,
+.rbc-month-row + .rbc-month-row,
+.rbc-day-bg + .rbc-day-bg,
+.rbc-time-header-content,
+.rbc-time-content,
+.rbc-time-content > * + * > *,
+.rbc-timeslot-group,
+.rbc-agenda-view table.rbc-agenda-table thead > tr > th,
+.rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+  border-color: var(--border);
+}
+
+.rbc-header {
+  color: var(--fg-muted);
+  font-weight: 500;
+  padding: 0.5rem 0.25rem;
+}
+
+.rbc-date-cell {
+  color: var(--fg-muted);
+  padding: 0.25rem 0.4rem;
+}
+
+.rbc-date-cell.rbc-now {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Days from the neighbouring month: recede, don't disappear. */
+.rbc-off-range-bg {
+  background-color: var(--bg);
+}
+
+/* Recede through the token, not through opacity (14-D). `opacity: 0.55` on top
+   of a 5:1 token lands the number near 2.5:1 — genuinely hard to read, and
+   invisible to a contrast audit that only reads `color`. The neighbouring
+   month is already set apart by its own cell background; the date itself only
+   has to be quieter than the current month's, which the subtle step is. */
+.rbc-off-range .rbc-button-link {
+  color: var(--fg-subtle);
+}
+
+/* "Today" is a tinted cell in the active company's accent rather than the
+   library's fixed pale blue, so it can never clash with the tenant colour. */
+.rbc-today {
+  background-color: var(--accent-tint);
+}
+
+.rbc-time-header-cell .rbc-today,
+.rbc-day-slot.rbc-today {
+  background-color: color-mix(in srgb, var(--accent-tint) 60%, transparent);
+}
+
+.rbc-current-time-indicator {
+  background-color: var(--accent);
+  height: 2px;
+}
+
+/* ---- Events -------------------------------------------------------------
+ * Colour comes from eventPropGetter (the validated categorical palette in
+ * lib/staffFormat + lib/rentalsFormat), so only shape and the fallback live
+ * here. The 1px surface ring is the dataviz spacer rule — it keeps abutting
+ * events from reading as one block.
+ */
+.rbc-event {
+  border: none;
+  border-radius: 0.375rem;
+  box-shadow: 0 0 0 1px var(--card);
+  padding: 1px 5px;
+  font-size: 0.75rem; /* the 12px floor */
+  line-height: 1rem;
+}
+
+.rbc-event:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+
+.rbc-event.rbc-selected {
+  filter: brightness(1.15);
+}
+
+.rbc-show-more {
+  color: var(--accent);
+  background-color: transparent;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.rbc-show-more:hover {
+  color: var(--accent-hover);
+}
+
+/* Drag/select feedback */
+.rbc-slot-selecting .rbc-slot-selection,
+.rbc-day-slot .rbc-selected-cell {
+  background-color: var(--accent-tint);
+}
+
+/* ---- Agenda view -------------------------------------------------------- */
+.rbc-agenda-view table.rbc-agenda-table thead > tr > th {
+  color: var(--fg-muted);
+  background-color: var(--card-raised);
+}
+
+.rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+  color: var(--fg-secondary);
+}
+
+.rbc-agenda-empty {
+  color: var(--fg-subtle);
+  padding: 1rem;
+}

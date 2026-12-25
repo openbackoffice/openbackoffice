@@ -1,0 +1,5 @@
+# LF everywhere. A CRLF shell script dies with "$'\r': command not found",
+# and it dies silently when nothing calls it until the day it is needed.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

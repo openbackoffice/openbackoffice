@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Same visual language as the other staff documents. Purpose: printed for the
+       conversation itself, marked up by hand, signed by both, filed (the signed copy
+       goes to OneDrive via annual_reviews.document_url — link, not upload). */
+    @page { size: A4; margin: 18mm 16mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 11px; line-height: 1.45; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+    .header h1 { font-size: 22px; margin-bottom: 4px; color: #333; letter-spacing: 0.5px; }
+    .header .subtitle { font-size: 10.5px; color: #777; }
+    .header-right { text-align: right; }
+    .header-right img { max-width: 140px; height: auto; }
+
+    .info-line { display: flex; margin-bottom: 5px; font-size: 11px; color: #555; }
+    .info-label { min-width: 150px; flex-shrink: 0; padding-right: 10px; color: #777; }
+
+    .section { margin-bottom: 18px; }
+    .section h2 { font-size: 12px; margin-bottom: 8px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+    .section h3 { font-size: 10.5px; color: #777; margin: 8px 0 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+
+    .prose { padding: 7px 9px; background: #fafafa; border: 1px solid #eee; font-size: 10.5px; white-space: pre-wrap; min-height: 26px; }
+    .withheld { padding: 7px 9px; border: 1px dashed #ddd; font-size: 10px; color: #999; font-style: italic; }
+    .empty { padding: 7px 9px; border: 1px solid #eee; font-size: 10px; color: #bbb; min-height: 26px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #eee; }
+    th { color: #777; font-weight: 600; border-bottom: 1px solid #ddd; width: 38%; }
+
+    .status-box { display: inline-block; padding: 3px 10px; border: 1px solid #999; font-size: 10px;
+                  text-transform: uppercase; letter-spacing: 1px; color: #555; }
+
+    .signatures { display: flex; gap: 40px; margin-top: 34px; }
+    .sig-block { flex: 1; }
+    .sig-line { border-top: 1px solid #333; margin-top: 42px; padding-top: 5px; font-size: 10px; color: #555; }
+    .sig-hint { font-size: 9px; color: #999; }
+
+    .footer { text-align: center; margin-top: 26px; color: #999; font-size: 9px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Annual Review {{ review.year }}</h1>
+            <div class="subtitle">{{ tenant.legal_name or tenant.display_name }}</div>
+        </div>
+        <div class="header-right">
+            {% if logo_data_uri %}<img src="{{ logo_data_uri }}" alt="logo">{% endif %}
+        </div>
+    </div>
+
+    <div class="section">
+        <div class="info-line"><span class="info-label">Employee</span><span>{{ employee.first_name }} {{ employee.last_name }}</span></div>
+        {% if employee.position %}
+        <div class="info-line"><span class="info-label">Position</span><span>{{ employee.position }}</span></div>
+        {% endif %}
+        {% if employee.hire_date %}
+        <div class="info-line"><span class="info-label">With the company since</span><span>{{ employee.hire_date.strftime('%d %B %Y') }}</span></div>
+        {% endif %}
+        {# The review sits on the hire-date anniversary, which is also when the leave
+           cycle turns over — that is the only moment "carry days forward" has an
+           unambiguous meaning (decision D1). Printing the cycle makes that visible. #}
+        <div class="info-line"><span class="info-label">Incoming leave cycle</span>
+            <span>{{ review.cycle_start.strftime('%d %B %Y') }} &ndash; {{ review.cycle_end.strftime('%d %B %Y') }}</span></div>
+        <div class="info-line"><span class="info-label">Status</span><span class="status-box">{{ review.status }}</span></div>
+    </div>
+
+    <div class="section">
+        <h2>Employee's preparation</h2>
+        {% if review.employee_input_released or review.status == 'completed' %}
+            <h3>Highlights</h3>
+            {% if review.employee_highlights %}<div class="prose">{{ review.employee_highlights }}</div>{% else %}<div class="empty"></div>{% endif %}
+            <h3>Lowlights</h3>
+            {% if review.employee_lowlights %}<div class="prose">{{ review.employee_lowlights }}</div>{% else %}<div class="empty"></div>{% endif %}
+            <h3>General</h3>
+            {% if review.employee_general %}<div class="prose">{{ review.employee_general }}</div>{% else %}<div class="empty"></div>{% endif %}
+        {% else %}
+            {# Both sides prepare unbeaten by the other's view and then release. Printing
+               unreleased input would walk straight around that gate on paper. #}
+            <div class="withheld">Not released yet — the employee has not shared their preparation.</div>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>Employer's preparation</h2>
+        {% if review.manager_input_released or review.status == 'completed' %}
+            <h3>Highlights</h3>
+            {% if review.manager_highlights %}<div class="prose">{{ review.manager_highlights }}</div>{% else %}<div class="empty"></div>{% endif %}
+            <h3>Lowlights</h3>
+            {% if review.manager_lowlights %}<div class="prose">{{ review.manager_lowlights }}</div>{% else %}<div class="empty"></div>{% endif %}
+            <h3>General</h3>
+            {% if review.manager_general %}<div class="prose">{{ review.manager_general }}</div>{% else %}<div class="empty"></div>{% endif %}
+        {% else %}
+            <div class="withheld">Not released yet — the employer has not shared their preparation.</div>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>Assessment</h2>
+        {# Recorded here and nowhere else (D9): the Proof of Work Certificate reads its
+           rating from this review. Discussed and signed off in the meeting rather than
+           filled in afterwards — which is the point of printing it. #}
+        {% if review.manager_input_released or review.status == 'completed' %}
+        <table>
+            <tr><th>Punctuality</th><td>{{ rating(review.punctuality) }}</td></tr>
+            <tr><th>Reliability</th><td>{{ rating(review.reliability) }}</td></tr>
+        </table>
+        {% if review.rating_note %}<div class="prose" style="margin-top: 8px;">{{ review.rating_note }}</div>{% endif %}
+        {% else %}
+        <div class="withheld">Not released yet.</div>
+        {% endif %}
+    </div>
+
+    {% if review.status == 'completed' %}
+    <div class="section">
+        <h2>Outcome</h2>
+        <table>
+            {# days() not '{:g}': these come out of Numeric(5,2), and Decimal's :g keeps
+               the trailing zeros — "5.00 days carried over" reads like a spreadsheet. #}
+            <tr><th>Leave days carried into the new cycle</th><td>{{ days(review.carry_over_days) }}</td></tr>
+            <tr><th>Leave days paid out</th><td>{{ days(review.days_paid_out) }}</td></tr>
+            {% if review.completed_at %}
+            <tr><th>Concluded on</th><td>{{ review.completed_at.strftime('%d %B %Y') }}</td></tr>
+            {% endif %}
+            {% if completed_by_name %}
+            <tr><th>Concluded by</th><td>{{ completed_by_name }}</td></tr>
+            {% endif %}
+        </table>
+        {% if review.outcome_note %}<div class="prose" style="margin-top: 8px;">{{ review.outcome_note }}</div>{% endif %}
+        <p style="font-size: 9.5px; color: #888; margin-top: 6px;">
+            Unused annual leave otherwise falls away at the end of a cycle. A carry-over or a
+            pay-out agreed here is the only way days survive it.
+        </p>
+    </div>
+    {% else %}
+    <div class="section">
+        <h2>Outcome</h2>
+        <div class="empty" style="min-height: 46px;"></div>
+        <p style="font-size: 9.5px; color: #888; margin-top: 6px;">
+            To be agreed in the conversation: days carried into the new cycle, days paid out.
+            Unused annual leave otherwise falls away at the end of the cycle.
+        </p>
+    </div>
+    {% endif %}
+
+    <div class="signatures">
+        <div class="sig-block">
+            <div class="sig-line">Employee signature &amp; date</div>
+            <div class="sig-hint">{{ employee.first_name }} {{ employee.last_name }}</div>
+        </div>
+        <div class="sig-block">
+            <div class="sig-line">Employer signature &amp; date</div>
+            <div class="sig-hint">{{ tenant.legal_name or tenant.display_name }}</div>
+        </div>
+    </div>
+
+    <div class="footer">
+        OpenBackoffice &middot; Annual Review &middot; {{ tenant.legal_name or tenant.display_name }}
+        &middot; Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}
+    </div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "Applicant / employee") }}
+    <div class="clause">
+        {{ m.line("Position applied for", employee.position if employee else None) }}
+    </div>
+
+    <div class="clause">
+        <h2>1. Checks the Employer wants to carry out</h2>
+        <p>Only the checks ticked here, and only because they are relevant to the position:</p>
+        {{ m.check("Identity and right to work in South Africa") }}
+        {{ m.check("References from previous employers (names below)") }}
+        {{ m.check("Qualifications / certificates") }}
+        {{ m.check("Driver's licence") }}
+        {{ m.check("Criminal record check (SAPS or an accredited screening agency; fingerprints may be needed)") }}
+        {{ m.box("Why these checks are needed for this position:", "short") }}
+        {{ m.line("References (name / contact)") }}
+        {{ m.line("References (name / contact)") }}
+        {{ m.line("Screening agency (if used)") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. How your information is handled</h2>
+        <ul>
+            <li>The results are used only to decide on this appointment and are seen only by the
+                people making that decision.</li>
+            <li>Information about criminal behaviour is special personal information under the
+                Protection of Personal Information Act 4 of 2013 (POPIA). It is processed only with
+                your consent given on this form.</li>
+            <li>A criminal record does not automatically exclude you. The Employer considers whether it is
+                relevant to the position, how long ago it was and the circumstances. If a result counts
+                against you, you will be told and may explain or correct it before a decision is made.</li>
+            <li>If you are not appointed, the results are destroyed within 3 months. If you are appointed,
+                they are kept confidentially in your personnel file.</li>
+            <li>You may refuse or withdraw this consent at any time. The Employer may then be unable to
+                consider you for a position that requires the check.</li>
+            <li>You may see the information held about you and ask for mistakes to be corrected.</li>
+        </ul>
+    </div>
+
+    <div class="clause">
+        <h2>3. Consent</h2>
+        <p>I consent to the checks ticked above and to the Employer, and any screening agency named above,
+        processing my personal information for this purpose. I confirm that the information I gave in my
+        application is true.</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Applicant / employee") }}
+        {{ m.sig("For the Employer") }}
+    </div>
+{% endblock %}

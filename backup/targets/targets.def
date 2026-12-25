@@ -1,0 +1,39 @@
+# backup/targets/targets.def — off-site target types `install.sh backup init`
+# offers (E4: optional; E74: any target the admin chooses). `install.sh filing init`
+# uses the same table to connect a storage the machine does not know yet.
+#
+# Every type goes through rclone. The credential and the consent stay the
+# operator's (E31): the installer never asks for a password. For types whose
+# remote is created by a browser consent (`consent` column), `backup init` leads
+# that step itself, because done by hand it failed three ways in one session
+# (BACKUP-1): the browser's return to 127.0.0.1 never reached the server, rclone
+# printed the token into the terminal, and the command ran on the wrong machine.
+# For every other type it names the step. Either way it proves the remote with
+# a probe (write, read back, delete) before a key is made.
+#
+# `tested` says whether a backup to this type was written AND restored by this
+# project. `no` is not "broken": it means the probe is the only proof there is,
+# and the installer says so. Plain FTP is not offered: it sends the password in
+# clear text (E74).
+#
+# Columns, separated by '|':
+#   type     what the operator answers
+#   backend  rclone backend the remote must have ('-' none, '*' any)
+#   tested   yes | no  (yes only with a restore proven by this project)
+#   consent  rclone arguments after `config create <name>` when the installer
+#            leads a browser consent; '-' when it does not
+#            (onedrive: it stops after the sign-in, the drive is set by _onedrive_drive)
+#   setup    the human step otherwise; <name> is the part of the answer before ':'
+#
+# type     | backend     | tested | consent              | setup
+none       | -           | yes    | -                    | nothing: the local directory is the only copy
+local      | -           | no     | -                    | mount the other disk (USB, NAS) and answer its absolute path; no remote needed
+sftp       | sftp        | no     | -                    | rclone config create <name> sftp host=HOST user=USER key_file=PATH-TO-PRIVATE-KEY
+ftps       | ftp         | no     | -                    | rclone config (interactive): type ftp, explicit_tls true; the password is asked there, never on a command line
+webdav     | webdav      | no     | -                    | rclone config (interactive): type webdav, url, vendor, user, password
+s3         | s3          | no     | -                    | rclone config (interactive): type s3, provider, keys, endpoint
+drive      | drive       | yes    | drive scope=drive.file | run the command again in a terminal: it leads the browser consent (scope drive.file: rclone sees only what it wrote)
+onedrive   | onedrive    | no     | onedrive config_is_local=true --non-interactive | run the command again in a terminal: it leads the browser consent
+dropbox    | dropbox     | no     | dropbox              | run the command again in a terminal: it leads the browser consent
+icloud     | iclouddrive | no     | -                    | rclone config (interactive), type iclouddrive: needs rclone 1.69 or newer (Ubuntu's package is older), Apple ID password and 2FA code on this machine, Advanced Data Protection off; the login expires after about 30 days and backups fail until it is renewed
+remote     | *           | no     | -                    | any remote already listed by `rclone listremotes`

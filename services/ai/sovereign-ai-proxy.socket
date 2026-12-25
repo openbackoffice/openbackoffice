@@ -1,0 +1,21 @@
+# services/ai/sovereign-ai-proxy.socket — the local model server, for the
+# instances' containers (BOT-1b, E102). Installed verbatim by
+# services/ai/ai-proxy-install.sh; the address comes from a drop-in it writes
+# (listen.conf), measured on this machine: the address of Docker's default
+# bridge, which is what `host-gateway` resolves to inside a container.
+#
+# Why a forwarder and not the model server on that address: the model server
+# keeps listening on loopback for the host's own programs, and nothing on the
+# site network can reach either of them.
+[Unit]
+Description=Local model server for this machine's containers (forwarder)
+Documentation=file:services/ai/README.md
+
+[Socket]
+# ListenStream= comes from the drop-in.
+# Bind before Docker has created its bridge at boot; the address appears later.
+FreeBind=yes
+NoDelay=yes
+
+[Install]
+WantedBy=sockets.target

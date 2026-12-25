@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Proof of Work Certificate — the VOLUNTARY reference ("Zeugnis"), issued at exit
+       or any time on the employee's request. Its whole purpose is the employee's next
+       job: what they did, how reliably, and what they learned here.
+
+       ⚠️ DELIBERATE: `brand_tenant` (look, logo) and `employer_tenant` (the named
+       employer) can be DIFFERENT tenants. This is the ONLY place in the project where
+       branding and tenant_id diverge on purpose — the operator 2026-07-16: the certificate
+       always carries tenant B's look because "diese firma ist hier bekannt und geniesst
+       vertrauen", even for tenant A staff. The text still names the REAL employer,
+       otherwise the document would mislead a future employer. Not a bug. See
+       docs/ROADMAP-STAFF-PHASE2.md -> 4e point 5b. */
+    @page { size: A4; margin: 24mm 20mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 12px; line-height: 1.65; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+    .header h1 { font-size: 24px; margin-bottom: 6px; color: #333; letter-spacing: 0.5px; }
+    .header .subtitle { font-size: 11px; color: #777; }
+    .header-right img { max-width: 150px; height: auto; }
+
+    .section { margin-bottom: 18px; }
+    .section h2 { font-size: 12px; margin-bottom: 8px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+    th { color: #777; font-weight: 600; width: 38%; }
+
+    .prose { padding: 8px 10px; background: #fafafa; border: 1px solid #eee; font-size: 11.5px; white-space: pre-wrap; }
+    ul { margin: 4px 0 4px 20px; }
+    li { margin-bottom: 4px; }
+
+    .signature { margin-top: 52px; max-width: 320px; }
+    .sig-line { border-top: 1px solid #333; padding-top: 6px; font-size: 11px; color: #555; }
+    .sig-hint { font-size: 10px; color: #999; }
+
+    .footer { text-align: center; margin-top: 36px; color: #999; font-size: 10px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Proof of Work Certificate</h1>
+            {# The brand tenant styles the page; the employer line below states the truth. #}
+            <div class="subtitle">Issued via {{ brand_tenant.legal_name or brand_tenant.display_name }}</div>
+        </div>
+        {% if logo_data_uri %}
+        <div class="header-right"><img src="{{ logo_data_uri }}" alt="logo"></div>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <table>
+            <tr><th>Name</th><td>{{ employee.first_name }} {{ employee.last_name }}</td></tr>
+            {# The REAL employer, always — even though the page carries tenant B's look. #}
+            <tr><th>Employed at</th><td>{{ employer_tenant.legal_name or employer_tenant.display_name }}</td></tr>
+            <tr><th>Period</th><td>{{ cert.period_from.strftime('%d %B %Y') }} &ndash; {{ cert.period_to.strftime('%d %B %Y') }}</td></tr>
+            {% if employee.position %}
+            <tr><th>Position</th><td>{{ employee.position }}</td></tr>
+            {% endif %}
+            {% if duties %}
+            <tr><th>Main duties</th><td><ul style="margin-left: 16px;">{% for d in duties %}<li>{{ d }}</li>{% endfor %}</ul></td></tr>
+            {% endif %}
+        </table>
+    </div>
+
+    {% if cert.punctuality or cert.reliability %}
+    <div class="section">
+        <h2>Assessment</h2>
+        <table>
+            {% if cert.punctuality %}<tr><th>Punctuality</th><td>{{ rating(cert.punctuality) }}</td></tr>{% endif %}
+            {% if cert.reliability %}<tr><th>Reliability</th><td>{{ rating(cert.reliability) }}</td></tr>{% endif %}
+        </table>
+    </div>
+    {% endif %}
+
+    {% if cert.skills_snapshot %}
+    <div class="section">
+        <h2>Skills acquired during employment</h2>
+        {# The heart of the document — what makes it useful at the next job. #}
+        <ul>
+            {% for s in cert.skills_snapshot %}
+            <li>{{ s.skill }}{% if s.acquired_on %} <span style="color: #999;">(since {{ s.acquired_on }})</span>{% endif %}{% if s.note %} <span style="color: #999;">— {{ s.note }}</span>{% endif %}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if cert.highlights %}
+    <div class="section">
+        <h2>Particularly worth mentioning</h2>
+        <div class="prose">{{ cert.highlights }}</div>
+    </div>
+    {% endif %}
+
+    <p style="font-size: 11px; color: #666;">
+        This certificate was issued at the employee's request. It is a voluntary reference
+        and is separate from the Certificate of Service issued under section 42 of the
+        Basic Conditions of Employment Act.
+    </p>
+
+    <div class="signature">
+        <div class="sig-line">Name, signature &amp; date</div>
+        <div class="sig-hint">For {{ employer_tenant.legal_name or employer_tenant.display_name }}</div>
+    </div>
+
+    <div class="footer">
+        OpenBackoffice &middot; Proof of Work Certificate &middot;
+        Issued {{ cert.issued_at.strftime('%d/%m/%Y') }}
+    </div>
+</body>
+</html>

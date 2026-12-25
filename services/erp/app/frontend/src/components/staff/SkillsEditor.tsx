@@ -1,0 +1,75 @@
+import { Button, Input } from "@/components/ui";
+import type { SkillAcquired } from "@/lib/types";
+
+// Skills the employee LEARNED here — Elton is picking up tiling and flooring.
+// Decision D12 (the operator, 2026-07-16): maintained as it happens, NOT reconstructed at
+// issuing time. Nobody remembers three years later what someone learned, and that gap
+// is exactly what makes a Proof of Work Certificate worthless to the person holding
+// it. Entering one takes ten seconds on the day it happens.
+//
+// The date is optional on purpose: "he learned tiling, no idea when" is still worth
+// far more on a certificate than an empty list.
+
+export default function SkillsEditor({
+  skills,
+  onChange,
+}: {
+  skills: SkillAcquired[];
+  onChange: (next: SkillAcquired[]) => void;
+}) {
+  function update(i: number, patch: Partial<SkillAcquired>) {
+    onChange(skills.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+  }
+
+  return (
+    <div className="space-y-2">
+      {/* `minmax(0,1fr)` on both flexible tracks (23-D): a bare `1fr` never
+          shrinks below its content's min-content width, so a long skill name
+          pushes this row — and with it the page — sideways. */}
+      {skills.map((s, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_130px_minmax(0,1fr)_auto] gap-2 items-start">
+          <Input
+            dense
+            fluid
+            placeholder="Skill, e.g. Tiling"
+            value={s.skill}
+            onChange={(e) => update(i, { skill: e.target.value })}
+          />
+          <Input
+            dense
+            fluid
+            type="date"
+            value={s.acquired_on ?? ""}
+            onChange={(e) => update(i, { acquired_on: e.target.value || null })}
+          />
+          <Input
+            dense
+            fluid
+            placeholder="Note (optional)"
+            value={s.note ?? ""}
+            onChange={(e) => update(i, { note: e.target.value || null })}
+          />
+          <Button
+            variant="danger-ghost"
+            size="sm"
+            onClick={() => onChange(skills.filter((_, idx) => idx !== i))}
+            aria-label="Remove skill"
+          >
+            ✕
+          </Button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange([...skills, { skill: "", acquired_on: null, note: null }])}
+        className="text-xs text-accent-500 hover:underline"
+      >
+        + Add skill
+      </button>
+      <p className="text-xs text-gray-400">
+        What this person learned while working here. Add it when it happens; this is what
+        the Proof of Work Certificate is built from.
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,7 @@
+# node_modules holds Windows-built native binaries — copying them into a Linux
+# image shadows the ones `npm ci` just installed and breaks the build.
+node_modules/
+dist/
+.vite/
+.env
+.env.local

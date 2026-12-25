@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+{# MK-2 Teil B: the newsletter shell.
+
+   THE SEVENTH COPY OF THIS <style> HEAD, and that is deliberate. The six
+   existing `*_email.html.jinja` share no `{% extends %}`, no `{% include %}` and
+   no `{% block %}` — each one carries its own. Copying is the house pattern
+   here; building a common base layout on the way past would be fixing a finding
+   that nobody reported, in a session that has enough of its own.
+
+   THE UNSUBSCRIBE LINK LIVES HERE, NOT IN THE BODY. Same reason as the password
+   button in invitation_email.html.jinja:5-12: it is not editable, and that beats
+   any validation that the body still contains a `{{unsubscribe_url}}`. Whoever
+   puts the link inside the TipTap editor has built something a person can
+   delete — and a newsletter whose unsubscribe link can be deleted must not go
+   out at all.
+
+   THE LANGUAGE SWITCH IS HERE TOO, and it is the ONE place it happens. The
+   preview renders this same template through the same `build_message()`, so a
+   'both' recipient and the preview cannot disagree.
+
+   MK-3 GAVE IT A HEAD AND A PROPER FOOT. Three things about that:
+
+     * The logo is an ABSOLUTE url built from `settings.frontend_base_url`
+       (services/newsletter.py → `mail_logo_url`). A relative `src` in a mail
+       never loads — there is no page for it to be relative to. It is also a
+       SEPARATE, small file rather than the one the invoice PDFs use; see that
+       function for why shrinking the original would have been the expensive
+       mistake.
+     * `logo_url` empty means NO image, never the big one. tenant A has no
+       mail logo today, so this branch is live.
+     * The footer names the COMPANY (`legal_name`, else `display_name`) and not
+       the mailbox's display name, which is what stood here until MK-3. Not
+       both — "tenant B Newsletter" over "tenant B (PTY) LTD" is one sender with
+       two names.
+
+   THE POSTAL ADDRESS IS NOT DECORATION. A reachable postal address is the
+   customary mandatory particular on commercial mail. [VERIFY — external norm,
+   not evidenced in this repo.] #}
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 15px; }
+    .wrap { max-width: 600px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 20px; color: #222; margin-bottom: 20px; }
+    /* The bodies may use h2/ul/ol/blockquote — they are written in a rich-text
+       editor, the same one the guest templates use. */
+    h2 { font-size: 16px; color: #222; margin: 26px 0 10px; }
+    p { line-height: 1.65; margin-bottom: 14px; }
+    ul, ol { line-height: 1.65; margin: 0 0 14px; padding-left: 22px; }
+    li { margin-bottom: 2px; }
+    /* TipTap wraps each item's content in its own <p>, so without this the
+       paragraph margin (14px) lands INSIDE every bullet and the list reads as
+       double-spaced — the same defect as in the app's .rich-text block.
+       Descendant selector and not `li > p`: the child combinator is the weaker
+       one across mail clients, and this has to hold in Outlook too. */
+    li p { margin: 0; }
+    li p + p { margin-top: 10px; }
+    blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid #e6e4de; color: #555; }
+    img { max-width: 100%; height: auto; }
+    a { color: #b87333; }
+    /* The divider between the two languages. Visible on purpose: a reader who
+       has just finished the English half needs to see that what follows is the
+       same text again, not more of it. */
+    .language-break {
+        margin: 34px 0 28px; border: 0; border-top: 1px solid #e6e4de;
+    }
+    .language-label {
+        font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+        color: #999; margin: -18px 0 20px;
+    }
+    .footer {
+        font-size: 12px; color: #999; margin-top: 36px;
+        border-top: 1px solid #eee; padding-top: 16px; line-height: 1.6;
+    }
+    .footer a { color: #999; }
+    /* The masthead. `width` as an ATTRIBUTE as well as here, because Outlook
+       ignores CSS width on images; the attribute is what actually holds. */
+    .masthead { margin: 0 0 24px; }
+    .masthead img { width: 180px; max-width: 60%; height: auto; }
+    .footer-company { color: #777; }
+</style>
+</head>
+<body>
+    <div class="wrap">
+        {# No mail-sized logo, no image. Deliberately NOT a fall back to the
+           full-size one: that file is 108 KB, and putting it in front of 92
+           recipients is the exact cost the small version exists to avoid. #}
+        {% if logo_url %}
+        <p class="masthead"><img src="{{ logo_url }}" alt="{{ company_name }}" width="180"></p>
+        {% endif %}
+
+        {# MK-5: THE SUBJECT IS NOT REPRINTED HERE.
+
+           An `<h1>{{ heading }}</h1>` stood here from MK-2 Teil B until
+           2026-09-09, when the operator read a real one: "betreff ist sowohl im
+           betreff als auch über dem text". Both statements were true and the
+           second is the problem — a mail client already shows the subject, in
+           the list and again at the top of the open message, so printing it a
+           third time as the first line of the body is a duplicate rather than a
+           title.
+
+           It was defensible while the bodies were expected to be plain
+           paragraphs. They are not: the composer offers headings, and BLOG-4
+           feeds bodies whose Markdown `#` lands on `<h2>` precisely because this
+           shell styles it (`markdown_html.HEADING_BASE_NEWSLETTER`). The mail
+           has its own heading; it does not need the envelope's.
+
+           ⚠️ `h1` KEEPS its rule in the <style> above on purpose. Nothing here
+           emits one any more, but a body written in the composer may, and an
+           unstyled `h1` in a mail renders at the browser default — larger than
+           anything else in the shell. #}
+
+        {# `| safe` is NECESSARY because autoescape is on (core/templating.py,
+           repaired in SEC-B-17), and DEFENSIBLE because this body comes out of
+           the composer of a user holding `marketing: manage`.
+
+           ⚠️ It is NOT defensible on the grounds that `placeholders.render(...,
+           escape_html=True)` washed it. That call escapes the SUBSTITUTED
+           VALUES, not the text: `sub()` only replaces the `{{…}}` matches and
+           the surrounding body passes through untouched
+           (services/placeholders.py:44-59). Believing the wrong reason means
+           believing every string that went through `render()` is clean — and
+           the next session to fill a body from a FOREIGN source (the Brevo
+           campaign import is on the list) would inherit that belief.
+
+           A body from a foreign source would need sanitising that does not
+           exist here today. #}
+        {% if show_en %}{{ body_en_html | safe }}{% endif %}
+
+        {% if show_en and show_de %}
+        <hr class="language-break">
+        <p class="language-label">Deutsch</p>
+        {% endif %}
+
+        {% if show_de %}{{ body_de_html | safe }}{% endif %}
+
+        <div class="footer">
+            <span class="footer-company">{{ company_name }}</span><br>
+            {# Omitted rather than printed empty: a blank line under the company
+               name reads as a missing address, which is exactly what it is. #}
+            {% if company_address %}{{ company_address }}<br>{% endif %}
+            {#- MK-4. The choice link comes FIRST, ahead of the unsubscribe, and
+                that order is the point: somebody who only wants less mail
+                should meet "choose what you get" before "leave". It is also the
+                only way this link can exist at all — the token is minted per
+                recipient inside the send loop, so it cannot be typed into a
+                body by hand. Both languages, unlike the rest of this shell,
+                because the page it opens is the one asking which language
+                somebody reads. -#}
+            <a href="{{ preferences_url }}">Choose your language and topics</a>
+            &middot; <a href="{{ preferences_url }}">Sprache und Themen wählen</a><br>
+            <a href="{{ unsubscribe_url }}">Unsubscribe from this newsletter</a>
+            {#- The second route, and the one that actually helps a person whose
+                click just failed: they read it directly under the dead link.
+                English like the rest of the shell, per the house rule on
+                user-facing strings — the two BODIES carry the languages, the
+                shell does not. -#}
+            {% if reply_address %} &middot; or simply reply to this mail{% endif %}
+        </div>
+    </div>
+</body>
+</html>

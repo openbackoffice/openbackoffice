@@ -1,0 +1,96 @@
+# OpenBackoffice — .gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.next/
+.cache/
+.vite/
+
+# Environments / Secrets
+.env
+.env.local
+.env.*.local
+# Output of scripts/identity-terms.sh: instance A's identity values as regexes,
+# read by test_instance_neutrality.py. Never in the tree (ID-1).
+.identity-terms.tsv
+*.pem
+*.key
+*-credentials.json
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+postgres-data/
+backups/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build outputs
+*.log
+*.pid
+.coverage
+htmlcov/
+
+# Docker volumes (lokal)
+volumes/
+
+# Alembic auto-generated DB-Snapshots
+alembic/__pycache__/
+
+# Local-dev temp
+tmp/
+*.tmp
+
+# Generated invoice PDFs (rendered from DB, not source data)
+backend/data/
+
+# The SAME artefacts on the staging box, where the bind mount is `./data` at the
+# repo root rather than `backend/data` (docker-compose.prod.yml). Adding it here
+# is not cosmetic: without it `~/bf2/data` shows up as untracked in
+# every `git status` on the box — uploaded product photos, invoice PDFs, staff
+# documents and mail attachments, all real data, one `git clean -fd` away from
+# gone. `git reset --hard` in the deploy leaves untracked files alone, so
+# nothing has been lost; this closes the door before someone tidies up.
+/data/
+
+# Real KB test-data (Session 2.7) — contains real PII (passports, IDs, bank
+# statements, SARS documents) sourced from the operator’s own OneDrive. Must NEVER
+# enter git history, even in a private repo. Local-only, mirrors what already
+# lives on the the production box outside any repo.
+Knowledge-Testdata_F21_U-KB_Files/
+knowledge-test-subset/
+
+# Session 25: local mirror of the watched OneDrive folders. Real supplier
+# invoices (bank details, VAT numbers) land here — never commit it.
+intake-dev/
+outbox-dev/
+
+# The screen audit, copied into public/ so the dev server can serve it to the
+# page under test (scripts/audit-screen.js is the committed original).
+frontend/public/audit-screen.js
+
+.env.backup
+.env.*.backup

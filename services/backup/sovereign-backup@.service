@@ -1,0 +1,25 @@
+# sovereign-backup@<instance>.service — one backup run of one ERP instance
+# (snapshot, retention, status file). Started by sovereign-backup@<instance>.timer.
+#
+# Installed VERBATIM by services/backup/timer-install.sh, so `backup status`
+# can compare it byte for byte with the repository. Everything that belongs to
+# one instance (its user, its directory, this checkout) is in the drop-in the
+# script writes next to it: sovereign-backup@<instance>.service.d/50-instance.conf.
+# Without that drop-in the run has no directory and fails at once, as root
+# would never be the right user for it anyway.
+
+[Unit]
+Description=sovereign-server backup of instance %i
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+UMask=0022
+# User=, Group=, Environment=SOVEREIGN_CHECKOUT=... SOVEREIGN_INSTANCE=... : drop-in.
+ExecStart=/bin/bash ${SOVEREIGN_CHECKOUT}/install.sh backup run ${SOVEREIGN_INSTANCE}
+# Exit 3 is a partial run (snapshot here, off-site copy missing): the unit then
+# reports failed, and the status file says "partial". Both are meant to be seen.
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=6h

@@ -1,0 +1,25 @@
+# Staging/production image: build the SPA once, then serve the static bundle
+# from Caddy — which is also the stack's reverse proxy (see deploy/Caddyfile).
+# The dev image (Dockerfile) runs the Vite dev server instead.
+
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+# Vite inlines VITE_* at build time, so the OneDrive picker's client ID has to
+# be present HERE, not as a runtime env like in the dev compose.
+ARG VITE_MS_CLIENT_ID
+ENV VITE_MS_CLIENT_ID=$VITE_MS_CLIENT_ID
+RUN npm run build
+
+FROM caddy:2-alpine
+# Caddyfile is bind-mounted by docker-compose.prod.yml, not baked in, so proxy
+# tweaks on the host don't need an image rebuild — but they DO need a container
+# restart, and that distinction cost a deploy on 2026-08-10. Caddy reads the
+# config once at start; because the file is not in this build context, a
+# Caddyfile-only change produces no new image, so `up -d --build` leaves the
+# running container (and its old config) exactly where it was. deploy.sh
+# therefore restarts web on every deploy. `caddy reload` is not an option here:
+# the Caddyfile sets `admin off`.
+COPY --from=build /app/dist /srv

@@ -1,0 +1,69 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "To") }}
+    <div class="clause">
+        {{ m.line("Last known address", employee.address if employee else None) }}
+        {{ m.line("Phone", employee.phone if employee else None) }}
+        {{ m.line("Date of this letter") }}
+    </div>
+
+    <div class="clause">
+        <h2>1. Your absence</h2>
+        <p>Our records show that you have not reported for work since:</p>
+        {{ m.line("First day absent") }}
+        {{ m.line("Working days missed so far") }}
+        <p>This absence was not approved, and the Employer has not received a reason for it
+        (or has received only the following, which does not explain the absence):</p>
+        {{ m.box(size="short") }}
+        <p>The Employer tried to reach you on:</p>
+        {{ m.line("Date / how (call, SMS, WhatsApp, visit)") }}
+        {{ m.line("Date / how") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. Instruction</h2>
+        <p>You are instructed to do one of the following:</p>
+        <ul>
+            <li>return to work on <span class="blank"></span>
+                at <span class="blank"></span>; or</li>
+            <li>if you cannot return by then, contact
+                <span class="blank"></span>
+                before that time and give the reason, with supporting documents where you have them
+                (for example a medical certificate).</li>
+        </ul>
+    </div>
+
+    <div class="clause">
+        <h2>3. What happens if you do not respond</h2>
+        <p>If you neither return nor contact the Employer by the time above, the Employer may
+        conclude that you do not intend to come back to work. It may then hold a disciplinary
+        enquiry about the absence, which can go ahead without you if you do not attend, and which
+        may end in your dismissal.</p>
+        <p>If there is a genuine reason why you could not come to work or could not contact us
+        (for example illness, hospital, arrest, a family emergency), tell us as soon as you can.
+        It will be taken into account.</p>
+    </div>
+
+    <div class="clause">
+        <h2>4. How this letter was delivered</h2>
+        <p class="hint">Use more than one way where possible and keep proof (photo of the message, post slip).</p>
+        <div class="checks">
+            {{ m.check("By hand") }}
+            {{ m.check("SMS / WhatsApp (photo attached)") }}
+            {{ m.check("E-mail") }}
+            {{ m.check("Registered post — slip no.:") }}
+            {{ m.check("Left with a family member (name):") }}
+            {{ m.check("Other:") }}
+        </div>
+        {{ m.line("Date and time delivered") }}
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("For the Employer") }}
+        {{ m.sig("Delivered by / witness") }}
+    </div>
+    <div class="signatures">
+        {{ m.sig("Employee — received", "Signing confirms receipt only") }}
+    </div>
+{% endblock %}

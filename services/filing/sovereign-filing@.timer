@@ -1,0 +1,15 @@
+# sovereign-filing@<instance>.timer: looks for waiting documents every minute.
+#
+# Installed VERBATIM by services/filing/timer-install.sh. Not Persistent: there
+# is nothing to catch up, because a document waits until a run picks it up.
+
+[Unit]
+Description=Filing of sovereign-server instance %i, every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

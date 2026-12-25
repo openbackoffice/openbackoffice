@@ -1,0 +1,194 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bf2_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: brightfuture
+      POSTGRES_USER: bf2
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env first}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/db-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bf2 -d brightfuture"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bf2_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bf2:${POSTGRES_PASSWORD}@postgres:5432/brightfuture
+      # Tests only: the second database, created by backend/db-init on first start.
+      TEST_DATABASE_URL: postgresql+asyncpg://bf2:${POSTGRES_PASSWORD}@postgres:5432/brightfuture_test
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env, see .env.example}
+      ENVIRONMENT: development
+      # Instance arming exists in dev too (SAFE-1b, E5) — a gate that only exists
+      # in production is never seen before it bites. Arm the dev instance in
+      # Settings → Instance; until then it logs WOULD BLOCK and goes through.
+      ARMING_ENFORCE: ${ARMING_ENFORCE:-false}
+      # Tests only: where the read-only repo mount below sits (tests/repo_root.py).
+      BF2_REPO_ROOT: /repo
+      CORS_ORIGINS: "http://localhost:5173,http://localhost:3000"
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:5173}
+      # ⚠️ The master switch for every mail server connection (A1, 2026-09-10).
+      # Default false, and unlike BREVO_API_KEY below the line is present on
+      # purpose: it has to be settable for the rare case of testing a real send,
+      # and a missing line would fall back to the code default anyway.
+      #
+      # Why it exists: a development stack with stale mailbox credentials
+      # produces failed logins until the provider blocks the line's IP address.
+      # Turn it on for one deliberate test, turn it off again.
+      MAIL_OUTBOUND_ENABLED: ${MAIL_OUTBOUND_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-OpenBackoffice}
+      # (The nine Session 7 per-company mailbox variables were removed in ID-1,
+      # step 5a: mailboxes are rows in `mail_accounts` since the cutover.)
+      # ⚠️ BREVO_API_KEY is deliberately NOT passed through in development, and
+      # this comment is the whole mechanism — there is no other sign.
+      #
+      # A dev database restored from production carries the same real
+      # subscribers. A pull here would therefore write live personal data into
+      # a database nothing backs up, on an hourly timer, the moment a key
+      # appeared in .env. The production compose has the line; this one does not.
+      #
+      # If you genuinely need to exercise the pull against real Brevo data, add
+      # the line here on purpose and remove it again — do not "fix" this by
+      # copying production, and do not leave a contact key sitting in the dev
+      # .env, where the next `docker compose up` is the only thing between it
+      # and a write.
+      MAIL_POLL_INTERVAL_MINUTES: ${MAIL_POLL_INTERVAL_MINUTES:-5}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      # Mail AI drafting (Session 8) — environment: is an ENUMERATED list
+      # (S7 lesson: keys missing here never reach the container).
+      # PPQ_API_KEY works as a fallback name for the same key.
+      MAIL_AI_BASE_URL: ${MAIL_AI_BASE_URL:-https://api.ppq.ai}
+      MAIL_AI_MODEL: ${MAIL_AI_MODEL:-claude-sonnet-5}
+      MAIL_AI_API_KEY: ${MAIL_AI_API_KEY:-${PPQ_API_KEY:-}}
+      # ⚠️ The timeout every chat task shares, and until BLOG-2 it was a code
+      # default with no way in — not in this list, so `.env` could not reach it
+      # (the S7 lesson above, in its quiet form: a key that is missing here is
+      # not overridable, it is invisible).
+      #
+      # It became worth exposing when article drafting arrived: measured on the
+      # box, ONE 600-word article on `gemma3:12b` takes 122s and three
+      # concurrent ones finish at 127/238/355s, because Ollama serialises them.
+      # Against a 90s default every local run fails, and the failure message
+      # names a timeout the reader then cannot change. The default is unchanged.
+      MAIL_AI_TIMEOUT_SECONDS: ${MAIL_AI_TIMEOUT_SECONDS:-90}
+      # Document scanning / OCR (Session 15). Each falls back to the MAIL_AI
+      # value in config.py when empty, so leaving all three unset uses the same
+      # PPQ key — set DOC_AI_BASE_URL/MODEL to point OCR at a local vision model
+      # without moving mail drafting with it.
+      DOC_AI_BASE_URL: ${DOC_AI_BASE_URL:-}
+      DOC_AI_MODEL: ${DOC_AI_MODEL:-}
+      DOC_AI_API_KEY: ${DOC_AI_API_KEY:-}
+      # ERP -> Knowledge export (Session 19, D100). Points at the WRITABLE mount
+      # below; empty would switch the export off entirely. In dev the target is
+      # `raw/company/erp/` inside the test subset, so an exported contact is
+      # immediately searchable in the ERP itself — the round trip that justifies
+      # writing into raw/ rather than beside it.
+      KB_EXPORT_PATH: /knowledge-export
+      # Automatic document intake (Session 25). In dev there is no rclone and no
+      # OneDrive: the mount below is a plain local folder, so dropping a PDF
+      # into ./intake-dev/<folder id>/ is the whole test setup. On the box the
+      # same path is filled by deploy/bf2-onedrive-intake.sh.
+      DOCUMENT_INTAKE_PATH: /intake
+      DOCUMENT_INTAKE_INTERVAL_MINUTES: ${DOCUMENT_INTAKE_INTERVAL_MINUTES:-10}
+      DOCUMENT_INTAKE_BOX_INTERVAL_MINUTES: ${DOCUMENT_INTAKE_BOX_INTERVAL_MINUTES:-1}
+      # FIN-FILE-1: filing into OneDrive. In dev nothing carries the jobs out,
+      # so they pile up in ./outbox-dev/jobs/ and stay "queued"; dropping a
+      # results/<id>.json in by hand plays the host side.
+      ACCOUNTING_OUTBOX_PATH: /outbox
+      # Where the backup chain leaves its status summary (Session 24-PRE-2). In
+      # dev nothing writes here, so the panel says "no backup chain attached" —
+      # which is the truth on a development copy. Pointed at a real directory
+      # anyway rather than left empty, so the POPULATED branch of the panel can
+      # be exercised by dropping a backup-status.json in:
+      #   ./backend/data/ops-status/backup-status.json
+      OPS_STATUS_PATH: /app/data/ops-status
+      # UPD-1. Same idea: a real directory so the populated panel can be
+      # exercised by dropping a status.json in ./backend/data/updates/. A
+      # request written here in dev reaches no host script — there is none.
+      UPDATES_PATH: /app/data/updates
+      # Bitcoin at the till (POS-BTC-1). Passed through in dev, unlike Brevo,
+      # and the difference is the key: `bf2-dev` can only create and read
+      # invoices, it touches no personal data, and an unpaid invoice simply
+      # expires. Invoices made here carry `DEVELOPMENT-` in their orderId so
+      # they cannot be mistaken for a till receipt in BTCPay's list.
+      BTCPAY_URL: ${BTCPAY_URL:-}
+      BTCPAY_STORE_ID: ${BTCPAY_STORE_ID:-}
+      BTCPAY_API_KEY: ${BTCPAY_API_KEY:-}
+      BTCPAY_CA_BUNDLE: /run/bf2/certs/startos-root-ca.pem
+      BOLTCARD_MAX_AMOUNT: ${BOLTCARD_MAX_AMOUNT:-1000}
+    volumes:
+      - ./backend:/app
+      # StartOS root CA for BTCPay's certificate (POS-BTC-1); `*.pem` is
+      # gitignored. A directory, for the reasons in docker-compose.prod.yml.
+      - ${BTCPAY_CA_HOST_DIR:-./certs}:/run/bf2/certs:ro
+      # A fresh clone has none of the local folders below (they are gitignored).
+      # Docker creates each missing one empty on `up`, so the stack starts; the
+      # knowledge module then simply has nothing to show.
+      - ${KB_HOST_PATH:-./knowledge-test-subset}:/knowledge:ro
+      # The SECOND mount, and the only writable one: the ERP owns this single
+      # folder, the knowledge compiler still owns everything under wiki/.
+      - ${KB_EXPORT_HOST_PATH:-./knowledge-test-subset/raw/company/erp}:/knowledge-export
+      # Writable: the backend publishes watch-config.json here for the host
+      # mirror script. It never writes into the mirrored folders themselves.
+      - ${INTAKE_HOST_PATH:-./intake-dev}:/intake
+      - ${ACCOUNTING_OUTBOX_HOST_PATH:-./outbox-dev}:/outbox
+      # Machine identity (SAFE-1b). On Docker Desktop this is the Linux VM's
+      # file; if it is missing Docker creates a directory and the instance
+      # simply reads unarmed.
+      - /etc/machine-id:/run/bf2/machine-id:ro
+      # The shared model catalog and its reader (AI-1a), read-only. Missing ->
+      # Docker creates an empty directory -> every unconfigured AI task reads
+      # "not configured" and makes no call (services/model_catalog.py).
+      - ./ai:/ai:ro
+      # The whole repo, read-only, for the tests that read beyond backend/
+      # (tests/repo_root.py): the NI-1 neutrality scan of frontend/src and the
+      # arming tests on the compose files and deploy/. Without it the scan
+      # SKIPPED here and GS-1's installation literals went unseen (2026-10-10).
+      # The app never reads it.
+      - ./:/repo:ro
+    ports:
+      - "8000:8000"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: bf2_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      VITE_API_URL: http://backend:8000
+      # OneDrive picker (Session 4e): the client id of your own Azure app
+      # registration, set in .env. Public by design (ends up in the JS bundle).
+      # Empty disables the picker; the link fields fall back to paste-only.
+      VITE_MS_CLIENT_ID: ${VITE_MS_CLIENT_ID:-}
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  postgres_data:

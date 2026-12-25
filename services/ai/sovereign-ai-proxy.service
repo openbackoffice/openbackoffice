@@ -1,0 +1,14 @@
+# services/ai/sovereign-ai-proxy.service — started by its socket on the first
+# connection, forwards to the model server on loopback. Installed verbatim.
+[Unit]
+Description=Local model server for this machine's containers (forwarder)
+Requires=sovereign-ai-proxy.socket
+After=sovereign-ai-proxy.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:11434
+DynamicUser=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes

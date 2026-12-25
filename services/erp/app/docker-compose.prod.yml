@@ -1,0 +1,536 @@
+# Staging/production stack — Session 11 (the production box, `bf2-*`).
+#
+# Deliberately a SEPARATE file from docker-compose.yml instead of an override:
+# the dev stack bind-mounts the source tree, runs `uvicorn --reload` and the
+# Vite dev server. None of that belongs on a host other people hit. Same
+# images, different runtime — and one file you can read top to bottom to know
+# what actually runs on the server.
+#
+# Deploy by running deploy/deploy.sh ON the box (it fetches main itself); see
+# docs/recovery.md for the from-scratch procedure. Env values live in
+# ~/bf2/.env on the host — never in this file, never in the repo.
+#
+# Port map on the the production box (v1 owns 8000/8080/8443, host Caddy owns 80/443):
+#   9443 -> bf2 web (Caddy, TLS from Caddy's local CA)
+#   127.0.0.1:5433 -> Postgres, loopback only (for the pg_dump backup chain)
+#   backend has NO published port — it is reachable through the web container.
+#
+# ── LOGGING: journald, not the default (Session HRT, block A) ────────────────
+# Every service below carries the same `logging:` block, and the reason is one
+# measured fact: with the DEFAULT json-file driver, docker writes the log to
+# /var/lib/docker/containers/<container-id>/<container-id>-json.log — a path
+# derived from the container ID. `up -d --build` creates a NEW container, so a
+# new ID, and it deletes the old directory with the old container.
+#
+# Measured on 2026-08-15, before the change: the oldest line `docker logs
+# bf2_backend` could produce was the alembic line from that morning's deploy,
+# 2.4 seconds after the container was created. There was nothing older, because
+# nothing older can exist. The four scan log lines Session RS added in C.1 were
+# written correctly and thrown away by the next deploy — and so was every other
+# log this application has ever produced.
+#
+# That is not a scanner problem, it is why the 520 of 2026-08-12 has no trace
+# to read: an error between two deploys leaves nothing behind.
+#
+# journald instead of a bind-mount, and instead of json-file with `max-size`:
+#
+#   * json-file + max-size does NOT fix this. It bounds the file WITHIN one
+#     container's life; the file still dies with the container. And the log
+#     directory cannot be bind-mounted, because docker picks the path from the
+#     container ID.
+#   * The journal is host state, so it outlives container recreation by
+#     construction. Measured: /var/log/journal exists (persistent storage), and
+#     the oldest entry on 2026-08-15 was from 2026-07-19 — 27 days across 27
+#     daily cold starts, because this box shuts down at 23:00 and boots at 08:00.
+#   * Rotation comes for free and is already running. Retention is pinned
+#     explicitly in deploy/journald-bf2-retention.conf (90 days).
+#   * `the bot` is in the `adm` group, so the host audit can read it read-only
+#     and without sudo — which is what let check 64 measure the property rather
+#     than the presence of this comment.
+#   * `docker logs <name>` keeps working (the journald driver supports reading
+#     back). What it still shows is only the RUNNING container, because it
+#     filters by container ID. The cross-deploy history is:
+#         journalctl -t bf2_backend --since '2026-08-12 09:00' --until '...'
+#
+# `tag` sets the syslog identifier. Without it the tag defaults to the first 12
+# characters of the container ID, which changes on every deploy — the exact
+# property this block exists to remove.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    # Container names and log tags follow the compose project name (ID-1, 5c):
+    # `<project>_postgres`, `_backend`, `_web`. A project in a directory named
+    # bf2 keeps the names bf2_postgres/bf2_backend/bf2_web that host scripts
+    # call by name; a second stack on the same host (`-p other`) gets its own
+    # instead of colliding. An empty container_name is not valid compose, so
+    # a variable with an empty default was not an option.
+    container_name: ${COMPOSE_PROJECT_NAME}_postgres
+    restart: unless-stopped
+    # CVE-2026-98432 — see the block on `web` below for why every service.
+    sysctls:
+      net.mptcp.enabled: 0
+    logging:
+      driver: journald
+      options:
+        tag: ${COMPOSE_PROJECT_NAME}_postgres
+    environment:
+      POSTGRES_DB: brightfuture
+      POSTGRES_USER: bf2
+      # No default on purpose: a staging DB must not silently come up with the
+      # dev password. `up` fails loudly if .env is missing the value.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      # Loopback only — the daily pg_dump runs on the host, nothing off-box
+      # has any business talking to Postgres. 5433 keeps the port free for a
+      # future second stack.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bf2 -d brightfuture"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME}_backend
+    # MEET-1: where the host's private-AI (TEE) proxy listens. An installation
+    # that runs one sets BF2_TEE_PROXY_HOST to the address that proxy binds
+    # (the gateway of this project's network) and MEETING_PRIVATE_BASE_URL
+    # below. The default `host-gateway` is Docker's own name for the host: it
+    # names no installation, and without MEETING_PRIVATE_BASE_URL nothing
+    # calls it anyway (ID-1, 5c; the old default was one box's gateway).
+    extra_hosts:
+      - "tee-proxy:${BF2_TEE_PROXY_HOST:-host-gateway}"
+      # BOT-1b (D199): the host's local model server, for the messenger
+      # assistant's local stages. Docker's own name for the host; on a machine
+      # without a forwarder there (blueprint services/ai/) nothing answers and
+      # the assistant says so.
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    # CVE-2026-98432 — see the block on `web` below for why every service.
+    sysctls:
+      net.mptcp.enabled: 0
+    logging:
+      driver: journald
+      options:
+        tag: ${COMPOSE_PROJECT_NAME}_backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bf2:${POSTGRES_PASSWORD}@postgres:5432/brightfuture
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in .env}
+      # ⚠️ This line is also the mail switch. `mail_outbound_allowed()` lets
+      # production send unconditionally, so MAIL_OUTBOUND_ENABLED is deliberately
+      # NOT passed here — there is nothing to switch, and a second variable that
+      # can be set to false on the one box that must send is a trap rather than a
+      # safeguard. Every other environment needs the opt-in (docs/mail-safety.md).
+      # bf2-host-audit.sh checks that this really reads 'production' on the box.
+      #
+      # ⚠️ `${…:-production}`, not the literal (H16, SAFE-1b). The literal meant
+      # `.env` had no say, so a drill box built from this file WAS production
+      # as far as the app and the old sanitiser could tell. The default stays
+      # production — the box needs no line in .env — but a drill box can now
+      # say ENVIRONMENT=staging and be believed. Whether a stack may act
+      # outward is no longer this line's job alone: see ARMING_ENFORCE below.
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      # Instance arming (SAFE-1b, docs/mail-safety.md §7): `false` = observe
+      # mode, an unarmed channel logs "WOULD BLOCK <channel>" and goes through;
+      # `true` = unarmed channels are refused. Switching to true is SAFE-1c,
+      # after the bot is armed in Settings → Instance. Passed through so the
+      # switch is real (H19: a key the container never sees is a dead switch).
+      ARMING_ENFORCE: ${ARMING_ENFORCE:-false}
+      # BOT-1a (D198): the shared secret with the instance's messenger bot
+      # container, generated by the installer. Empty = no bot on this
+      # installation; the bot's machine routes then answer 404.
+      MESSENGER_BOT_SECRET: ${MESSENGER_BOT_SECRET:-}
+      # Same-origin deployment: the SPA and the API share the Caddy origin, so
+      # CORS only matters if something else ever calls the API directly.
+      #
+      # This line did NOTHING until the B/1 security round (SEC-A-07). The
+      # settings field is `cors_origins_raw`, so pydantic-settings looked for
+      # `CORS_ORIGINS_RAW`, and `extra="ignore"` swallowed the mismatch without
+      # a word — production ran on the two localhost defaults with
+      # `allow_credentials=True`, while this comment claimed otherwise.
+      # `app/core/config.py` now carries an explicit `validation_alias`, and the
+      # rule written down there is: a field whose env name differs from its
+      # attribute name must declare the alias. B/1 made the knob real; T-3b
+      # (SEC-C-REPO) is the step that turns it.
+      #
+      # ── Two origins, one canonical URL (T-3b) ──
+      # The app can be reachable on two origins at once: a LAN address
+      # (independent of any tunnel and of the internet) and a public hostname
+      # through a tunnel. CORS takes every origin, and every auth change has
+      # to be checked on each path.
+      #
+      # BF2_PUBLIC_URL is a DIFFERENT knob: the ONE canonical URL the backend
+      # embeds in things that leave the building — password-reset and invite
+      # mails, self-service magic links, guest receipt QR codes, notification
+      # links. Where a tunnel exists those must work off the LAN, so it names
+      # the external hostname; the port belongs to the origin (lesson 4e).
+      #
+      # No defaults (ID-1, 5c): they were one installation's addresses, and
+      # `:-` also replaces an empty value. Missing = `up` stops and says which.
+      CORS_ORIGINS: ${BF2_CORS_ORIGINS:?BF2_CORS_ORIGINS must be set in .env}
+      FRONTEND_BASE_URL: ${BF2_PUBLIC_URL:?BF2_PUBLIC_URL must be set in .env}
+      #
+      # Everything operational — system email, company mailboxes, AI provider
+      # and keys — was REMOVED here at the cutover (Session 24-CUT, D-C). The
+      # database is the single source of truth for all three, and has been since
+      # Sessions 18, 20 and 21 made them encrypted records.
+      #
+      # They were already inert before removal: the box's .env set none of them,
+      # so every line above resolved to its default, and the mailbox rows in
+      # `mail_accounts` had shadowed the env account since Session 18. What the
+      # removal buys is not behaviour, it is the end of a second place to look —
+      # the failure mode these lines invite is someone editing a credential here
+      # and wondering for an hour why nothing changed.
+      #
+      # ⚠️ Adding an operational key back is almost always the wrong fix. If a
+      # provider or mailbox reads as "not configured", the setting is missing in
+      # Settings, not here.
+      #
+      # ERP -> Knowledge export (Session 19, D100/D105). The container path is
+      # fixed; what it POINTS AT is the decision, and on staging that is a
+      # sandbox OUTSIDE ~/knowledge (KB_EXPORT_HOST_PATH below). Staging carries
+      # the dev database copied on 2026-07-25, test contacts included — those
+      # must not become part of the real corpus before the go-live cutover
+      # (Session 24). Flipping KB_EXPORT_HOST_PATH to
+      # ~/knowledge/raw/company/erp is then the whole change.
+      KB_EXPORT_PATH: /knowledge-export
+      # Automatic document intake (Session 25, D120). The container reads files
+      # a host-side rclone timer mirrors here and writes back one control file
+      # saying which OneDrive folders to mirror. No Microsoft credential ever
+      # enters this container — see deploy/bf2-onedrive-intake.sh for why that
+      # is a platform constraint rather than a preference.
+      DOCUMENT_INTAKE_PATH: /intake
+      DOCUMENT_INTAKE_INTERVAL_MINUTES: ${DOCUMENT_INTAKE_INTERVAL_MINUTES:-10}
+      DOCUMENT_INTAKE_BOX_INTERVAL_MINUTES: ${DOCUMENT_INTAKE_BOX_INTERVAL_MINUTES:-1}
+      # FIN-FILE-1: the other direction. The backend drops job files here and
+      # deploy/bf2-accounting-filing.sh (host timer, every minute) uploads or
+      # moves them into the accountants' OneDrive folders with the same rclone
+      # remote. Same split as the intake: no Microsoft credential in here.
+      ACCOUNTING_OUTBOX_PATH: /outbox
+      # Where the backup chain leaves its status summary (Session 24-PRE-2).
+      OPS_STATUS_PATH: /opsstatus
+      # UPD-1: update status in, update requests out (deploy/upd1-install.sh).
+      UPDATES_PATH: /run/bf2/updates
+      # (tenant B-WEB-1: the Brevo block that stood here is gone with Brevo. Its
+      # lesson stays in the SO-1 block below: no `env_file:` on this service, so
+      # a variable without a line here never reaches the container.)
+      # AI-1b: owner of the cloud key file on the host (the container runs as
+      # root, the readers as the host user). The audit compares it with the
+      # real owner of the file.
+      AI_KEYS_UID: ${AI_KEYS_UID:-1000}
+      AI_KEYS_GID: ${AI_KEYS_GID:-1000}
+      # Content catalogue (SO-1) — the credentials the pull job reads the
+      # channels back with. Measured reason (MK-4-B, with Brevo): without a line here the value reaches the container
+      # NEVER, `extra="ignore"` in config.py says nothing, and the job reports
+      # `{"skipped": "not configured"}` forever while ~/bf2/.env looks correct.
+      #
+      # ⚠️ These live in ~/.the bot-secrets today and are a Handgriff
+      # for the operator (docs/ROADMAP.md). Until they arrive the job registers, runs
+      # hourly and does nothing, which is the `register_jobs` contract rather
+      # than a failure.
+      #
+      # ⚠️ CONTENT_FACEBOOK_TOKEN is a SYSTEM-USER token that also carries
+      # `pages_manage_posts` and `instagram_content_publish` — there is no
+      # read-only variant of it in the current Meta app. Passing it in gives
+      # this container the ability to POST to the real tenant B page, which
+      # nothing in SO-1 uses and nothing should until SO-2 decides who executes.
+      CONTENT_FACEBOOK_PAGE_ID: ${CONTENT_FACEBOOK_PAGE_ID:-}
+      CONTENT_FACEBOOK_TOKEN: ${CONTENT_FACEBOOK_TOKEN:-}
+      CONTENT_INSTAGRAM_ACCOUNT_ID: ${CONTENT_INSTAGRAM_ACCOUNT_ID:-}
+      CONTENT_X_API_KEY: ${CONTENT_X_API_KEY:-}
+      CONTENT_X_API_SECRET: ${CONTENT_X_API_SECRET:-}
+      CONTENT_X_ACCESS_TOKEN: ${CONTENT_X_ACCESS_TOKEN:-}
+      CONTENT_X_ACCESS_SECRET: ${CONTENT_X_ACCESS_SECRET:-}
+      CONTENT_X_USER_ID: ${CONTENT_X_USER_ID:-}
+      # The remaining knobs (graph version, idea path, tenant key, interval,
+      # timeout) keep their code defaults and are deliberately NOT passed
+      # through — duplicating a default here makes it a twin that drifts.
+      # Bitcoin at the till (POS-BTC-1). BTCPay on the the Bitcoin box, reached over the
+      # LAN only. The key can create and read invoices of ONE store and nothing
+      # else; "Test & arm" (Settings → Instance) refuses a key with more.
+      # Same rule as every block above: without its line here a value reaches
+      # the container never, and the till says "not set up" while ~/bf2/.env
+      # looks right.
+      BTCPAY_URL: ${BTCPAY_URL:-}
+      BTCPAY_STORE_ID: ${BTCPAY_STORE_ID:-}
+      BTCPAY_API_KEY: ${BTCPAY_API_KEY:-}
+      # Fixed, not a variable: it is the path INSIDE the container, and the
+      # mount below decides what is there. Missing file → Bitcoin greyed out
+      # with "CA file not found" (fail closed; there is no verify=False).
+      BTCPAY_CA_BUNDLE: /run/bf2/certs/startos-root-ca.pem
+      # Bolt Card (POS-BTC-2): the most one tap may pay, in the till's currency.
+      # Defaulted here, so the box needs no line unless the cap changes;
+      # `0` switches card payments off. Arming channel `boltcard`.
+      BOLTCARD_MAX_AMOUNT: ${BOLTCARD_MAX_AMOUNT:-1000}
+      # MEET-1: whisper reads its weights from the box's Hugging Face cache,
+      # mounted read-only below, and resolves the model as a DIRECTORY. With
+      # HF_HUB_OFFLINE nothing in the image may reach the hub either.
+      MEETING_HF_CACHE_PATH: /run/bf2/hf-cache
+      HF_HUB_OFFLINE: "1"
+      # MEET-1 feedback: the private (TEE) minutes lane, through a proxy on the
+      # host (`tee-proxy`, see extra_hosts above). Unreachable = a sensitive
+      # recording fails with a reason; it never falls back to the ordinary model.
+      # Empty = not configured (ID-1, 5c: this was a literal, so every new
+      # installation counted it as configured without having a proxy).
+      MEETING_PRIVATE_BASE_URL: ${MEETING_PRIVATE_BASE_URL:-}
+      # BOT-1b (D199): the local model server the assistant's local stages use
+      # when Settings -> AI names none. Docker's generic host name, no
+      # installation's value; an installation without one answers "not
+      # reachable" and the assistant says so, it never borrows the cloud.
+      AI_LOCAL_BASE_URL: ${AI_LOCAL_BASE_URL:-http://host.docker.internal:11434/v1}
+    volumes:
+      # Uploaded/generated artefacts (avatars, invoice PDFs, staff documents,
+      # mail attachments). Host path so the backup chain can reach them without
+      # going through Docker.
+      - ./data:/app/data
+      #
+      # Every host path below is REQUIRED in .env and has no default (ID-1,
+      # 5c). The defaults used to be one installation's home directory, and
+      # because `:-` also replaces an empty value, a new stack with a missing
+      # line mounted directories inside that installation's tree (blueprint
+      # finding F6). `.env.prod.example` lists all ten.
+      #
+      # The knowledge base, read-only. Only raw/company + wiki/company are
+      # exposed by the API whitelist (services/knowledge.py).
+      - ${KB_HOST_PATH:?KB_HOST_PATH must be set in .env}:/knowledge:ro
+      # The one writable knowledge path (D105).
+      - ${KB_EXPORT_HOST_PATH:?KB_EXPORT_HOST_PATH must be set in .env}:/knowledge-export
+      # The intake mirror. Writable, because the backend publishes
+      # watch-config.json into it; the mirrored files themselves are only ever
+      # read. Nothing happens until an admin adds a folder AND enables it.
+      - ${INTAKE_HOST_PATH:?INTAKE_HOST_PATH must be set in .env}:/intake
+      # FIN-FILE-1: the filing outbox. Writable both ways by design — jobs and
+      # files go out, the host script leaves results/ for the backend to read.
+      - ${ACCOUNTING_OUTBOX_HOST_PATH:?ACCOUNTING_OUTBOX_HOST_PATH must be set in .env}:/outbox
+      # Ops status, READ-ONLY (Session 24-PRE-2). `bf2-backup-db.sh` drops one
+      # small JSON here at the end of every run and the backup panel in Settings
+      # reads it. Deliberately NOT a mount on ~/backups: that directory holds the
+      # dumps themselves, and the whole database is not something the web process
+      # should be able to open. The status file is a summary, by construction.
+      - ${OPS_STATUS_HOST_PATH:?OPS_STATUS_HOST_PATH must be set in .env}:/opsstatus:ro
+      # UPD-1, WRITABLE — and that is the whole design: the backend can drop
+      # `apt.request` or `deploy.request` here and nothing else. Which file it
+      # touches picks one of two fixed host scripts (a systemd .path unit each);
+      # what it writes into the file is never read. The root half of it does
+      # not live here at all: its state is in /var/lib/bf2-updates, and
+      # bf2-updates-status.sh (the bot) copies it into status.json.
+      - ${UPDATES_HOST_PATH:?UPDATES_HOST_PATH must be set in .env}:/run/bf2/updates
+      # The machine identity (SAFE-1b, E1). The backend hashes it; arming is
+      # stored as "armed for machine <hash>", so a restored copy on another
+      # box reads unarmed. READ-ONLY, and never in any backup: it is the HOST's
+      # file. Missing → Docker creates an empty directory here → no identity →
+      # every channel unarmed (fail closed). bf2-host-audit.sh checks it.
+      - /etc/machine-id:/run/bf2/machine-id:ro
+      # The StartOS root CA that BTCPay's certificate chains to (POS-BTC-1),
+      # read-only. The DIRECTORY, not the file, for two measured reasons:
+      # a single-file bind mount keeps serving the old inode after an edit on
+      # the host (Session 11), and a missing single-file source makes Docker
+      # create a root-owned DIRECTORY at that path, which the file can then
+      # never be written to without sudo. The certificate is public, not a
+      # secret; `*.pem` is gitignored, and `git reset --hard` in deploy.sh
+      # leaves untracked files alone. bf2-host-audit.sh checks it.
+      - ${BTCPAY_CA_HOST_DIR:?BTCPAY_CA_HOST_DIR must be set in .env}:/run/bf2/certs:ro
+      # The shared model catalog and its reader (AI-1a), read-only. Missing ->
+      # Docker creates an empty directory -> every unconfigured AI task reads
+      # "not configured" and makes no call (services/model_catalog.py).
+      - ./ai:/ai:ro
+      # AI-1b. The host user's AI state (hardware profile from ai-hwprobe),
+      # READ-ONLY: Settings → AI shows tier and measurement, the ERP never
+      # writes it. Missing → "not measured".
+      - ${AI_STATE_HOST_PATH:?AI_STATE_HOST_PATH must be set in .env}:/run/bf2/ai-state:ro
+      # AI-1b (E1 = E5). The ONE writable AI path: the cloud key file for the
+      # host's programs (bot, night jobs, private-mode proxy). Written only
+      # while `ai_cloud` is armed for this machine, removed otherwise
+      # (services/ai_keyfile.py). Never in any backup: a restore brings the
+      # key in the database, and the file appears only after arming there.
+      - ${AI_KEYS_HOST_PATH:?AI_KEYS_HOST_PATH must be set in .env}:/run/bf2/ai-keys
+      # MEET-1. The host user's Hugging Face cache, READ-ONLY: the faster-whisper
+      # weights (`medium`, ~1.5 GB) that the operator’s step-0 measurement already put
+      # there. Not copied into the image (it would grow by gigabytes on every
+      # build) and never in any backup. Missing → Docker creates an empty
+      # directory → every recording fails with "model is not in the mounted
+      # cache", nothing is downloaded. bf2-host-audit.sh checks the model.
+      - ${HF_CACHE_HOST_PATH:?HF_CACHE_HOST_PATH must be set in .env}:/run/bf2/hf-cache:ro
+    # Migrations run on every start: idempotent, and it means a deploy can
+    # never serve a schema older than the code.
+    #
+    # ⚠️ Written as an explicit YAML list ON PURPOSE — do not "clean this up"
+    # back into a folded block. The previous version used `>` with the
+    # continuation lines indented DEEPER than the first, and YAML folds only
+    # same-indent lines: the newlines survived into the sh string. sh then
+    # ended the uvicorn command at the line break after `--port 8000` and kept
+    # `--proxy-headers --forwarded-allow-ips='*'` as a separate dead command
+    # for after uvicorn exits. Result: uvicorn ran WITHOUT proxy headers from
+    # Session 11 until T-3b, and the per-IP sign-in throttle (24-PRE-2) keyed
+    # every request to Caddy's container address — one bucket for everybody.
+    # Found by the T-3b acceptance counter-measurement; the host audit now
+    # checks the RUNNING process for these flags.
+    #
+    # `--forwarded-allow-ips='*'` is safe here and only here: the backend
+    # publishes no port, so its only callers are containers on this compose
+    # network — and Caddy sends exactly one crafted X-Forwarded-For value
+    # (deploy/Caddyfile). `exec` so uvicorn replaces sh as PID 1 and receives
+    # docker's SIGTERM directly instead of waiting out the 10 s kill.
+    #
+    # ══════════════════════════════════════════════════════════════════════
+    # ⛔ DO NOT ADD `--workers`. ONE WORKER IS A DESIGN CONSTRAINT, NOT AN
+    #    OVERSIGHT. (Session HRT, block C — measured 2026-08-15.)
+    # ══════════════════════════════════════════════════════════════════════
+    # The box has 16 cores and 26 GB free and this process uses 276 MB, so the
+    # RESOURCES argument says yes. It is the wrong argument. `--workers N`
+    # forks N copies of this application, and twelve things in it are
+    # per-process state that a second copy silently halves or duplicates:
+    #
+    #   FOUR SCHEDULERS run inside the app process (app/main.py lifespan):
+    #     mail IMAP poll · document intake · guest automation · weekly digest.
+    #     N workers means N schedulers. That is not a halved lock, it is
+    #     DUPLICATED SIDE EFFECTS — and one of them sends mail to guests.
+    #
+    #   FIVE LOCKS, all process-local, all guarding "do not do this twice":
+    #     document_intake.scan_lock (its own docstring: two passes would both
+    #     see the same file before either committed a row) · mail_imap
+    #     ._poll_lock · guest_automation._automation_lock · channel_kb_index
+    #     ._INDEX_LOCK · knowledge._index_lock (threading.Lock).
+    #
+    #   SEVEN RATE LIMITERS as module singletons, six of them on public or
+    #     unauthenticated surfaces (auth login throttle, forgot-password,
+    #     reset-password, kiosk, receipts, self-onboarding, self-service).
+    #     Every FixedWindowRateLimiter keeps its counters in a plain dict, so
+    #     two workers hand an attacker twice the allowance, dealt out by
+    #     whichever process happens to take the request.
+    #
+    # ⚠️ One correction to the older note in 24-PRE-2, which says the sign-in
+    # lock lives "in memory, not in the DB": since B/1 (SEC-A-13) it persists
+    # its counters to a JSON file, so it survives the nightly restart. The
+    # MULTI-WORKER conclusion is unchanged — the file is written from a
+    # per-process dict and two workers would clobber each other. The class
+    # docstring in app/core/rate_limit.py says so itself and is the place to
+    # start if this is ever revisited.
+    #
+    # Raising this needs a shared store for the limiters and the schedulers
+    # moved out of the request process. That is a project, not a flag.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        # Vite bakes VITE_* in at build time, so this has to be a build arg,
+        # not a runtime env. Public by design. The installation's own app
+        # registration; empty = the cloud-drive picker buttons are hidden and
+        # link fields stay paste-only. No default (ID-1, 5c): it used to be
+        # one installation's registration, which every other one then used.
+        VITE_MS_CLIENT_ID: ${VITE_MS_CLIENT_ID:-}
+    container_name: ${COMPOSE_PROJECT_NAME}_web
+    restart: unless-stopped
+    # ── MPTCP off, per container (CVE-2026-98432, 2026-10-31) ────────────────
+    # The published exploit for this kernel bug enters through an MPTCP
+    # listener, and Caddy is a Go program: since Go 1.24 every Go listener asks
+    # for MPTCP by default. Measured on the box before this line: bf2_web read
+    # `net.mptcp.enabled = 1` while the host read 0.
+    #
+    # That is the trap this block exists for: the switch is per NETWORK
+    # NAMESPACE, and a new namespace starts with MPTCP on no matter what the
+    # host's /etc/sysctl.d says. The host file covers the host and nothing in
+    # here. postgres and backend are not Go and listen with plain TCP today;
+    # they carry the same line so the next Go service added to this file does
+    # not inherit the gap. bf2-host-audit.sh reads the value INSIDE each
+    # container, not this file.
+    #
+    # The rule that drops the trigger itself, for every program and also with
+    # MPTCP off, is deploy/bf2-ipopt-guard.nft.
+    #
+    # ⚠️ The price: on a kernel built WITHOUT MPTCP the key does not exist and
+    # Docker refuses to create the container ("open sysctl net.mptcp.enabled
+    # file: no such file or directory"). Measured on Docker Desktop's WSL2
+    # kernel. Every Ubuntu kernel has it, so the box and the the test box are fine; this
+    # file is not meant to run anywhere else, the dev stack is
+    # docker-compose.yml and carries no such line.
+    sysctls:
+      net.mptcp.enabled: 0
+    # Caddy is in here for the 520 specifically: it is the last hop before
+    # Cloudflare, so its access line is the one that says whether the origin
+    # answered at all — the difference between "the backend died" and "the edge
+    # never got a reply". Without it that question stays unanswerable.
+    logging:
+      driver: journald
+      options:
+        tag: ${COMPOSE_PROJECT_NAME}_web
+    depends_on:
+      - backend
+    environment:
+      # Everything deploy/Caddyfile reads, passed here, because Caddy sees no
+      # other environment. No installation's address as a default (ID-1, 5c):
+      # the first four are required, see .env.prod.example → Host wiring.
+      #
+      # Caddy site address (LAN path). Must match how you reach the box,
+      # port included.
+      BF2_SITE_ADDRESS: ${BF2_SITE_ADDRESS:?BF2_SITE_ADDRESS must be set in .env}
+      # Second address on the SAME site block (T-3b): the hostname a tunnel
+      # forwards, with the listener port 9443. Without a tunnel:
+      # https://localhost:9443 (the slot cannot be empty).
+      BF2_EXTERNAL_SITE_ADDRESS: ${BF2_EXTERNAL_SITE_ADDRESS:?BF2_EXTERNAL_SITE_ADDRESS must be set in .env}
+      # The same external host, bare. Requests on it get 404 for the public,
+      # unauthenticated API (SEC-E-03). Until ID-1 this was never passed, so
+      # Caddy always used its built-in default, one installation's hostname.
+      BF2_EXTERNAL_HOSTNAME: ${BF2_EXTERNAL_HOSTNAME:?BF2_EXTERNAL_HOSTNAME must be set in .env}
+      # LAN host WITHOUT scheme/port — the certificate Caddy serves when a
+      # client sends no SNI, which is every client reaching the box by IP.
+      BF2_SITE_HOST: ${BF2_SITE_HOST:?BF2_SITE_HOST must be set in .env}
+      # Optional: one more address Caddy trusts for X-Forwarded-For, for
+      # programs on the host that reach the site through the host's own LAN
+      # address (they arrive from it). Loopback is the neutral default.
+      BF2_TRUSTED_PROXY: ${BF2_TRUSTED_PROXY:-127.0.0.1/32}
+      # ── PUB-1: where the certificate comes from, and on which port ─────────
+      # Both default to what this stack has always done, so an installation
+      # that says nothing in its .env is unchanged by this pair.
+      #
+      # BF2_TLS_DIRECTIVE expands to a whole Caddy directive (the reasoning is
+      # in deploy/Caddyfile at the `tls` line): `tls internal` behind CGNAT or a
+      # tunnel, and EMPTY on an installation with a public name whose router
+      # forwards 443 here — empty means automatic HTTPS, and Caddy then issues
+      # publicly for the public name and internally for localhost and bare IPs.
+      # It has a default and not a `:?` on purpose: the default is the safe
+      # case, and an
+      # installation must opt IN to putting its sign-in page on the internet.
+      #
+      # ⚠️ `-` and NOT `:-`, the one place in this file where that matters:
+      # `:-` substitutes the default for an EMPTY value as well, which would
+      # make the public case unreachable — an operator would write
+      # `BF2_TLS_DIRECTIVE=` in the .env, get `tls internal` anyway, and see a
+      # certificate warning with no line to blame. With a single dash an empty
+      # value stays empty and only an absent line takes the default.
+      BF2_TLS_DIRECTIVE: ${BF2_TLS_DIRECTIVE-tls internal}
+      # The port Caddy regards as its own HTTPS port. Same as the published
+      # container port; named so that a site address may omit the port.
+      BF2_HTTPS_PORT: ${BF2_HTTPS_PORT:-9443}
+    volumes:
+      # The DIRECTORY, not the single file: replacing a bind-mounted file on the
+      # host swaps its inode, and the running container keeps serving the old
+      # one until it is recreated (cost us a confusing restart loop on the first
+      # deploy). Mounting the directory makes an edit visible on plain restart.
+      - ./deploy:/etc/caddy:ro
+      # Keeps the local CA + issued cert across restarts, so the browser trust
+      # decision survives a redeploy.
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "9443:9443"
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

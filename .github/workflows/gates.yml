@@ -1,0 +1,40 @@
+name: gates
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: age (the backup tests encrypt for real)
+        run: sudo apt-get install -y --no-install-recommends age
+      - name: LF line endings
+        run: tools/lf-check.sh
+      - name: bash -n
+        run: for f in install.sh lib/*.sh tools/*.sh tests/*.sh services/backup/*.sh services/filing/*.sh services/dyndns/*.sh $(find tools/extract -name "*.sh" 2>/dev/null); do bash -n "$f"; done
+      - name: shellcheck
+        # tools/extract/ is not in the extract itself, hence find instead of a glob
+        run: shellcheck -x install.sh lib/*.sh tools/*.sh tests/*.sh services/backup/*.sh services/filing/*.sh services/dyndns/*.sh $(find tools/extract -name "*.sh" 2>/dev/null)
+      - name: unit tests
+        run: tests/run.sh
+      - name: identity and secret gate
+        env:
+          # Operator-maintained repository secret, one term per line. Never committed.
+          IDENTITY_DENYLIST: ${{ secrets.IDENTITY_DENYLIST }}
+          # A fork never receives the secret: neither in its pull request here, nor in
+          # its own runs.
+          FROM_FORK: ${{ github.event.repository.fork || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+        # Everywhere else the denylist is required: a missing, renamed or empty secret
+        # is red, not a quiet pass on rules 1 and 2 only.
+        run: |
+          if [ "$FROM_FORK" = true ]; then
+            echo "::notice::From a fork: rules 1 and 2 only. Rule 3 runs when a maintainer applies the change."
+            tools/identity-gate.sh
+          else
+            tools/identity-gate.sh --require-denylist
+          fi

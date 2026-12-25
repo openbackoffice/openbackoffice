@@ -1,0 +1,17 @@
+# instance identity and secrets — never in this repo
+instance.yml
+instance.conf
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+*.key
+*.pem
+backup-recipient.txt
+identity-denylist*
+
+# local noise
+*.log
+.DS_Store
+__pycache__/

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 14px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 24px; }
+    h1 { font-size: 18px; color: #222; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+    h2 { font-size: 14px; color: #222; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+    p { line-height: 1.6; margin-bottom: 16px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 8px 12px; border-left: 3px solid #ddd; background: #f7f7f5; margin-bottom: 6px; border-radius: 0 6px 6px 0; }
+    li.warn { border-left-color: #d9a03f; background: #fdf6ec; }
+    .title { color: #222; }
+    .detail { display: block; font-size: 12px; color: #888; margin-top: 2px; }
+    .company { font-size: 11px; color: #aaa; }
+    .button {
+        display: inline-block; background: #b87333; color: #ffffff !important;
+        text-decoration: none; padding: 10px 20px; border-radius: 6px;
+        font-weight: 600; font-size: 14px; margin-top: 20px;
+    }
+    .footer { font-size: 12px; color: #999; margin-top: 32px; border-top: 1px solid #eee; padding-top: 16px; }
+    .quiet { color: #666; }
+    /* The lookahead is set apart rather than styled down: it is the reason a
+       quiet week is still worth opening, so it must not read as a footnote. */
+    .ahead { margin-top: 28px; border-top: 1px solid #eee; padding-top: 4px; }
+    .ahead li { border-left-color: #c9c9c9; }
+</style>
+</head>
+<body>
+    <div class="wrap">
+        <h1>Your week at a glance</h1>
+        <div class="sub">{{ recipient_name }} &middot; {{ generated_on.strftime('%d.%m.%Y') }}</div>
+
+        {# The macro exists so the outlook below cannot drift from the sections
+           above. Two near-identical loops is how one of them ends up rendering
+           "and N more" and the other silently truncating. #}
+        {% macro render(section) %}
+        <h2>{{ section.label }}</h2>
+        <ul>
+            {% for item in section.items %}
+            <li class="{{ 'warn' if item.severity == 'warn' else '' }}">
+                <span class="title">{{ item.title }}</span>
+                {% if item.detail %}<span class="detail">{{ item.detail }}</span>{% endif %}
+                {% if item.tenant_name %}<span class="company">{{ item.tenant_name }}</span>{% endif %}
+            </li>
+            {% endfor %}
+            {% if section.total > section.items|length %}
+            <li style="border-left-color: transparent; background: transparent; color: #888; font-size: 12px;">
+                and {{ section.total - section.items|length }} more
+            </li>
+            {% endif %}
+        </ul>
+        {% endmacro %}
+
+        {% if sections %}
+            {% for section in sections %}{{ render(section) }}{% endfor %}
+        {% else %}
+        {# A quiet week is not an empty page. The sentence comes from the
+           service so that this body and the plain-text one cannot disagree,
+           and it deliberately names no sources: a reader may have switched
+           some off or may not be allowed to see them. #}
+        <p class="quiet">{{ nothing_due }}</p>
+        {% endif %}
+
+        {% if outlook %}
+        <div class="ahead">
+            {% for section in outlook %}{{ render(section) }}{% endfor %}
+        </div>
+        {% endif %}
+
+        <p><a class="button" href="{{ app_link }}">Open OpenBackoffice</a></p>
+        <div class="footer">
+            OpenBackoffice<br>
+            You receive this because your profile has the weekly digest switched on.
+            Turn it off under Settings &rarr; Profile.
+        </div>
+    </div>
+</body>
+</html>

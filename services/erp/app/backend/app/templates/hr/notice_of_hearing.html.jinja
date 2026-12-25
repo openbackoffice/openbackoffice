@@ -1,0 +1,65 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "To") }}
+    <div class="clause">
+        {{ m.line("Date of this notice") }}
+        <p class="hint">Hand this over at least 2 full working days (48 hours) before the enquiry.</p>
+    </div>
+
+    <div class="clause">
+        <h2>1. Disciplinary enquiry</h2>
+        <p>You are required to attend a disciplinary enquiry:</p>
+        {{ m.line("Date") }}
+        {{ m.line("Time") }}
+        {{ m.line("Place") }}
+        {{ m.line("Chairperson") }}
+        <p class="hint">Where possible the chairperson should not be the person who reported the incident or
+        who will present the case.</p>
+    </div>
+
+    <div class="clause">
+        <h2>2. Allegations</h2>
+        <p>It is alleged that you committed the following misconduct. Each allegation states what you
+        are said to have done, when and where, and which rule it breaches.</p>
+        <h3>Allegation 1</h3>
+        {{ m.box() }}
+        {{ m.line("Rule / standard") }}
+        <h3>Allegation 2 <span class="hint">(only if supported by evidence)</span></h3>
+        {{ m.box() }}
+        {{ m.line("Rule / standard") }}
+        <p>These allegations are serious and, if they are proved, may lead to a sanction up to and
+        including dismissal.</p>
+    </div>
+
+    <div class="clause">
+        <h2>3. Your rights at the enquiry</h2>
+        <ul>
+            <li>You may state your case, give your version and hand in documents.</li>
+            <li>You may call witnesses and question the Employer&rsquo;s witnesses.</li>
+            <li>You may be assisted by a fellow employee or, if you are a union member, by a shop
+                steward or union official. Legal representation is not normally allowed, but you may ask
+                the chairperson for it if the matter is complex.</li>
+            <li>You may have an interpreter. Tell us which language you need:
+                <span class="blank"></span></li>
+            <li>You may ask to see the documents the Employer will rely on before the enquiry.</li>
+            <li>If misconduct is found, you may put forward anything the chairperson should consider
+                before deciding on a sanction (for example your length of service or personal circumstances).</li>
+        </ul>
+    </div>
+
+    <div class="clause">
+        <h2>4. If you cannot attend</h2>
+        <p>If you cannot attend for a genuine reason, contact
+        <span class="blank"></span>
+        immediately and before the enquiry, with proof where possible. The enquiry will then be moved
+        once to a reasonable new date. If you stay away without a good reason, the enquiry may go
+        ahead without you and a decision may be made on the evidence available.</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Issued by, for the Employer") }}
+        {{ m.sig("Employee — received", "Signing confirms receipt only") }}
+    </div>
+    {{ m.refusal("this notice") }}
+{% endblock %}

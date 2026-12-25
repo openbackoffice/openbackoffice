@@ -1,0 +1,37 @@
+# services/bot/compose.yml — the messenger bot, a third `-f` on top of the ERP's
+# compose file and services/erp/compose.override.yml (lib/erp.sh, erp_compose).
+# Same compose project, so it reaches the ERP's backend by its service name and
+# shares the stack's lifecycle: `up`, `down`, the restart policy, `remove`.
+#
+# No image build and no package install: the stock Python image, pinned by
+# digest in services/bot/service.conf, runs the bot's code from a read-only
+# mount. Every value comes from the instance's .env (services/bot/env.map).
+services:
+  bot:
+    image: ${BOT_IMAGE:?BOT_IMAGE must be set in .env}
+    restart: unless-stopped
+    user: "${BOT_UID:?}:${BOT_GID:?}"
+    working_dir: /app
+    command: ["python", "-m", "bot"]
+    environment:
+      BOT_ERP_URL: http://backend:8000
+      MESSENGER_BOT_SECRET: ${MESSENGER_BOT_SECRET:?MESSENGER_BOT_SECRET must be set in .env}
+      # Empty: the bot runs and stays silent (./install.sh bot token DIR sets it).
+      BOT_TELEGRAM_TOKEN: ${BOT_TELEGRAM_TOKEN:-}
+      BOT_STATE_DIR: /state
+      # Changes with the bot's code, so `up` recreates the container after an
+      # upgrade copied new code into the mount.
+      BOT_CODE_HASH: ${BOT_CODE_HASH:?}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ${BOT_APP_PATH:?}:/app:ro
+      - ${BOT_STATE_PATH:?}:/state
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - backend

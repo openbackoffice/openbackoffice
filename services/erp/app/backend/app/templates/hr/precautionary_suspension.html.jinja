@@ -1,0 +1,59 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "To") }}
+    <div class="clause">
+        {{ m.line("Date of this notice") }}
+    </div>
+
+    <div class="clause">
+        <h2>1. Suspension</h2>
+        <p>You are suspended from duty with effect from
+        <span class="blank"></span>
+        while the Employer investigates the following allegation:</p>
+        {{ m.box() }}
+        <p><strong>This is not a disciplinary sanction and no finding has been made.</strong> The
+        suspension is a precaution, because the Employer has reason to believe that your presence at
+        work during the investigation could:</p>
+        <div class="checks">
+            {{ m.check("interfere with the investigation or witnesses") }}
+            {{ m.check("put the safety of people at risk") }}
+            {{ m.check("put property or guests at risk") }}
+            {{ m.check("other (below)") }}
+        </div>
+        {{ m.box(size="short") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. Your pay</h2>
+        <p>You will receive your <strong>full normal pay and benefits</strong> during the suspension.</p>
+    </div>
+
+    <div class="clause">
+        <h2>3. Duration</h2>
+        <p>The suspension is expected to last until
+        <span class="blank"></span>
+        and will be kept as short as possible. The Employer will tell you in writing when it ends,
+        and whether a disciplinary enquiry will follow.</p>
+    </div>
+
+    <div class="clause">
+        <h2>4. During the suspension</h2>
+        <ul>
+            <li>Do not come to the workplace unless the Employer asks you to.</li>
+            <li>Do not contact the people involved in the investigation about the allegation.</li>
+            <li>Stay reachable on: <span class="blank"></span>
+                and attend when asked.</li>
+            <li>Hand back keys, access cards and company property listed here:</li>
+        </ul>
+        {{ m.box(size="short") }}
+        <p>You may send the Employer, in writing, any reason why you should not be suspended. It will be
+        considered.</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("For the Employer") }}
+        {{ m.sig("Employee — received", "Signing confirms receipt only") }}
+    </div>
+    {{ m.refusal("this notice") }}
+{% endblock %}

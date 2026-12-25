@@ -1,0 +1,53 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "To") }}
+    <div class="clause">
+        {{ m.line("Date of this letter") }}
+    </div>
+
+    <div class="clause">
+        <h2>1. Decision</h2>
+        <p>Following the disciplinary enquiry held on
+        <span class="blank"></span>,
+        you were found guilty of the following misconduct:</p>
+        {{ m.box() }}
+        <p>After considering the evidence, your explanation, your disciplinary record and the
+        circumstances you put forward, the Employer has decided to dismiss you. The reasons are set out
+        in the enquiry record, a copy of which you may request.</p>
+    </div>
+
+    <div class="clause">
+        <h2>2. Type of dismissal</h2>
+        <p><span class="checkbox">&#9744;</span><strong>With notice.</strong> Your last working day is
+        <span class="blank"></span>.
+        <span class="checkbox">&#9744;</span> You are not required to work the notice period; it will be paid.</p>
+        <p><span class="checkbox">&#9744;</span><strong>Summary dismissal</strong> (serious misconduct, no
+        notice). Your employment ends on
+        <span class="blank"></span>.</p>
+    </div>
+
+    <div class="clause">
+        <h2>3. Final pay and documents</h2>
+        <p>You will be paid everything owed to you up to your last day: salary for days worked, any
+        notice pay, and any annual leave that is owed. You will receive a certificate of service and
+        the UIF declaration (UI-19) so you can apply for benefits.</p>
+        <p>Please return all company property (keys, tools, uniforms, access cards) by
+        <span class="blank"></span>.</p>
+    </div>
+
+    <div class="clause">
+        <h2>4. Your right to dispute this decision</h2>
+        <p>If you believe your dismissal was unfair, you may refer a dispute to the
+        <strong>Commission for Conciliation, Mediation and Arbitration (CCMA)</strong> within
+        <strong>30 days</strong> of the date of dismissal, in terms of section 191 of the Labour
+        Relations Act 66 of 1995. The CCMA can be reached at 0861 16 16 16 or www.ccma.org.za. Its
+        services are free.</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("For the Employer") }}
+        {{ m.sig("Employee — received", "Signing confirms receipt only") }}
+    </div>
+    {{ m.refusal("this letter") }}
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee, "To") }}
+
+    <div class="clause">
+        {{ m.line("Date of this request") }}
+        {{ m.line("Reply required by") }}
+        <p class="hint">Allow at least 2 working days. This is not a disciplinary finding and not a warning.</p>
+    </div>
+
+    <div class="clause">
+        <h2>1. What this is about</h2>
+        <p>The Employer has received the following information and wants to hear your side before
+        deciding whether any further step is needed. Nothing has been decided.</p>
+        {{ m.line("Date(s) concerned") }}
+        {{ m.box("What the Employer was told or observed:", "tall") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. What we ask of you</h2>
+        <p>Please explain in writing, or tell us so we can write it down with you, what happened from
+        your point of view. You may name witnesses and hand in any documents you want us to consider
+        (for example a medical certificate, a message you sent, a case number).</p>
+        <p>You may ask for help with reading or writing, or for an interpreter. If you do not reply by
+        the date above, the Employer will decide on the next step using the information it has.</p>
+    </div>
+
+    <div class="clause">
+        <h2>3. Your explanation</h2>
+        {{ m.box(size="tall") }}
+        {{ m.box(size="tall") }}
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Issued by, for the Employer") }}
+        {{ m.sig("Employee — request received", "Signing confirms receipt only") }}
+    </div>
+    <div class="signatures">
+        {{ m.sig("Employee — explanation handed in") }}
+        {{ m.sig("Explanation received by") }}
+    </div>
+    {{ m.refusal("this request") }}
+{% endblock %}

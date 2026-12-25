@@ -1,0 +1,20 @@
+# sovereign-backup@<instance>.timer — the daily backup of one ERP instance.
+#
+# Installed VERBATIM by services/backup/timer-install.sh. The time of day is
+# per instance (BACKUP_TIME in its backup.conf) and comes from the drop-in
+# sovereign-backup@<instance>.timer.d/50-schedule.conf.
+#
+# Persistent=true: a machine that was off (or asleep) at the time catches the
+# run up at its next start. The machine does not run around the clock for
+# sure, and a timer without it simply skips that day.
+
+[Unit]
+Description=Daily backup of sovereign-server instance %i
+
+[Timer]
+# OnCalendar=: drop-in.
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

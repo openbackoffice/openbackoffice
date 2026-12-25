@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Rebuilt 1:1 from a person's filled-in scan (path in known-context.md —
+       the scan holds real PII, only its STRUCTURE is reproduced here). Sections A-F,
+       the red POPIA banner, the "Est. Monthly (formula)" line and the SARS/POPIA
+       footnotes are all from the original.
+
+       The scan's footer says "OpenBackoffice · Employee Information Form ·
+       Generated: 11/03/2026" — a generator for this existed once (v1/Cowork) but was
+       never carried into v2. This is the replacement.
+
+       Both tenants render from this one file; company details come from the tenants
+       table, like the invoice and contract templates. */
+    /* Tuned to keep the whole form on ONE page, like the original. It is a sheet the
+       accountant fills in and files — a signature block orphaned onto page 2 reads as
+       a broken document. test_information_form_fits_on_one_page guards this. */
+    @page { size: A4; margin: 11mm 12mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 10px; line-height: 1.3; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 7px; }
+    .header h1 { font-size: 17px; margin-bottom: 2px; color: #333; }
+    .header .company { font-size: 12px; color: #555; font-weight: 600; }
+    .header .subtitle { font-size: 10px; color: #777; }
+    .header-right { text-align: right; }
+    .header-right img { max-width: 130px; height: auto; }
+    .header-right .generated { font-size: 9px; color: #999; margin-top: 4px; }
+
+    /* The original carries this warning in red at the top — it is the first thing a
+       reader must see, since the page below is full of ID and bank numbers. */
+    .popia-warning {
+        border: 1px solid #d9534f; background: #fdf3f3; color: #b52b27;
+        padding: 4px 8px; font-size: 9px; margin-bottom: 8px; font-weight: 600;
+    }
+
+    .section { margin-bottom: 7px; }
+    .section h2 {
+        font-size: 10px; color: #333; background: #f2f2f2; padding: 3px 8px;
+        border-left: 3px solid #999; letter-spacing: 0.3px; margin-bottom: 3px;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 2px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    td.label { width: 38%; color: #777; }
+    td.value { color: #222; }
+    .blank { display: inline-block; min-width: 60%; border-bottom: 1px solid #bbb; height: 11px; }
+
+    .formula { font-size: 9px; color: #888; font-style: italic; }
+    .note { font-size: 8.5px; color: #888; margin-top: 3px; padding: 0 8px; }
+    .hint { font-size: 9px; color: #666; }
+
+    .declaration { font-size: 9px; color: #555; text-align: justify; padding: 0 2px; }
+    .signatures { display: flex; gap: 36px; margin-top: 14px; }
+    .sig-block { flex: 1; }
+    .sig-line { border-top: 1px solid #333; margin-top: 30px; padding-top: 3px; font-size: 9px; color: #555; }
+
+    .footer { text-align: center; margin-top: 10px; color: #999; font-size: 8px; border-top: 1px solid #eee; padding-top: 4px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <div class="company">{{ tenant.legal_name or tenant.display_name }}</div>
+            <h1>Employee Information &amp; Registration Form</h1>
+            <div class="subtitle">For use by employer / accountant / SARS / UIF registration</div>
+        </div>
+        <div class="header-right">
+            {% if logo_data_uri %}<img src="{{ logo_data_uri }}" alt="logo">{% endif %}
+            <div class="generated">Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}</div>
+        </div>
+    </div>
+
+    <div class="popia-warning">
+        &#9650; CONFIDENTIAL — CONTAINS PERSONAL INFORMATION. HANDLE IN ACCORDANCE WITH POPIA
+        (PROTECTION OF PERSONAL INFORMATION ACT).
+    </div>
+
+    <div class="section">
+        <h2>A — PERSONAL DETAILS</h2>
+        <table>
+            <tr><td class="label">Full Name (as per ID)</td><td class="value">{{ employee.first_name }} {{ employee.last_name }}</td></tr>
+            <tr><td class="label">RSA ID No. / Passport No.</td><td class="value">{{ employee.id_number or blank }}</td></tr>
+            <tr><td class="label">Date of Birth</td><td class="value">{{ employee.date_of_birth.strftime('%d/%m/%Y') if employee.date_of_birth else blank }}</td></tr>
+            <tr><td class="label">Gender</td><td class="value">{{ labels(employee.gender) or blank }}</td></tr>
+            <tr><td class="label">Marital Status</td><td class="value">{{ labels(employee.marital_status) or blank }}</td></tr>
+            <tr><td class="label">Nationality</td><td class="value">{{ employee.nationality or blank }}</td></tr>
+            <tr><td class="label">Residential Address</td><td class="value">{{ employee.address or blank }}</td></tr>
+            <tr><td class="label">Phone Number</td><td class="value">{{ employee.phone or blank }}</td></tr>
+            <tr><td class="label">Email Address</td><td class="value">{{ employee.email or blank }}</td></tr>
+            {# Session 26 (F7). In section A rather than a section of its own:
+               the sheet is the thing somebody reaches for in a hurry, and one
+               more heading would push the signatures onto a second page. #}
+            <tr><td class="label">Emergency Contact</td><td class="value">{{ employee.emergency_contact_name or blank }}{% if employee.emergency_contact_relationship %} ({{ employee.emergency_contact_relationship }}){% endif %}</td></tr>
+            <tr><td class="label">Emergency Contact Phone</td><td class="value">{{ employee.emergency_contact_phone or blank }}</td></tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>B — EMPLOYMENT DETAILS</h2>
+        <table>
+            <tr><td class="label">Employer</td><td class="value">{{ tenant.legal_name or tenant.display_name }}</td></tr>
+            <tr><td class="label">Position / Job Title</td><td class="value">{{ employee.position or blank }}</td></tr>
+            <tr><td class="label">Employment Type</td><td class="value">{{ employment_type_label }}</td></tr>
+            <tr><td class="label">Employment Start Date</td><td class="value">{{ employee.hire_date.strftime('%d/%m/%Y') if employee.hire_date else blank }}</td></tr>
+            <tr><td class="label">Rate per Hour</td><td class="value">{{ (currency ~ ' {:,.2f}').format(employee.hourly_rate) if employee.hourly_rate else blank }}</td></tr>
+            <tr><td class="label">Working Hours per Day</td><td class="value">{{ '{:g} hours'.format(hours_per_day) }}{% if uses_default_hours %} <span class="hint">(standard)</span>{% endif %}</td></tr>
+            <tr><td class="label">Gross Salary / Wage</td><td class="value">{{ (currency ~ ' {:,.2f} per month').format(employee.salary_amount) if employee.salary_amount else blank }}</td></tr>
+            {% if est_monthly %}
+            {# The original prints the formula next to the figure — the accountant checks
+               the arithmetic, so it has to be visible. Note the scan renders the last
+               operator as "+ 12 months" where it divides; that typo is not reproduced. #}
+            <tr>
+                <td class="label">Est. Monthly (formula)</td>
+                <td class="value">
+                    {{ currency }} {{ '{:,.2f}'.format(est_monthly) }}<br>
+                    <span class="formula">{{ formula }}</span>
+                </td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>C — TAX &amp; UIF INFORMATION (SARS)</h2>
+        <table>
+            <tr><td class="label">VAT / TAX Number</td><td class="value">{{ employee.tax_number or blank }}</td></tr>
+            {# Two different numbers — the original lists them as separate rows, and the
+               model keeps them apart for that reason. #}
+            <tr><td class="label">SARS Income Tax Ref. No.</td><td class="value">{{ employee.sars_income_tax_ref or blank }}</td></tr>
+            <tr><td class="label">UIF Reference No.</td><td class="value">{{ employee.uif_reference_no or blank }}</td></tr>
+            <tr>
+                <td class="label">UIF Contributor</td>
+                <td class="value">
+                    {{ 'Yes' if employee.uif_contributor else 'No' }}
+                    {% if employee.uif_contributor %}<span class="hint">— all employees earning &lt; R17,712/month are registered</span>{% endif %}
+                </td>
+            </tr>
+            <tr>
+                <td class="label">PAYE Applicable</td>
+                <td class="value">
+                    {{ 'Yes' if employee.paye_applicable else 'No' }}
+                    {% if not employee.paye_applicable %}<span class="hint">— below PAYE threshold, verify with accountant</span>{% endif %}
+                </td>
+            </tr>
+        </table>
+        <p class="note">
+            Note: Tax registration obligations are governed by the Income Tax Act (No. 58 of 1962)
+            and administered by SARS. An employer must register for PAYE within 21 days of becoming
+            an employer (EMP101 form).
+        </p>
+    </div>
+
+    <div class="section">
+        <h2>D — BANKING DETAILS (FOR PAYROLL)</h2>
+        <table>
+            <tr><td class="label">Bank Name</td><td class="value">{{ employee.bank_name or blank }}</td></tr>
+            <tr><td class="label">Account Number</td><td class="value">{{ employee.bank_account_number or blank }}</td></tr>
+            <tr><td class="label">Branch Code</td><td class="value">{{ employee.bank_branch_code or blank }}</td></tr>
+            <tr><td class="label">Account Holder</td><td class="value">{{ employee.bank_account_holder or blank }}</td></tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>E — WORK PERMIT / IMMIGRATION STATUS</h2>
+        <table>
+            <tr>
+                <td class="label">Work Permit Required?</td>
+                <td class="value">
+                    <span>{% if needs_permit %}&#9746;{% else %}&#9744;{% endif %} Yes</span>
+                    &nbsp;&nbsp;
+                    <span>{% if not needs_permit %}&#9746;{% else %}&#9744;{% endif %} No</span>
+                </td>
+            </tr>
+            {% if needs_permit %}
+            <tr><td class="label">Permit Number</td><td class="value">{{ employee.work_permit_number or blank }}</td></tr>
+            <tr><td class="label">Permit Expires</td><td class="value">{{ employee.work_permit_expires.strftime('%d/%m/%Y') if employee.work_permit_expires else blank }}</td></tr>
+            {% endif %}
+        </table>
+        {% if not needs_permit %}
+        <p class="note">
+            South African citizen / permanent resident — no work permit required. Employer should
+            retain a certified copy of the ID document on file.
+        </p>
+        {% endif %}
+    </div>
+
+    <div class="section">
+        <h2>F — DECLARATION &amp; SIGNATURES</h2>
+        <p class="declaration">
+            I, the undersigned employee, confirm that the information provided above is accurate and
+            complete to the best of my knowledge. I understand that providing false information may
+            result in disciplinary action and/or legal consequences. I consent to the processing of my
+            personal information by the employer for payroll, tax, and UIF purposes, in accordance with
+            the Protection of Personal Information Act (POPIA, Act No. 4 of 2013).
+        </p>
+        <div class="signatures">
+            <div class="sig-block">
+                <div class="sig-line">Employee Signature &amp; Date</div>
+            </div>
+            <div class="sig-block">
+                <div class="sig-line">Employer / HR Representative &amp; Date</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        OpenBackoffice &middot; Employee Information Form &middot;
+        {{ tenant.legal_name or tenant.display_name }} &middot;
+        Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}
+    </div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# services/erp/compose.override.yml — applied by lib/erp.sh as a second `-f`
+# on top of the pinned ERP's docker-compose.prod.yml.
+#
+# An entry belongs here only when the upstream file, as pinned, carries
+# instance A into every new instance or blocks a second stack on the same
+# host. None of them may change what the application does.
+#
+# Empty since ERP v1.3.0 (ID-1, roadmap 5c). The three entries that stood here
+# were fixed upstream:
+#   - fixed container_name: upstream names containers after the compose
+#     project (`<project>_postgres`), so `-p <instance>` separates them. This
+#     repository addresses services, never container names (lib/erp.sh and
+#     lib/backup.sh use `compose exec <service>` and `ps -q <service>`).
+#   - private-AI proxy URL as a literal plus a gateway of instance A: upstream
+#     reads MEETING_PRIVATE_BASE_URL with an empty default and maps the proxy's
+#     host name to `host-gateway`. Empty = not configured.
+#   - cloud-drive app registration as a build-argument default: the upstream
+#     default is empty, which hides the picker buttons.
+# The file stays, so the next upstream value of that kind has its place.
+services: {}

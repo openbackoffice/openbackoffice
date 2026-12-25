@@ -1,0 +1,13 @@
+# Runtime artefacts — bind-mounted at runtime, must never be baked into an
+# image (they hold real PII: staff documents, invoice PDFs, mail attachments).
+data/
+
+# Local-only
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+.coverage

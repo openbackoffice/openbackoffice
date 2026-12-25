@@ -1,0 +1,43 @@
+# instance.example.yml — placeholders only: the target shape. `install.sh new`
+# writes instance.yml into the instance's target directory (E72) with the keys it
+# knows today (name, site host, ERP tag and commit); tenants stay out until E69
+# is decided. Never commit instance.yml.
+
+instance:
+  name: example            # short slug, generated names derive from it
+  role: secondary          # primary | secondary — only primary advertises VPN routes (E37)
+  timezone: UTC
+
+network:                   # generated per instance, never copied (E19)
+  hostname: example-host
+  lan:
+    mode: dhcp             # dhcp | static
+    address: ""            # only for static, CIDR
+    gateway: ""
+  domain: example.com      # one subdomain per instance (E9, open)
+
+operator:
+  email: operator@example.com   # receives setup and test mail
+
+erp:
+  tenants:                 # first-run wizard fills these (E40)
+    - slug: tenant-a
+      kind: company        # company | person
+      display_name: Example Company
+  modules:                 # per-instance module list (E41); omitted = not installed
+    - dashboard
+    - board
+    - mail
+    - collaboration
+    - contacts
+    - knowledge
+    - finance
+    - staff
+  channels_armed: []       # always empty here; arming happens in the UI (E30, E32)
+
+backup:                    # today in <instance dir>/backup.conf, written by `install.sh backup init`
+  storage_root: ""         # planned (E76): remote:path; services add backup/, accounting/, ...
+  target: none             # a type of backup/targets/targets.def
+
+vpn:
+  provider: tailscale

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "about": "Which model does which job. The only place a model id is allowed to be written down. Everything that calls a model asks for a LANE (a job name) and gets the id from here, resolved against the hardware profile for local lanes. Ids are the provider's, checked against its LIVE model list: a bare alias that works today can disappear tomorrow (seen 2026-09-26: 'claude-opus-5' and 'grok-4.20' vanished while 'anthropic/claude-opus-5' and 'x-ai/grok-4.20' stayed; 2026-11-04 the same for 'claude-sonnet-5'). The estimate_usd_per_mtok rates are the provider's live list prices, checked 2026-11-04.",
+
+  "tiers": {
+    "order": ["S", "M", "L"],
+    "S": {"accel_mem_gb_min": 0, "about": "No accelerator, or less than 8 GB usable accelerator memory. Small models, CPU embeddings."},
+    "M": {"accel_mem_gb_min": 8, "about": "8 to 24 GB usable accelerator memory, including shared memory on an integrated GPU."},
+    "L": {"accel_mem_gb_min": 24, "about": "24 GB or more dedicated accelerator memory."},
+    "min_gen_tokens_per_s": {
+      "interactive": 5,
+      "batch": 2,
+      "about": "Measured, not assumed: if the tier's local chat model generates below 'interactive' on this machine, the probe proposes the tier below."
+    }
+  },
+
+  "providers": {
+    "ollama": {
+      "kind": "local",
+      "base_url_env": "AI_OLLAMA_URL",
+      "base_url_default": "http://localhost:11434"
+    },
+    "ppq": {
+      "kind": "cloud",
+      "base_url_env": "PPQ_BASE_URL",
+      "base_url_default": "https://api.ppq.ai/v1",
+      "key_file": "ppq.env",
+      "key_env": "PPQ_API_KEY"
+    },
+    "ppq_private": {
+      "kind": "cloud",
+      "private": true,
+      "base_url_env": "PPQ_PRIVATE_BASE_URL",
+      "base_url_default": "http://127.0.0.1:8787/v1",
+      "about": "Local encryption proxy in front of the provider's TEE models. Holds the key itself; a client Authorization header would be encrypted into the request and break it."
+    }
+  },
+
+  "models": {
+    "gemma3:4b":           {"provider": "ollama", "tasks": ["chat", "compile"], "size_gb": 3.3, "min_mem_gb": 5,  "context": 8192,  "label": "Gemma 3 4B", "placement": "gpu"},
+    "mistral:7b-instruct": {"provider": "ollama", "tasks": ["chat"],            "size_gb": 4.4, "min_mem_gb": 6,  "context": 8192,  "label": "Mistral 7B", "placement": "gpu"},
+    "gemma3:12b":          {"provider": "ollama", "tasks": ["chat", "compile"], "size_gb": 8.1, "min_mem_gb": 12, "context": 16384, "label": "Gemma 3 12B", "placement": "gpu"},
+    "qwen3:4b":            {"provider": "ollama", "tasks": ["chat"],            "size_gb": 2.5, "min_mem_gb": 5,  "context": 32768, "label": "Qwen 3 4B", "placement": "gpu",
+                            "about": "Planner and condenser of the messenger assistant on small machines (BOT-1b). Measured on a CPU-only drill host 2026-11-25: a correct two-step plan in 30 s at 5.5 tokens/s, where gemma3:4b invented arguments. Thinks by default; the assistant switches that off per call (reasoning_effort none), else the thinking eats the output budget and the answer is empty."},
+    "qwen3:14b":           {"provider": "ollama", "tasks": ["chat"],            "size_gb": 9.3, "min_mem_gb": 13, "context": 16384, "label": "Qwen 3 14B", "placement": "gpu"},
+    "bge-m3":              {"provider": "ollama", "tasks": ["embed"],           "size_gb": 1.2, "min_mem_gb": 2,  "context": 8192,  "label": "BGE-M3", "placement": "any"},
+    "bge-m3-cpu":          {"provider": "ollama", "tasks": ["embed"],           "size_gb": 1.2, "min_mem_gb": 2,  "context": 8192,  "label": "BGE-M3 (CPU)", "placement": "cpu", "build": {"from": "bge-m3", "modelfile": "deploy/ollama/bge-m3-cpu.Modelfile"},
+                            "about": "Same weights as bge-m3, pinned to the CPU by its Modelfile (num_gpu 0), so vectors are interchangeable. A caller cannot ask for the CPU over the OpenAI-style /v1/embeddings the ERP uses; the tag is how placement survives every caller. Built on the host, not pulled."},
+    "nomic-embed-text":    {"provider": "ollama", "tasks": ["embed"],           "size_gb": 0.3, "min_mem_gb": 1,  "context": 8192,  "label": "Nomic Embed", "placement": "any"},
+
+    "anthropic/claude-sonnet-5": {"provider": "ppq", "tasks": ["chat", "vision", "compile"], "private": false, "label": "Claude Sonnet 5", "estimate_usd_per_mtok": [2.11, 10.55]},
+    "anthropic/claude-opus-5": {"provider": "ppq", "tasks": ["chat"],                      "private": false, "label": "Claude Opus 5",   "estimate_usd_per_mtok": [5.275, 26.375]},
+    "x-ai/grok-4.20":          {"provider": "ppq", "tasks": ["chat", "compile", "link"],   "private": false, "label": "Grok 4.20",       "estimate_usd_per_mtok": [1.31875, 2.6375], "context": 2000000},
+    "gpt-5.3-codex":           {"provider": "ppq", "tasks": ["chat", "code"],              "private": false, "label": "GPT-5.3 Codex",   "estimate_usd_per_mtok": [1.84625, 14.77]},
+    "gpt-image-1":             {"provider": "ppq", "tasks": ["image"],                     "private": false, "label": "GPT Image 1",
+                                "about": "Gone from the live list on 2026-11-04 and no caller asks for image.cloud. Left in place until a caller exists; then pick an id from the live list."},
+    "private/glm-5-3":         {"provider": "ppq_private", "tasks": ["chat"],              "private": true,  "label": "GLM-5.3 TEE",     "estimate_usd_per_mtok": [1.899, 6.06625]}
+  },
+
+  "placements": {
+    "gpu": "Runs on the accelerator when there is one (the server's default).",
+    "cpu": "Must never touch the accelerator: the probe measures it with the accelerator off and the audit reports it if it is found there.",
+    "any": "No requirement; measured where the server puts it."
+  },
+
+  "decide": {
+    "about": "Lanes named decide.* return a machine-readable verdict instead of prose: yes/no, one category of a fixed list, or a score. They are a LAYER, never a security boundary: a model that reads attacker text can be steered by it, decision models included (arXiv 2609.28613). What an action is allowed to do is decided by code, permissions and approval queues, not by a verdict. Shipped with no lanes on purpose: SEC-PI-0 shows where one is needed.",
+    "outputs": ["yesno", "category", "score"],
+    "lanes": {}
+  },
+
+  "estimate_default_usd_per_mtok": [3.50, 17.0],
+
+  "lanes": {
+    "chat.local":    {"S": "gemma3:4b", "M": "gemma3:12b", "L": "gemma3:12b"},
+    "compile.local": {"S": "gemma3:4b", "M": "gemma3:12b", "L": "gemma3:12b"},
+    "plan.local":    {"S": "qwen3:4b",  "M": "gemma3:12b", "L": "gemma3:12b"},
+    "distill.local": {"S": "qwen3:4b",  "M": "gemma3:12b", "L": "gemma3:12b"},
+    "embed.local":   {"S": "bge-m3-cpu", "M": "bge-m3-cpu", "L": "bge-m3-cpu"},
+
+    "chat.cloud.default": "anthropic/claude-sonnet-5",
+    "chat.cloud.fast":    "x-ai/grok-4.20",
+    "chat.cloud.deep":    "anthropic/claude-opus-5",
+    "chat.cloud.code":    "gpt-5.3-codex",
+    "chat.cloud.private": "private/glm-5-3",
+    "vision.cloud":       "anthropic/claude-sonnet-5",
+    "compile.cloud":      "x-ai/grok-4.20",
+    "link.cloud":         "x-ai/grok-4.20",
+    "image.cloud":        "gpt-image-1"
+  }
+}

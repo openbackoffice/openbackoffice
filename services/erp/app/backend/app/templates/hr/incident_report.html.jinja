@@ -1,0 +1,95 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    <div class="clause">
+        <p>Use one report per incident. Record facts: what was seen, heard or received, by whom and
+        when. Record an allegation as an allegation (&ldquo;management was informed by&nbsp;&hellip;
+        that the employee allegedly&nbsp;&hellip;&rdquo;), never as an established fact. Rumours and
+        opinions do not belong here.</p>
+    </div>
+
+    {{ m.employee_block(employee) }}
+
+    <div class="clause">
+        <h2>1. The incident</h2>
+        {{ m.line("Date of incident") }}
+        {{ m.line("Time") }}
+        {{ m.line("Location") }}
+        {{ m.line("Date management learned of it") }}
+        {{ m.line("Reported by (name / role)") }}
+        <p class="hint">Is the information first-hand (the reporter saw it) or second-hand (the reporter was told)?</p>
+        {{ m.check("First-hand") }} {{ m.check("Second-hand") }}
+        {{ m.box("What happened (facts only):", "tall") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. Persons involved and witnesses</h2>
+        {{ m.line("Name / role / contact") }}
+        {{ m.line("Name / role / contact") }}
+        {{ m.line("Name / role / contact") }}
+    </div>
+
+    <div class="clause">
+        <h2>3. Evidence</h2>
+        <div class="checks">
+            {{ m.check("Photographs") }}
+            {{ m.check("Video / CCTV") }}
+            {{ m.check("Messages / e-mails") }}
+            {{ m.check("Attendance records") }}
+            {{ m.check("Medical documentation") }}
+            {{ m.check("Police case / official record") }}
+            {{ m.check("Written witness statement") }}
+            {{ m.check("Other:") }}
+        </div>
+        {{ m.line("Police case number (if any)") }}
+        {{ m.line("Where the evidence is kept") }}
+    </div>
+
+    <div class="clause">
+        <h2>4. Immediate action taken</h2>
+        {{ m.box(size="short") }}
+    </div>
+
+    <div class="clause">
+        <h2>5. Employee&rsquo;s explanation</h2>
+        {{ m.line("Date explanation requested") }}
+        {{ m.line("Date received") }}
+        {{ m.box("Summary of the explanation:") }}
+    </div>
+
+    <div class="clause">
+        <h2>6. Assessment</h2>
+        <p class="hint">Rule or standard that may have been breached (contract clause, Code of Conduct section):</p>
+        {{ m.box(size="short") }}
+        <div class="checks">
+            {{ m.check("Attendance / absence") }}
+            {{ m.check("Insubordination") }}
+            {{ m.check("Dishonesty / theft") }}
+            {{ m.check("Violence / threats") }}
+            {{ m.check("Harassment") }}
+            {{ m.check("Health and safety") }}
+            {{ m.check("Property / equipment") }}
+            {{ m.check("Conduct outside work *") }}
+        </div>
+        <p class="hint">* Outside work: note why the conduct is connected to the job &mdash; safety of
+        colleagues or guests, the employee&rsquo;s duties, company property, a guest or colleague involved.
+        Without such a connection it is not a workplace matter.</p>
+    </div>
+
+    <div class="clause">
+        <h2>7. Next step</h2>
+        <div class="checks">
+            {{ m.check("No further action") }}
+            {{ m.check("Counselling / guidance") }}
+            {{ m.check("Request written explanation") }}
+            {{ m.check("Further investigation") }}
+            {{ m.check("Precautionary suspension (full pay)") }}
+            {{ m.check("Disciplinary hearing") }}
+        </div>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Prepared by") }}
+        {{ m.sig("Received by management") }}
+    </div>
+{% endblock %}

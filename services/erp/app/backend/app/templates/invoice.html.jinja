@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Layout reworked 2026-07-13 (Optimierungsrunde Finance/Invoicing, Test-
+       Protokoll item 9): airier spacing, ONE shared label-column width so every
+       section's values start at the same x, light table header instead of the
+       black bar, single-line addresses. Reference: the operator’s v1 generator PDF. */
+    @page { size: A4; margin: 20mm 18mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 12px; }
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 28px;
+    }
+    .header h1 { font-size: 26px; margin-bottom: 14px; color: #333; letter-spacing: 0.5px; }
+    /* header-left takes the full remaining width so joined one-line addresses
+       don't wrap next to the logo */
+    .header-left { flex: 1; padding-right: 24px; }
+    .header-right { flex-shrink: 0; }
+    .header-right img { max-width: 170px; height: auto; }
+
+    /* One label-column width for ALL label/value sections (company info,
+       bill-to, bank details) so values line up page-wide. */
+    .info-line { display: flex; margin-bottom: 5px; font-size: 11px; color: #555; line-height: 1.5; }
+    .info-label { min-width: 150px; flex-shrink: 0; padding-right: 10px; color: #777; }
+
+    .company-info strong { display: block; margin-bottom: 8px; font-size: 11px; color: #333; }
+
+    .invoice-meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 24px;
+        margin-bottom: 28px;
+        padding: 14px 16px;
+        background: #fafafa;
+        border: 1px solid #ddd;
+        font-size: 11px;
+    }
+    .invoice-meta .meta-line { display: flex; }
+    .invoice-meta .meta-line strong { color: #333; min-width: 130px; flex-shrink: 0; padding-right: 10px; }
+
+    .bill-to { margin-bottom: 30px; }
+    .bill-to h2 { font-size: 13px; margin-bottom: 10px; color: #333; }
+
+    table.items { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    table.items th {
+        color: #999; padding: 8px; border-bottom: 1px solid #ccc;
+        text-align: left; font-size: 11px; font-weight: 600;
+    }
+    table.items th:last-child, table.items td:last-child { text-align: right; }
+    table.items td { padding: 8px; border-bottom: 1px solid #e5e5e5; font-size: 11px; }
+
+    .totals { margin-left: auto; width: 340px; border-top: 1px solid #333; padding-top: 10px; margin-bottom: 24px; margin-top: 12px; }
+    .total-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 12px; }
+    .total-row span:last-child { white-space: nowrap; }
+    .total-row.grand {
+        font-size: 14px; font-weight: bold; border-top: 2px solid #333;
+        margin-top: 8px; padding-top: 12px;
+    }
+
+    .note { font-size: 11px; color: #666; font-style: italic; margin: 24px 0; }
+
+    .bank-details { margin-top: 28px; padding-top: 18px; border-top: 1px solid #ddd; }
+    .bank-details h2 { font-size: 13px; margin-bottom: 10px; color: #333; }
+
+    /* INV-BTC-1: under the bank details, never instead of them. Kept on one
+       page with its QR; the URL breaks anywhere, it has no spaces. A table,
+       not flex: WeasyPrint ignored `gap` and laid the text over the QR. */
+    .bitcoin { margin-top: 18px; padding-top: 14px; border-top: 1px solid #ddd; page-break-inside: avoid; }
+    .bitcoin table { border-collapse: collapse; width: 100%; }
+    .bitcoin td { vertical-align: middle; padding: 0; }
+    .bitcoin td.qr { width: 96px; padding-right: 16px; }
+    .bitcoin img { width: 96px; height: 96px; display: block; }
+    .bitcoin h2 { font-size: 13px; margin-bottom: 6px; color: #333; }
+    .bitcoin p { font-size: 11px; color: #555; line-height: 1.5; margin-bottom: 4px; }
+    .bitcoin a { color: #333; word-break: break-all; }
+
+    .footer { text-align: center; margin-top: 28px; color: #777; font-size: 11px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>{{ 'TAX INVOICE' if tenant.vat_enabled else 'INVOICE' }}</h1>
+            <div class="company-info">
+                <strong>{{ tenant.legal_name }}</strong>
+                <div class="info-line">
+                    <span class="info-label">Registration No.:</span>
+                    <span>{{ tenant.registration_no }}</span>
+                </div>
+                {% if tenant.vat_enabled and tenant.vat_number %}
+                <div class="info-line">
+                    <span class="info-label">VAT Registration No.:</span>
+                    <span>{{ tenant.vat_number }}</span>
+                </div>
+                {% endif %}
+                {% if tenant.physical_address %}
+                <div class="info-line">
+                    <span class="info-label">Physical Address:</span>
+                    {# single line: stored multi-line addresses join with commas #}
+                    <span>{{ tenant.physical_address.split('\n') | map('trim') | select | join(', ') }}</span>
+                </div>
+                {% endif %}
+                {% if tenant.postal_address %}
+                <div class="info-line">
+                    <span class="info-label">Postal Address:</span>
+                    <span>{{ tenant.postal_address.split('\n') | map('trim') | select | join(', ') }}</span>
+                </div>
+                {% endif %}
+                {% if tenant.invoice_email %}
+                <div class="info-line">
+                    <span class="info-label">Email:</span>
+                    <span>{{ tenant.invoice_email }}</span>
+                </div>
+                {% endif %}
+                {% if contact and contact.phone %}
+                <div class="info-line">
+                    <span class="info-label">Phone:</span>
+                    <span>{{ contact.phone }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% if logo_data_uri %}
+        <div class="header-right">
+            <img src="{{ logo_data_uri }}" alt="{{ tenant.legal_name }} Logo">
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="invoice-meta">
+        <div class="meta-line"><strong>Invoice Number:</strong>{{ invoice.invoice_number }}</div>
+        <div class="meta-line"><strong>Invoice Date:</strong>{{ invoice.issue_date.strftime('%d/%m/%Y') }}</div>
+        <div class="meta-line"><strong>Due Date:</strong>{{ invoice.due_date.strftime('%d/%m/%Y') }}</div>
+        <div class="meta-line"><strong>Customer Reference:</strong>{{ invoice.customer_reference or '' }}</div>
+    </div>
+
+    <div class="bill-to">
+        <h2>Bill To:</h2>
+        <div class="info-line">
+            <span class="info-label">Name:</span>
+            <span>{{ recipient.name }}</span>
+        </div>
+        {% if recipient.address %}
+        <div class="info-line">
+            <span class="info-label">Address:</span>
+            <span>{{ recipient.address.split('\n') | map('trim') | select | join(', ') }}</span>
+        </div>
+        {% endif %}
+        {% if tenant.vat_enabled and recipient.vat_number %}
+        <div class="info-line">
+            <span class="info-label">VAT Registration No.:</span>
+            <span>{{ recipient.vat_number }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <table class="items">
+        <thead>
+            <tr>
+                <th style="width: 45%">Description of Goods/Services</th>
+                <th style="width: 15%">Quantity</th>
+                <th style="width: 20%">Unit Price (R)</th>
+                <th style="width: 20%">Subtotal (R)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in line_items %}
+            <tr>
+                <td>{{ item.description }}</td>
+                <td>{{ '%.2f'|format(item.quantity) }}</td>
+                <td>{{ '%.2f'|format(item.unit_price) }}</td>
+                <td>{{ '%.2f'|format(item.line_total) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals">
+        {% if tenant.vat_enabled %}
+        <div class="total-row">
+            <span>Value of Supply (excl. VAT):</span>
+            <span>{{ invoice.currency|currency_symbol }} {{ '%.2f'|format(invoice.subtotal_amount) }}</span>
+        </div>
+        <div class="total-row">
+            <span>VAT Amount ({{ vat_rate_label }}):</span>
+            <span>{{ invoice.currency|currency_symbol }} {{ '%.2f'|format(invoice.vat_amount) }}</span>
+        </div>
+        <div class="total-row grand">
+            <span>Total Consideration (incl. VAT):</span>
+            <span>{{ invoice.currency|currency_symbol }} {{ '%.2f'|format(invoice.total_amount) }}</span>
+        </div>
+        {% else %}
+        <div class="total-row grand">
+            <span>Total Amount Due:</span>
+            <span>{{ invoice.currency|currency_symbol }} {{ '%.2f'|format(invoice.total_amount) }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if tenant.late_payment_note %}
+    <div class="note">{{ tenant.late_payment_note }}</div>
+    {% endif %}
+
+    <div class="bank-details">
+        <h2>Bank Details</h2>
+        <div class="info-line"><span class="info-label">Bank:</span><span>{{ tenant.bank_name }}</span></div>
+        <div class="info-line"><span class="info-label">Account Holder:</span><span>{{ tenant.bank_account_holder }}</span></div>
+        <div class="info-line"><span class="info-label">Account Number:</span><span>{{ tenant.bank_account_number }}</span></div>
+        <div class="info-line"><span class="info-label">Branch:</span><span>{{ tenant.bank_branch_name }} (Code: {{ tenant.bank_branch_code }})</span></div>
+        <div class="info-line"><span class="info-label">SWIFT:</span><span>{{ tenant.bank_swift_bic }}</span></div>
+    </div>
+
+    {% if bitcoin %}
+    <div class="bitcoin">
+        <table><tr>
+            <td class="qr"><img src="{{ bitcoin.qr_data_uri }}" alt="Pay with Bitcoin"></td>
+            <td>
+                <h2>Pay with Bitcoin</h2>
+                <p>Prefer Bitcoin? Scan the code or open the link to pay this invoice by Lightning or on-chain. The rate is fixed when you tap Pay on that page.</p>
+                <p><a href="{{ bitcoin.url }}">{{ bitcoin.url }}</a></p>
+            </td>
+        </tr></table>
+    </div>
+    {% endif %}
+
+    <div class="footer">Thank you for your business.</div>
+</body>
+</html>

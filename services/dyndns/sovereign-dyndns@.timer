@@ -1,0 +1,15 @@
+# sovereign-dyndns@<instance>.timer: every 5 minutes, and soon after a start.
+#
+# Installed VERBATIM by services/dyndns/timer-install.sh. Not Persistent: a
+# missed run has nothing to catch up, the next one reports the address of now.
+
+[Unit]
+Description=Public name of sovereign-server instance %i, every 5 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

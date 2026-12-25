@@ -1,0 +1,308 @@
+# bf2 staging reverse proxy (Session 11). Runs inside the `bf2_web` container,
+# bind-mounted from ~/bf2/deploy/Caddyfile.
+#
+# Why an own Caddy instead of the host's: the host Caddy owns :80/:443 and the
+# single route that serves v1. Touching it would put v1 at risk and needs root.
+# This one lives entirely inside the bf2 stack on port 9443.
+{
+	# INSTANCE A: the origin sits behind CGNAT, so public ACME can never
+	# validate there — certificates come from Caddy's local CA (see
+	# docs/recovery.md for trusting it on a client). External visitors get a
+	# real certificate anyway: since T-3b they arrive through the Cloudflare
+	# tunnel, and TLS for the public hostname terminates at Cloudflare's edge.
+	#
+	# That sentence used to open this file without the first two words, as if it
+	# were a property of the software. It is a property of ONE line (PUB-1,
+	# 2026-12-22): an installation with its own public IPv4 and a forwarded port
+	# validates perfectly well, and then the certificate must come from a public
+	# CA — nothing else makes a browser stop warning. Which of the two an
+	# installation is, is now one variable (see `tls` in the site block below).
+	auto_https disable_redirects
+	admin off
+
+	# ── The HTTPS port, as Caddy's own (PUB-1) ───────────────────────────────
+	# This is NOT the port clients use; the docs are explicit that it is "for
+	# internal use only; does not change the HTTPS port for clients", and it is
+	# meant for exactly this shape: "if within your internal network, you needed
+	# to port forward 443 to a different port (e.g. 8443) before it reaches
+	# Caddy".
+	#
+	# Why it matters here: an installation whose router forwards WAN 443 to this
+	# container's 9443 wants a public certificate, and the ACME challenge has to
+	# arrive on the listener Caddy itself considers its HTTPS port. With the
+	# port named here, a site address may be written WITHOUT a port
+	# (https://erp.example.org) and still bind 9443 — and the URL the operator
+	# types loses the :9443, which is the whole point of a public name.
+	#
+	# Installations that keep a port in every site address (instance A: the LAN
+	# IP and the tunnel hostname, both :9443) are unaffected — they bind the
+	# same listener either way. The compose default is the published port.
+	https_port {$BF2_HTTPS_PORT}
+
+	# The site is reached by IP, and clients must not put an IP in SNI (RFC 6066),
+	# so Caddy sees a handshake with no server name at all and has no certificate
+	# to pick — it answers "internal error" and a browser just shows a bare TLS
+	# failure. This tells it which cert to assume when SNI is absent. Found the
+	# hard way during the first deploy; `curl -k` reproduced it exactly, while
+	# busybox wget did not (it sends the IP as SNI anyway). The tunnel path hits
+	# this too: cloudflared's ingress target is the IP, so it also sends no SNI.
+	#
+	# No `{$VAR:default}` anywhere in this file since ID-1 (5c): every value
+	# comes from docker-compose.prod.yml, which requires it in .env. A default
+	# here was one installation's address, served to every other one.
+	default_sni {$BF2_SITE_HOST}
+
+	# ── Real client IPs behind the Cloudflare tunnel (SEC-C-REPO, T-3b) ──────
+	# External requests arrive as cloudflared → Caddy, and cloudflared runs in
+	# the HOST network namespace, so every external visitor reaches this
+	# container from one and the same socket address. Measured on the box
+	# (2026-08-08): host-originated connections show `remote_ip: 192.0.2.10`,
+	# LAN clients show their own address. Without this block the sign-in
+	# throttle (24-PRE-2, per IP) and every public-route rate limiter (kiosk,
+	# self-service, receipts) would count ALL external visitors as one client:
+	# five wrong passwords from anyone would lock the whole team out.
+	#
+	# `trusted_proxies` lists BOTH source addresses a host-local process can
+	# show up as, because Docker gives it two paths into this container —
+	# measured on the box (2026-08-08), not assumed:
+	#
+	#     curl https://192.0.2.10:9443  →  remote_ip 192.0.2.10  (iptables DNAT)
+	#     curl https://127.0.0.1:9443    →  remote_ip 172.19.0.1    (docker-proxy)
+	#
+	# cloudflared's route targets the LAN IP today, so only the first path is
+	# live — but which path Docker takes is an implementation detail (userland
+	# proxy vs. NAT) that an engine update can flip. If it flips and only the
+	# /32 were trusted, nothing would error: the IP axis would silently
+	# collapse back to one-IP-for-all-externals, the exact failure class this
+	# block exists to prevent. So both on-box sources are trusted:
+	#   * 192.0.2.10/32     — the box's own address
+	#   * 172.16.0.0/12       — every Docker bridge gateway/subnet, present and
+	#                           future (bf2_default is 172.19.0.0/16 today and
+	#                           gets re-created; the range cannot ever contain
+	#                           the 192.0.2.10/24 LAN)
+	# Deliberately NOT `private_ranges` — that would include the LAN, and any
+	# WLAN neighbour could spoof Cf-Connecting-Ip to dodge the login lockout.
+	# "Trusted" here always means "a process on the box itself", which is
+	# inside the trust boundary anyway (it could read the .env instead).
+	# For untrusted sources the header is ignored and the socket address wins,
+	# so a forged Cf-Connecting-Ip from the LAN changes nothing — that is the
+	# spoofing counter-measurement in the T-3b acceptance list.
+	#
+	# ID-1 (5c): the box's own address comes from BF2_TRUSTED_PROXY (one CIDR,
+	# compose default 127.0.0.1/32, which trusts nothing new). The installation
+	# with a tunnel sets it to its LAN address /32 in .env.
+	servers {
+		trusted_proxies static {$BF2_TRUSTED_PROXY} 172.16.0.0/12
+		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
+	}
+}
+
+# ONE site block with BOTH addresses (T-3b, two-origins decision 2026-08-08):
+# the external hostname must inherit every header below by construction, not by
+# a second copy that can drift. Before this line Caddy knew only the LAN IP and
+# answered the tunnel's Host header out of an implicit empty catch-all — an
+# empty 200 with no security headers at all ("Der letzte Meter" in
+# docs/tunnel-und-externer-zugriff.md). Unknown Host values still land in that
+# catch-all, which is fine: they get nothing, not the app.
+#
+# On instance A `tls internal` covers both names. cloudflared connects with
+# No-TLS-Verify, so the internally issued certificate for the external hostname
+# is accepted; real TLS for browsers terminates at Cloudflare's edge. An
+# installation with a public name of its own leaves the directive empty instead
+# and lets Caddy decide per subject — see the block right below.
+{$BF2_SITE_ADDRESS}, {$BF2_EXTERNAL_SITE_ADDRESS} {
+	# ── Where the certificate comes from (PUB-1, 2026-12-22) ─────────────────
+	# This expands to a WHOLE directive, not to a directive's argument, and that
+	# is deliberate: the two cases this file must serve are "one argument" and
+	# "no directive at all", and no argument can express the second.
+	#
+	#   tls internal   — instance A and every installation behind CGNAT or a
+	#                    tunnel: Caddy's own CA, exactly as before. This is the
+	#                    compose default, so an installation that says nothing
+	#                    keeps today's behaviour.
+	#   (empty)        — an installation with a public name whose router
+	#                    forwards 443 to this container: no directive means
+	#                    automatic HTTPS, and Caddy then decides PER SUBJECT —
+	#                    a public name gets a publicly-trusted certificate by
+	#                    ACME, while `localhost` and bare IP addresses in the
+	#                    second slot keep the internal CA ("Caddy serves IP
+	#                    addresses and local/internal hostnames over HTTPS using
+	#                    self-signed certificates").
+	#
+	# Why not `tls <email>`, which is also a one-argument form: it configures an
+	# ACME issuer for EVERY subject of the block, the `localhost` and the mesh
+	# address included, and no public CA issues for those. One variable that can
+	# be empty keeps the per-subject split Caddy already gets right.
+	#
+	# ⚠️ NOT a name ending in .ts.net, ever: "Domains ending in .ts.net will not
+	# be managed by Caddy. Instead, Caddy will automatically attempt to get
+	# these certificates at handshake-time from the locally-running Tailscale
+	# instance" — and this Caddy runs in a container that cannot reach the
+	# host's tailscaled socket. Such a name in either slot ends in a handshake
+	# with no certificate, which looks like an outage, not a misconfiguration.
+	# A Tailscale name belongs in the address only while `tls internal` is set.
+	#
+	# The renewal mechanism IS Caddy: it renews when a third of the lifetime is
+	# left and keeps account and certificate in the `caddy_data` volume across
+	# redeploys. What this buys is that there is no timer to forget — and what
+	# it costs is that nothing on the host would notice a renewal failing, which
+	# is why bf2-host-audit.sh measures the remaining days from outside.
+	{$BF2_TLS_DIRECTIVE}
+
+	encode zstd gzip
+
+	# ── Security headers (SEC-A-06, added in the B/1 fix round) ──────────────
+	# Before this block the entire response carried exactly four headers: date,
+	# server, content-length, content-type. No HSTS, no CSP, no nosniff, no
+	# frame-ancestors — measured on both the dev backend and through this proxy.
+	#
+	# The CSP matters more here than it would in most apps, and the reason is
+	# `frontend/src/lib/api.ts`: the access token lives in localStorage, so a
+	# single XSS is a full session. There is no second layer underneath it, and
+	# this is that layer.
+	#
+	# `style-src` needs 'unsafe-inline' because Vite injects styles that way and
+	# Recharts sets inline styles on chart nodes. `script-src` deliberately does
+	# NOT get it — that is the directive doing the actual work here.
+	# `img-src` allows data: for the tenant logos and the QR codes on receipts.
+	#
+	# ── The four Microsoft entries (T-3b acceptance-blocker round) ────────────
+	# B/1 shipped `connect-src 'self'; form-action 'self'` and that silently
+	# killed the OneDrive picker on every Caddy-served origin. Nobody noticed
+	# for two days because the last proven picker E2E (4e, FB4) ran on the Vite
+	# dev server, which sends no CSP at all — the first click behind Caddy was
+	# the external T-3b acceptance. What the flow actually needs, measured
+	# against the code (`onedrivePicker.ts`, `onedriveGraph.ts`):
+	#
+	#   connect-src login.microsoftonline.com   MSAL exchanges the auth code by
+	#                                           XHR after the redirect returns —
+	#                                           blocked, "Connect" came back and
+	#                                           nothing happened (the operator’s exact
+	#                                           symptom, 2026-08-08).
+	#   connect-src graph.microsoft.com         metadata + /content for scan and
+	#                                           the 23-C document viewer.
+	#   connect-src *.1drv.com and
+	#               my.microsoftpersonalcontent.com
+	#                                           Graph /content answers 302 to a
+	#                                           pre-authed download host; CSP
+	#                                           checks EVERY hop of a redirect
+	#                                           chain. These are the consumer-
+	#                                           OneDrive content hosts; if
+	#                                           Microsoft moves them the scan
+	#                                           breaks with a console CSP error
+	#                                           naming the new host — extend the
+	#                                           list, don't widen it.
+	#   form-action onedrive.live.com           the picker popup is about:blank,
+	#                                           which INHERITS this CSP from the
+	#                                           opener, and the token travels as
+	#                                           a form POST to /picker.
+	#
+	# Deliberately NOT added: `frame-src login.microsoftonline.com`. MSAL's
+	# hidden-iframe fallback stalls whenever third-party cookies are blocked
+	# (browser default) and every silent failure already lands in the handled
+	# consent-redirect path — see acquireGraphToken. Blocking the iframe makes
+	# that failure fast instead of a timeout. Everything else stays 'self':
+	# script-src in particular gains nothing Microsoft-shaped.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://my.microsoftpersonalcontent.com; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://onedrive.live.com"
+		# Caddy announces itself by default; there is no reason to name the
+		# software and version to anyone who asks.
+		-Server
+		# ...and it announces itself a SECOND time (SEC-E-07, measured on the
+		# live external response 2026-08-10): `reverse_proxy` adds `Via: 1.1
+		# Caddy` of its own accord, so removing `Server` alone left the
+		# software named anyway. Only proxied responses carried it — the SPA
+		# paths never did, which is why it survived every earlier header dump.
+		#
+		# That `-Via` reaches it at all was an open question, not an
+		# assumption: the proxy sets the header downstream of this directive.
+		# Measured control-vs-treatment (2026-08-10) by running THIS file and
+		# its pre-change version side by side against the real backend and
+		# diffing every response header: the sole difference on any route was
+		# `Via: 1.1 Caddy` present without the line, gone with it. (The version
+		# in the value tracks the upstream's HTTP version, so it reads 1.1 here
+		# and 1.0 against an HTTP/1.0 upstream — the header name is the point.)
+		-Via
+	}
+
+	# ── The kiosk is a LAN appliance, not an internet endpoint (SEC-E-03) ────
+	# `public.py` is written for "staff (already on the LAN WLAN)" (its
+	# docstring, line 4) and the QR codes hang in the coffee rooms. The tunnel
+	# silently voided that assumption on 2026-08-08: the route went worldwide,
+	# and with it an UNAUTHENTICATED WRITE (each POST creates a StaffInboxItem,
+	# 10/min per IP) plus a tenant-existence oracle (404 "Unknown site" vs 201).
+	# This restores the assumption instead of patching it with a hurdle.
+	#
+	# WHY HERE and not in Cloudflare: a WAF rule would be exactly the class of
+	# invisible perimeter configuration that SEC-E-01 flags in the same report —
+	# unseen by audit, deploy and repo. A finding does not get walled up with a
+	# second finding. And not as a second site block either: T-3b put both
+	# addresses in ONE block on purpose so the security headers above cannot
+	# drift (see the block comment at the top).
+	#
+	# SCOPE, verified before switching it on: `/api/v1/public/*` carries exactly
+	# ONE endpoint — public.py registers a single POST /staff-inbox/{tenant_name}
+	# under prefix="/public", and router.py binds public.router as the only thing
+	# there. The two other guest axes have their own routers and prefixes
+	# (/api/v1/self/*, /api/v1/receipts/*) and stay reachable from outside —
+	# that is their build purpose. The SPA route /kiosk/:tenantName is left
+	# alone: without its endpoint it is inert, and hard-404ing it would make it
+	# behave unlike every other unknown path (those serve index.html), which
+	# would be a new signal rather than a closed one.
+	#
+	# THE ANSWER IS DELIBERATELY UNREMARKABLE: same status, same body and same
+	# content type the app returns for an unknown tenant. So "you are outside"
+	# is indistinguishable from "that company does not exist", and the 404/201
+	# oracle collapses in the same move as the unauthenticated write, without
+	# putting a new signal in its place. `respond` sets no content type of its
+	# own — hence the explicit header, or the disguise would not survive a look
+	# at Content-Type.
+	#
+	# NOT BF2_EXTERNAL_SITE_ADDRESS: that variable carries a full site address
+	# with scheme and port (https://erp.example.org:9443), while a host
+	# matcher compares against the bare Host header — it would never match, and
+	# the file would look correct while doing nothing. Two variables can drift
+	# apart just as a hardcoded name can; the real guard against that is not the
+	# variable but the external check in bf2-host-audit.sh, which measures this
+	# from OUTSIDE and goes red when the disguise stops working.
+	@external_public {
+		host {$BF2_EXTERNAL_HOSTNAME}
+		path /api/v1/public/*
+	}
+	handle @external_public {
+		header Content-Type application/json
+		respond `{"detail":"Unknown site"}` 404
+	}
+
+	# The API, backend-served media (avatars, tenant logos) and the health probe
+	# go to uvicorn. Everything else is the SPA.
+	@backend path /api/* /media/* /health
+	handle @backend {
+		reverse_proxy backend:8000 {
+			# Exactly ONE address, the resolved one: {client_ip} is the
+			# Cf-Connecting-Ip value when the request came from the trusted
+			# tunnel source, and the plain socket address for everyone else
+			# (see the global `servers` block). Overriding the header beats
+			# Caddy's default append-a-chain behaviour because uvicorn's
+			# --proxy-headers then has nothing to parse and nothing to get
+			# wrong — the backend's `request.client.host` IS this value.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	# React Router owns the URL space: unknown paths must return index.html, not
+	# a 404, or a reload on /staff/7 breaks.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+	}
+}

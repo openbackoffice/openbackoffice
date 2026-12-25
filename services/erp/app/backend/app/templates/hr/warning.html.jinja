@@ -1,0 +1,63 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{# One template, two forms: written_warning (6 months) and final_written_warning
+   (12 months). The validity is the house rule set on 2026-09-28 and comes from
+   the form registry, so the two sheets cannot disagree about it. #}
+{% block content %}
+    {{ m.employee_block(employee) }}
+
+    <div class="clause">
+        {{ m.line("Date issued") }}
+        <p>This {{ "final written warning" if final else "written warning" }} is valid for
+        <strong>{{ valid_months }} months</strong> from the date issued, until
+        <span class="blank"></span>.
+        After that it is no longer taken into account in deciding a sanction.</p>
+    </div>
+
+    <div class="clause">
+        <h2>1. The misconduct</h2>
+        {{ m.line("Date / time / place") }}
+        {{ m.box("What happened:") }}
+        {{ m.line("Rule / standard breached") }}
+        {{ m.line("How the finding was made") }}
+        <p class="hint">E.g. employee admitted it after being asked to explain on (date), or disciplinary enquiry on (date).</p>
+    </div>
+
+    <div class="clause">
+        <h2>2. The employee&rsquo;s explanation</h2>
+        <p>The employee was given the opportunity to explain before this warning was issued.</p>
+        {{ m.box(size="short") }}
+    </div>
+
+    <div class="clause">
+        <h2>3. What must change</h2>
+        {{ m.box(size="short") }}
+        {{ m.line("Support offered (if any)") }}
+    </div>
+
+    <div class="clause">
+        <h2>4. Consequences</h2>
+        {% if final %}
+        <p><strong>This is a final warning.</strong> If you commit the same or similar misconduct, or
+        other serious misconduct, while this warning is valid, you may be dismissed after a fair
+        disciplinary process.</p>
+        {% else %}
+        <p>If you commit the same or similar misconduct while this warning is valid, the Employer may
+        take further disciplinary action, which may include a final written warning or, where the
+        circumstances justify it, dismissal after a fair disciplinary process.</p>
+        {% endif %}
+        {{ m.line("Previous valid warnings") }}
+    </div>
+
+    <div class="clause">
+        <h2>5. Employee&rsquo;s comments</h2>
+        <p class="hint">The employee may write here, or attach, anything they want on record.</p>
+        {{ m.box(size="short") }}
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Issued by, for the Employer") }}
+        {{ m.sig("Employee — received", "Signing confirms receipt only") }}
+    </div>
+    {{ m.refusal("this warning") }}
+{% endblock %}

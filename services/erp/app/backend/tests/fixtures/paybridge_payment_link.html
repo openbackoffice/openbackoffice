@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automated Payment Link</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+
+    * {
+      font-family: 'Roboto', sans-serif;
+    }
+
+    .main_container {
+      padding: 20px 0;
+    }
+
+    h1 {
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      line-height: 25px;
+    }
+
+    label {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.15px;
+      line-height: 20px;
+      margin-bottom: 5px;
+    }
+
+    .info-details {
+      font-size: 14px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+
+    .phone-container,
+    .google-container,
+    .webinfo-container {
+      display: flex;
+      flex-direction: row;
+    }
+
+    .amounts-container {
+      display: flex;
+      flex-direction: row;
+    }
+
+    .booking-info,
+    .amounts-info,
+    .webinfo-info,
+    .phone-info {
+      margin-bottom: 5px;
+      margin-right: 5px;
+    }
+
+    .header p {
+      margin: 5px 0;
+      flex-direction: column;
+    }
+
+    .booking-info-row {
+      display: flex;
+      flex-direction: row;
+    }
+
+    .top-block {
+      background-color: #DEE6E9;
+      padding: 20px;
+      flex-direction: column;
+    }
+
+    .prop-pics img {
+      max-width: 100%;
+      max-height: 150px;
+    }
+
+    .prop-pics table tr td {
+      padding: 10px 10px 0 10px;
+    }
+
+    .booking-info-block {
+      border: 2px solid #DEE6E9;
+      margin-bottom: 15px;
+      flex-direction: column;
+    }
+
+    .inner-block {
+      padding: 20px;
+      flex-direction: column;
+    }
+
+    .booking-details {
+      font-size: 14px;
+      letter-spacing: 0.13px;
+      line-height: 20px;
+    }
+
+    .bolder {
+      font-weight: 600;
+    }
+
+    .block-heading {
+      font-size: 19px;
+      font-weight: bold;
+      letter-spacing: 0.18px;
+      line-height: 23px;
+      margin-top: 0;
+      margin-bottom: 10px;
+    }
+
+    hr {
+      color: #E0E0E0;
+      opacity: 0.4;
+      width: 98%;
+      margin-left: 0;
+      margin-right: 0;
+    }
+
+    .map-btn {
+      padding: 10px 15px;
+      font-weight: bold;
+      background-color: #DFE6E9;
+      color: black;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="main_container">
+
+  <div class="booking-info-block">
+
+    <div class="top-block">
+      Dear Erin Example
+    </div>
+
+    <div class="inner-block">
+
+      <div class="booking-info-row">
+        <div class="booking-info">
+
+          <div class="info-details">The balance of your accommodation is now due for your stay with us.</div>
+        </div>
+      </div>
+
+      <p class="block-heading">Booking information</p>
+
+      <div class="booking-info-row">
+        <div class="booking-info">
+          <label>Booking ID:</label>
+          <div class="info-details">120000101</div>
+        </div>
+      </div>
+      <br>
+      <div class="booking-info-row">
+        <div class="booking-info">
+          <label>Made By:</label>
+          <div class="info-details">Erin Example</div>
+        </div>
+      </div>
+      <div class="booking-info-row">
+        <div class="booking-info">
+          <label>Arriving:</label>
+          <div class="info-details">2026-12-18</div>
+        </div>
+      </div>
+      <div class="booking-info-row">
+        <div class="booking-info">
+          <label>Amount:</label>
+          <div class="info-details">R4,800.00</div>
+        </div>
+      </div>
+      <br>
+
+      <label>If your booking is already paid in full, then there is no further action required. </label>
+
+      <div class="booking-info-row">
+        <div class="booking-info">
+          <br/>
+          <label>Please make your 3D secure payment by using this link:</label>
+          <div class="info-details">
+            <a href="https://www.nightsbridge.com/paybridge/link/booking/abc123xyz">https://www.nightsbridge.com/paybridge/link/booking/abc123xyz</a>
+          </div>
+        </div>
+      </div>
+
+      <br/>
+      <p class="block-heading">Fern42 details:</p>
+      <p class="booking-details">Host Name</p>
+
+      <br/>
+
+      <div class="webinfo-container">
+        <div class="webinfo-info">
+          <label>Email:</label>
+          <div class="info-details">info@fern42.example</div>
+        </div>
+      </div>
+      <br>
+
+      <div class="phone-container">
+        <div class="phone-info">
+          <label>Cell:</label>
+          <div class="info-details">+27-000000000</div>
+        </div>
+        <div class="phone-info">
+          <label>Tel:</label>
+          <div class="info-details">+27-00-0000000</div>
+        </div>
+      </div>
+      <br>
+      <label class="bottom">If we can help with anything else before arrival, please do not hesitate to contact us. We look
+        forward to your stay with us.</label>
+      <br>
+      <label>
+        Thank you, kind regards, Fern42</label>
+    </div>
+
+  </div>
+
+</div>
+</body>
+</html>
+

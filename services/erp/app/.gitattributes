@@ -1,0 +1,23 @@
+# Every text file is stored AND checked out with LF, on every platform.
+#
+# Why this exists: `git archive` applies core.autocrlf. On the operator’s Windows box
+# (autocrlf=true) it therefore emitted CRLF copies of files whose repo blobs are
+# LF, and the old scripts/deploy-the production box.sh tarred those onto the the production box.
+# Result: deploy/bf2-backup-db.sh and deploy/bf2-restore-drill.sh — the Go-Live
+# gate — died with `$'\r': command not found`, silently, for three days.
+# Measured 2026-07-28, see docs/test-protokolle/befund-crlf-the production box-2026-07-28.md.
+#
+# `eol=lf` pins the WORKING-TREE ending too, so autocrlf can no longer flip it
+# and no future transport can pick up a CRLF rendering.
+* text=auto eol=lf
+
+# Binaries must never be touched by EOL conversion.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary

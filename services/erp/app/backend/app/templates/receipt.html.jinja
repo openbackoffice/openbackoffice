@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* 80mm till roll (D84, the operator 2026-07-28), NOT a shrunken A4 page.
+       Everything below follows from the paper:
+       - 4mm margins: thermal printers have an unprintable edge of ~3mm, and the
+         cutter takes a few more.
+       - No colour, no logo, no hairlines under 0.5pt: a thermal head only does
+         black dots, so anything grey prints as either black or nothing.
+       - Monospace figures with tabular alignment, because the guest reads down
+         the amount column, not across.
+       It also has to read on a phone screen when nobody prints it, which the
+       narrow single column happens to be ideal for.
+
+       The page HEIGHT is injected by services/pdf.py, measured from the laid-out
+       content. It cannot be written here: a roll has a width and no height, but
+       CSS `size` takes two lengths or one keyword and has no `<length> auto`
+       form. Session 16 wrote `size: 80mm auto`, which WeasyPrint discards as
+       invalid — silently, falling back to its default, which is A4. That is why
+       the operator’s first printed receipt came out as a full A4 sheet. */
+    @page { size: {{ page_width_mm }}mm {{ page_height_mm }}mm; margin: {{ page_margin_mm }}mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'DejaVu Sans Mono', 'Courier New', monospace;
+        color: #000; font-size: 9pt; line-height: 1.35;
+    }
+
+    .center { text-align: center; }
+    .right { text-align: right; }
+    .bold { font-weight: bold; }
+
+    .head { text-align: center; margin-bottom: 6px; }
+    .head .name { font-size: 11pt; font-weight: bold; }
+    .head .meta { font-size: 8pt; }
+
+    /* Dashes rather than a border: a 1px CSS rule can land between dot rows on
+       a 203dpi head and disappear entirely. A row of hyphens always prints. */
+    .rule { margin: 5px 0; letter-spacing: 0.5px; overflow: hidden; white-space: nowrap; }
+
+    table { width: 100%; border-collapse: collapse; }
+    td { vertical-align: top; padding: 1px 0; }
+    .qty { width: 9mm; }
+    .amt { width: 20mm; text-align: right; white-space: nowrap; }
+    .line-name { word-break: break-word; }
+
+    .totals td { padding: 1px 0; }
+    .grand td { font-size: 11pt; font-weight: bold; padding-top: 3px; }
+
+    .void {
+        border: 2px solid #000; padding: 4px; text-align: center;
+        font-weight: bold; font-size: 11pt; margin: 6px 0;
+    }
+    .foot { text-align: center; font-size: 8pt; margin-top: 8px; }
+</style>
+</head>
+<body>
+    {# No logo (the operator, 2026-07-29: "wir lassen das logo weg — nur firmeninfo").
+       Two reasons pulling the same way: a thermal head renders a photographic
+       mark as mud, and _logo_data_uri() embeds the file at full resolution,
+       which made a single receipt weigh 1.16 MB and a 200-receipt archive 230 MB.
+       Dropping it here fixes the archive outright, without touching the shared
+       helper that invoices, contracts and certificates rely on. #}
+    <div class="head">
+        <div class="name">{{ tenant.legal_name or tenant.display_name }}</div>
+        {% if tenant.registration_no %}<div class="meta">Reg. {{ tenant.registration_no }}</div>{% endif %}
+        {% if tenant.vat_enabled and tenant.vat_number %}<div class="meta">VAT {{ tenant.vat_number }}</div>{% endif %}
+        {% if tenant.physical_address %}<div class="meta">{{ tenant.physical_address }}</div>{% endif %}
+    </div>
+
+    <div class="rule">--------------------------------</div>
+
+    <table>
+        <tr><td>Receipt</td><td class="right bold">{{ sale.receipt_number }}</td></tr>
+        {# Business time, not the container clock: the receipt says when it was
+           printed at the till (see app/core/timezone.py). #}
+        <tr><td>Date</td><td class="right">{{ sale.sold_at | sast }}</td></tr>
+        {% if seller_name %}<tr><td>Served by</td><td class="right">{{ seller_name }}</td></tr>{% endif %}
+    </table>
+
+    {% if sale.voided_at %}
+    <div class="void">
+        VOID<br>
+        <span style="font-size: 8pt; font-weight: normal;">
+            {{ sale.voided_at | sast }}
+            {%- if sale.void_reason %} &middot; {{ sale.void_reason }}{% endif %}
+        </span>
+    </div>
+    {% endif %}
+
+    <div class="rule">--------------------------------</div>
+
+    <table>
+        {% for line in lines %}
+        <tr>
+            <td colspan="3" class="line-name">{{ line.description }}</td>
+        </tr>
+        <tr>
+            <td class="qty">{{ qty(line.quantity) }}&times;</td>
+            <td>{{ '%.2f'|format(line.unit_price) }}</td>
+            <td class="amt">{{ '%.2f'|format(line.line_total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <div class="rule">--------------------------------</div>
+
+    <table class="totals">
+        {# GS-BTC: the lines are shelf prices; the Bitcoin discount comes off
+           before VAT is shown, because VAT was backed out of what was paid. #}
+        {% if sale.discount_amount and sale.discount_amount > 0 %}
+        <tr><td>Bitcoin discount {{ sale.discount_percent | percent_label }}</td><td class="amt">-{{ '%.2f'|format(sale.discount_amount) }}</td></tr>
+        {% endif %}
+        {% if sale.vat_amount and sale.vat_amount > 0 %}
+        <tr><td>Subtotal</td><td class="amt">{{ '%.2f'|format(sale.subtotal_amount) }}</td></tr>
+        <tr><td>VAT {{ vat_rate_label }}</td><td class="amt">{{ '%.2f'|format(sale.vat_amount) }}</td></tr>
+        {% endif %}
+        <tr class="grand"><td>TOTAL {{ sale.currency }}</td><td class="amt">{{ '%.2f'|format(sale.total_amount) }}</td></tr>
+        <tr><td>Paid by</td><td class="amt">{{ payment_label }}</td></tr>
+        {% if sale.payment_status != 'settled' %}
+        <tr><td colspan="2" class="center bold">PAYMENT {{ sale.payment_status | upper }}</td></tr>
+        {% endif %}
+    </table>
+
+    {% if sale.note %}
+    <div class="rule">--------------------------------</div>
+    <div>{{ sale.note }}</div>
+    {% endif %}
+
+    <div class="rule">--------------------------------</div>
+
+    <div class="foot">
+        {% if sale.vat_amount and sale.vat_amount > 0 %}
+        <div>Prices include VAT.</div>
+        {% endif %}
+        <div>Thank you.</div>
+    </div>
+</body>
+</html>

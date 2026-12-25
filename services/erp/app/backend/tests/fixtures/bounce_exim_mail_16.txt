@@ -1,0 +1,8 @@
+This message was created automatically by mail delivery software.
+
+A message that you sent could not be delivered to one or more of its
+recipients. This is a permanent error. The following address(es) failed:
+
+  qa@riverbend-lodge.example
+    Unrouteable address
+

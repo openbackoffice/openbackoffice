@@ -1,0 +1,40 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee) }}
+
+    <div class="clause">
+        <h2>1. Documents received</h2>
+        <p>I confirm that I received the following documents, or was given access to them, and that
+        they were explained to me in a language I understand:</p>
+        <table style="width:100%; border-collapse:collapse; margin:6px 0;">
+            <tr><th style="text-align:left; border-bottom:1px solid #ddd; padding:4px;">Document</th>
+                <th style="text-align:left; border-bottom:1px solid #ddd; padding:4px; width:22%;">Version / date</th>
+                <th style="text-align:left; border-bottom:1px solid #ddd; padding:4px; width:12%;">Initials</th></tr>
+            {% for doc in ["Employee Code of Conduct &amp; Workplace Rules",
+                           "Disciplinary Code &amp; Procedure",
+                           "Attendance &amp; Absence Policy",
+                           "Workplace Violence, Threats &amp; Harassment Policy",
+                           "Other:"] %}
+            <tr><td style="padding:8px 4px; border-bottom:1px solid #eee;">{{ doc | safe }}</td>
+                <td style="border-bottom:1px solid #eee;"></td><td style="border-bottom:1px solid #eee;"></td></tr>
+            {% endfor %}
+        </table>
+        {{ m.line("Explained in (language)") }}
+        {{ m.line("Explained by") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. Confirmation</h2>
+        <p>I understand that these documents form part of the workplace rules that apply to my
+        employment, and that breaking them may lead to disciplinary action in accordance with the
+        Disciplinary Code and South African labour law. I had the opportunity to ask questions.</p>
+        <p>I understand that nothing in these documents takes away a right I have by law, and that the
+        Employer will tell me in writing when a document is changed.</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Employee") }}
+        {{ m.sig("For the Employer") }}
+    </div>
+{% endblock %}

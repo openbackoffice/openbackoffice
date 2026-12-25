@@ -1,0 +1,77 @@
+{% extends "hr/_base.html.jinja" %}
+{% import "hr/_macros.html.jinja" as m %}
+{% block content %}
+    {{ m.employee_block(employee) }}
+
+    <div class="clause">
+        <h2>1. The enquiry</h2>
+        {{ m.line("Date / time / place") }}
+        {{ m.line("Chairperson") }}
+        {{ m.line("For the Employer") }}
+        {{ m.line("Employee's representative") }}
+        {{ m.line("Interpreter (language)") }}
+        {{ m.line("Others present") }}
+        {{ m.line("Notice given on") }}
+        <p class="hint">If the employee did not attend: record what was done to reach them and why the enquiry went ahead.</p>
+        {{ m.box(size="short") }}
+    </div>
+
+    <div class="clause">
+        <h2>2. Rights explained</h2>
+        <p>The chairperson explained the allegations and the employee&rsquo;s rights (to state the case,
+        call and question witnesses, have a representative and an interpreter).</p>
+        {{ m.check("Confirmed — the employee understood the allegations and rights") }}
+        {{ m.line("Plea (admits / denies) per allegation") }}
+    </div>
+
+    <div class="clause">
+        <h2>3. Evidence</h2>
+        <h3>Employer&rsquo;s evidence (witnesses, documents)</h3>
+        {{ m.box("", "tall") }}
+        <h3>Employee&rsquo;s evidence and version</h3>
+        {{ m.box("", "tall") }}
+    </div>
+
+    <div class="clause">
+        <h2>4. Finding</h2>
+        <p class="hint">Per allegation: proved or not proved, on a balance of probabilities, with the reasons.</p>
+        {{ m.box() }}
+    </div>
+
+    <div class="clause">
+        <h2>5. Before deciding the sanction</h2>
+        {{ m.line("Previous valid warnings") }}
+        {{ m.line("Length of service") }}
+        <h3>Mitigating factors (put forward by or for the employee)</h3>
+        {{ m.box(size="short") }}
+        <h3>Aggravating factors</h3>
+        {{ m.box(size="short") }}
+        <p class="hint">Consider: how serious the misconduct is and how important the rule; actual or possible harm;
+        whether it was deliberate; consistency with earlier cases; whether the employee accepts responsibility;
+        whether a lesser sanction is likely to correct the behaviour; whether the working relationship can continue.</p>
+    </div>
+
+    <div class="clause">
+        <h2>6. Outcome</h2>
+        <div class="checks">
+            {{ m.check("Not guilty — no sanction") }}
+            {{ m.check("Counselling") }}
+            {{ m.check("Written warning (6 months)") }}
+            {{ m.check("Final written warning (12 months)") }}
+            {{ m.check("Dismissal with notice") }}
+            {{ m.check("Summary dismissal") }}
+            {{ m.check("Alternative agreed with employee:") }}
+        </div>
+        {{ m.box("Reasons for the sanction:") }}
+        <p>The outcome was explained to the employee on
+        <span class="blank"></span>.
+        If the employee disagrees with a dismissal, they may refer a dispute to the CCMA within 30 days
+        of the dismissal (in terms of the Labour Relations Act 66 of 1995).</p>
+    </div>
+
+    <div class="signatures">
+        {{ m.sig("Chairperson") }}
+        {{ m.sig("Employee — outcome received", "Signing confirms receipt only") }}
+    </div>
+    {{ m.refusal("this outcome") }}
+{% endblock %}

@@ -1,0 +1,165 @@
+import { shortCompanyName } from "@/lib/tenantFormat";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { api } from "@/lib/api";
+import { formatWithSign } from "@/lib/regional";
+import WidgetCard from "@/components/dashboard/WidgetCard";
+import { ScrollArea, TOUCH_TARGET, cx } from "@/components/ui";
+import type { CashflowItem, CashflowOut } from "@/lib/types";
+import { appLocale } from "@/lib/regional";
+
+function itemHref(item: CashflowItem): string {
+  return item.kind === "invoice" ? `/finance/invoices/${item.id}` : `/finance/incoming/${item.id}`;
+}
+
+// A figure with a hover popover listing the documents behind it (the operator’s
+// spec 2026-07-15: "Kachel/Zahl mit Hover-Over das die einzelnen fälligen
+// Posten listet, Klick → Rechnung").
+//
+// The amount truncates with the full value in `title` rather than overflowing:
+// a money figure must never push its neighbour out of the tile. `align` flips
+// the popover for the right-hand column so it cannot leave the viewport.
+function FlowFigure({ label, total, currency, items, tone, size, align = "left" }: {
+  label: string;
+  total: string;
+  currency: string;
+  items: CashflowItem[];
+  tone: string;
+  size: string;
+  align?: "left" | "right";
+}) {
+  const amount = formatWithSign(total, currency);
+  return (
+    <div className="relative group min-w-0">
+      <p className="text-xs text-gray-400">{label}</p>
+      <p
+        title={amount ?? undefined}
+        className={cx(
+          "font-semibold tabular-nums truncate",
+          size,
+          tone,
+          items.length > 0 && "cursor-help underline decoration-dotted decoration-gray-300 underline-offset-2",
+        )}
+      >
+        {amount}
+      </p>
+      {items.length > 0 && (
+        <div
+          className={cx(
+            "hidden group-hover:block absolute top-full z-20 pt-1 w-72",
+            align === "right" ? "right-0" : "left-0",
+          )}
+        >
+          <ScrollArea max="md" className="bg-card border border-border rounded-lg shadow-overlay p-2 space-y-0.5">
+            {items.map((item) => (
+              <Link
+                key={`${item.kind}-${item.id}`}
+                to={itemHref(item)}
+                className={cx(
+                  "flex items-baseline justify-between gap-2 px-2 py-1 rounded hover:bg-gray-100 text-xs",
+                  "max-md:items-center",
+                  TOUCH_TARGET,
+                )}
+              >
+                <span className="min-w-0 truncate">
+                  <span className="text-gray-900">{item.label}</span>
+                  {item.kind === "invoice" && (
+                    <span className="text-gray-400"> · {item.contact_name}</span>
+                  )}
+                </span>
+                <span className="whitespace-nowrap tabular-nums text-gray-700">
+                  {formatWithSign(item.amount, currency)}
+                  <span className={cx("ml-1.5", item.overdue ? "text-red-500" : "text-gray-400")}>
+                    {new Date(item.due_date).toLocaleDateString(appLocale(), { month: "short", day: "numeric" })}
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </ScrollArea>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Expected money movement over the next 7 days, split per company and never
+// aggregated (both are ZAR, but the operator wants the naked numbers per firm).
+// In = open outgoing invoices due inside the window, ALL overdue ones
+// included regardless of age; out = approved incoming invoices, same rule.
+// At full width the companies sit side by side; the `companies` setting
+// narrows the widget to one firm (feedback round 2026-07-25).
+export default function CashflowWidget({ span = 1, settings = {} }: {
+  span?: 1 | 2;
+  settings?: Record<string, unknown>;
+}) {
+  const { data } = useQuery<CashflowOut>({
+    queryKey: ["dashboard-cashflow"],
+    queryFn: () => api.get("/dashboard/cashflow").then((r) => r.data),
+    refetchInterval: 60_000,
+  });
+
+  const companies = settings.companies;
+  const tenants = (data?.tenants ?? []).filter(
+    (t) => companies == null || companies === "all" || t.tenant_id === companies
+  );
+  const sideBySide = span === 2 && tenants.length > 1;
+
+  // The figure grows only when the column it sits in actually got wider: full
+  // span with a single company is the one case with real room to spend.
+  const figureSize = span === 2 && !sideBySide ? "text-lg" : "text-base";
+
+  return (
+    <WidgetCard title="Cashflow · next 7 days" linkTo="/finance" linkLabel="Finance">
+      {!data ? (
+        <p className="text-sm text-gray-400">Loading…</p>
+      ) : tenants.length === 0 ? (
+        <p className="text-sm text-gray-400">No company selected.</p>
+      ) : (
+        <div className={sideBySide ? "grid sm:grid-cols-2 gap-x-8 gap-y-4" : "space-y-4"}>
+          {tenants.map((t) => {
+            const net = Number(t.net);
+            return (
+              <div key={t.tenant_id} className="min-w-0">
+                <p className="text-xs font-medium text-gray-700 mb-1.5 truncate">
+                  {shortCompanyName(t.tenant_name)}
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  <FlowFigure
+                    label="In"
+                    total={t.incoming.total}
+                    currency={t.currency}
+                    items={t.incoming.items}
+                    tone="text-emerald-600"
+                    size={figureSize}
+                  />
+                  <FlowFigure
+                    label="Out"
+                    total={t.outgoing.total}
+                    currency={t.currency}
+                    items={t.outgoing.items}
+                    tone="text-red-500"
+                    size={figureSize}
+                    align="right"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs text-gray-400">Net</p>
+                    <p
+                      title={formatWithSign(t.net, t.currency) ?? undefined}
+                      className={cx(
+                        "font-semibold tabular-nums truncate",
+                        figureSize,
+                        net >= 0 ? "text-gray-900" : "text-red-600",
+                      )}
+                    >
+                      {formatWithSign(t.net, t.currency)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </WidgetCard>
+  );
+}

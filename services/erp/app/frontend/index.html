@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- ?v=3 is not cosmetic: browsers cache favicons far more stubbornly than
+         normal assets and keep serving the old one across hard reloads. The
+         bronze "BF" mark survived two replacements that way (the operator still saw
+         it on 2026-07-25). Bump this whenever the icon changes. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
+    <!-- Both themes exist since 14-D, so the browser is told to accept either
+         and the shell colour is set by the bootstrap below instead. -->
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#16181d" />
+    <title>OpenBackoffice</title>
+    <!-- Appearance bootstrap — must run BEFORE the first paint. The code moved
+         to public/appearance-boot.js in the B/1 security round because the CSP
+         there sets `script-src 'self'`, which blocks inline execution; the file
+         explains why a hash or a nonce was not the answer. No defer/async: it
+         has to block, or the wrong theme paints first. -->
+    <script src="/appearance-boot.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

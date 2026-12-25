@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    /* Same visual language as invoice.html.jinja / leave_request.html.jinja.
+       Rebuilt from EmploymentContract_tenant A_Template.docx (path in
+       docs/known-context.md). The .docx is the source for STRUCTURE and LOOK, not
+       for wording: several clauses in it fall short of the BCEA and were rewritten
+       (the operator’s decision 2026-07-16 — see docs/ROADMAP-STAFF-PHASE2.md -> 4e).
+       Both tenants render from this one file; company details come from the
+       tenants table, exactly like the invoice template. */
+    @page { size: A4; margin: 20mm 18mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; font-size: 11.5px; line-height: 1.5; }
+
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+    .header h1 { font-size: 24px; margin-bottom: 6px; color: #333; letter-spacing: 0.5px; }
+    .header .subtitle { font-size: 11px; color: #777; }
+    .header-right img { max-width: 150px; height: auto; }
+
+    .clause { margin-bottom: 20px; }
+    .clause h2 { font-size: 13px; margin-bottom: 10px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
+    .clause h3 { font-size: 11.5px; margin: 12px 0 4px; color: #333; }
+    .clause p { margin-bottom: 8px; }
+
+    .info-line { display: flex; margin-bottom: 6px; font-size: 11.5px; color: #555; }
+    .info-label { min-width: 160px; flex-shrink: 0; padding-right: 10px; color: #777; }
+    .fill { border-bottom: 1px solid #999; flex: 1; min-height: 14px; }
+
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 11.5px; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+    th { color: #777; font-weight: 600; border-bottom: 1px solid #ddd; }
+
+    ul { margin: 4px 0 8px 18px; }
+    li { margin-bottom: 3px; }
+
+    .checkbox { font-size: 13px; margin-right: 6px; }
+    .option { margin-bottom: 6px; }
+    .option.inactive { color: #999; }
+
+    .signatures { display: flex; gap: 40px; margin-top: 40px; }
+    .sig-block { flex: 1; }
+    .sig-line { border-top: 1px solid #333; margin-top: 50px; padding-top: 6px; font-size: 11px; color: #555; }
+    .sig-hint { font-size: 10px; color: #999; }
+
+    .footer { text-align: center; margin-top: 32px; color: #999; font-size: 10px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Employment Contract</h1>
+            <div class="subtitle">{{ tenant.legal_name or tenant.display_name }}</div>
+        </div>
+        {% if logo_data_uri %}
+        <div class="header-right"><img src="{{ logo_data_uri }}" alt="logo"></div>
+        {% endif %}
+    </div>
+
+    <div class="clause">
+        <h2>1. Parties</h2>
+        <h3>Employer</h3>
+        <div class="info-line"><span class="info-label">Name</span><span>{{ tenant.legal_name or tenant.display_name }}</span></div>
+        {% if tenant.registration_no %}
+        <div class="info-line"><span class="info-label">Registration No.</span><span>{{ tenant.registration_no }}</span></div>
+        {% endif %}
+        {% if tenant.physical_address %}
+        <div class="info-line"><span class="info-label">Address</span><span>{{ tenant.physical_address }}</span></div>
+        {% endif %}
+
+        <h3>Employee</h3>
+        <div class="info-line"><span class="info-label">Name</span><span>{{ employee.first_name }} {{ employee.last_name }}</span></div>
+        <div class="info-line"><span class="info-label">ID / Passport No.</span>
+            <span>{% if employee.id_number %}{{ employee.id_number }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <div class="info-line"><span class="info-label">Date of Birth</span>
+            <span>{% if employee.date_of_birth %}{{ employee.date_of_birth.strftime('%d %B %Y') }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <div class="info-line"><span class="info-label">Address</span>
+            <span>{% if employee.address %}{{ employee.address }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <div class="info-line"><span class="info-label">Nationality</span>
+            <span>{% if employee.nationality %}{{ employee.nationality }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+    </div>
+
+    <div class="clause">
+        <h2>2. Position and Duties</h2>
+        <div class="info-line"><span class="info-label">Position / Title</span>
+            <span>{% if employee.position %}{{ employee.position }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <div class="info-line"><span class="info-label">Department / Area</span>
+            <span>{% if contract.department %}{{ contract.department }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <div class="info-line"><span class="info-label">Reports To</span>
+            <span>{% if contract.reports_to %}{{ contract.reports_to }}{% else %}<span class="fill"></span>{% endif %}</span></div>
+        <p style="margin-top: 10px;">The Employee shall perform all duties associated with the role as directed by
+        management, including but not limited to:</p>
+        <ul>
+            {% for duty in contract.duties %}
+            <li>{{ duty }}</li>
+            {% endfor %}
+            <li>Any other reasonable tasks as requested by management.</li>
+        </ul>
+    </div>
+
+    <div class="clause">
+        <h2>3. Commencement and Duration</h2>
+        {# The two options are mutually exclusive and the API enforces it: fixed_term
+           requires an end date, indefinite must not carry one. The inactive option is
+           still printed (greyed) so the paper form matches the template it replaces. #}
+        <div class="option{% if contract.contract_type != 'indefinite' %} inactive{% endif %}">
+            <span class="checkbox">{% if contract.contract_type == 'indefinite' %}&#9746;{% else %}&#9744;{% endif %}</span>
+            <strong>Indefinite Employment</strong> — This contract commences on
+            {% if contract.contract_type == 'indefinite' %}{{ contract.start_date.strftime('%d %B %Y') }}{% else %}__________________{% endif %}
+            and continues until terminated in accordance with Clause 7.
+        </div>
+        <div class="option{% if contract.contract_type != 'fixed_term' %} inactive{% endif %}">
+            <span class="checkbox">{% if contract.contract_type == 'fixed_term' %}&#9746;{% else %}&#9744;{% endif %}</span>
+            <strong>Fixed Term Employment</strong> — This contract commences on
+            {% if contract.contract_type == 'fixed_term' %}{{ contract.start_date.strftime('%d %B %Y') }}{% else %}__________________{% endif %}
+            and terminates on
+            {% if contract.contract_type == 'fixed_term' and contract.end_date %}{{ contract.end_date.strftime('%d %B %Y') }}{% else %}__________________{% endif %}.
+            It shall automatically expire on the end date unless extended in writing by both Parties.
+        </div>
+    </div>
+
+    <div class="clause">
+        <h2>4. Working Hours</h2>
+        <table>
+            <tr><th style="width: 40%;">Hours</th><th></th></tr>
+            <tr><td>Summer (September &ndash; April)</td><td>{{ contract.summer_hours or '&mdash;' | safe }}</td></tr>
+            <tr><td>Winter (May &ndash; August)</td><td>{{ contract.winter_hours or '&mdash;' | safe }}</td></tr>
+            <tr><td>Lunch Break</td><td>1 hour (not included in working hours)</td></tr>
+            <tr><td>Overtime</td><td>By agreement, per the BCEA</td></tr>
+        </table>
+
+        <h3>4.1 Flexible scheduling</h3>
+        {# REWRITTEN, and deliberately not the .docx wording. The template said weekend
+           and shifted hours are "compensated exclusively by equivalent time off within
+           the same or following working week" with "no additional cash payment". Two
+           problems: BCEA s16 (Sunday) and s18 (public holidays) set minimum pay that a
+           contract cannot sign away, and the Act allows one month for time off in lieu
+           (twelve by written agreement), not one week. Session 4h (D23): the twelve
+           months are now agreed HERE — signing this contract IS the written agreement
+           the Act asks for, which is what lets the ERP default every time-off credit
+           to a 12-month expiry instead of chasing per-case paperwork. #}
+        <p>Your working days and hours may be shifted, including onto weekend days, when the
+        operation needs it. If that happens, you and the Employer agree beforehand how the time
+        is balanced out. Normally you take the same amount of paid time off instead. The Act
+        allows one month for that and lets the parties extend it in writing; by signing this
+        contract, you and the Employer agree that the period is twelve months from the day
+        you worked.</p>
+        <p>This clause does not take away any right you have under the Basic Conditions of
+        Employment Act. Work on a Sunday or on a public holiday is paid at the rates that Act
+        sets out, unless you and the Employer agree in writing to paid time off instead.
+        Whichever of the two is better for you is what applies.</p>
+    </div>
+
+    <div class="clause">
+        <h2>5. Remuneration</h2>
+        <table>
+            <tr>
+                <td style="width: 40%;">Monthly Salary (gross)</td>
+                <td>{% if contract.salary_amount %}{{ currency }} {{ '{:,.2f}'.format(contract.salary_amount) }}{% else %}{{ currency }} ___________{% endif %}</td>
+            </tr>
+            {% if contract.hourly_rate %}
+            <tr><td>Rate per Hour</td><td>{{ currency }} {{ '{:,.2f}'.format(contract.hourly_rate) }}</td></tr>
+            {% endif %}
+            <tr><td>Payment Method</td><td>Bank transfer / EFT</td></tr>
+            <tr><td>Payment Date</td><td>On or before the 25th of each month</td></tr>
+        </table>
+
+        {% if contract.thirteenth_cheque_eligible %}
+        <h3>5.1 Thirteenth cheque</h3>
+        {# Must stay worded as voluntary. A promised 13th cheque becomes an enforceable
+           claim, which is the whole point of the 4b "discretionary" decision (D2). The
+           December round (ThirteenthChequeDecision) is where it is actually decided. #}
+        <p>The Employer may pay a thirteenth cheque in December. This is voluntary. It is not
+        part of your salary and it is not something you can claim. Each year the Employer decides
+        whether to pay it at all and how much, based on how the business has done that year.
+        Getting one in a given year does not mean you will get one the next year. If it is paid,
+        it will not be more than one month's salary.</p>
+        {% endif %}
+    </div>
+
+    <div class="clause">
+        <h2>6. Leave</h2>
+        {# Rendered from this tenant's actual leave configuration (leave_types +
+           peak_seasons), not hard-coded: the contract and the system that tracks the
+           quota must never be able to say different things. #}
+        <table>
+            <tr><th style="width: 40%;">Leave Type</th><th>Entitlement</th></tr>
+            {% for row in leave_rows %}
+            <tr><td>{{ row.name }}</td><td>{{ row.entitlement }}</td></tr>
+            {% endfor %}
+            {# Maternity used to be a hard-coded row here. It is a real leave
+               type since 24-ONB, so it arrives through `leave_rows` like every
+               other one — leaving both would have printed it twice. Public
+               Holidays stays hard-coded: it is not leave and has no type. #}
+            <tr><td>Public Holidays</td><td>As per the Public Holidays Act 36 of 1994</td></tr>
+        </table>
+
+        <h3>6.1 Annual leave</h3>
+        <p>Annual leave must be requested at least 14 (fourteen) calendar days in advance, in
+        writing, and management has to approve it.
+        {% if peak_seasons %}
+        The Employer treats the following periods as Peak Season. During these, annual leave is
+        only possible if management approves it in writing beforehand:
+        {{ peak_seasons | join('; ') }}. The Employer may change these dates by telling you in
+        writing at least 30 days ahead.
+        {% endif %}
+        </p>
+        <p>Your leave cycle runs for 12 months from the day you started, not from January. Unused
+        annual leave falls away at the end of a cycle unless it is carried over or paid out as
+        agreed at your annual review.</p>
+
+        <h3>6.2 Family responsibility leave</h3>
+        <p>This leave becomes available once you have been employed for four months. Ask for it as
+        early as you reasonably can. You may be asked for supporting documents (for example a
+        medical certificate or a death notice) when you return.</p>
+
+        <h3>6.3 Sick leave</h3>
+        <p>Sick leave works over a 36-month cycle, not per year: you get one pot of days for the
+        whole cycle. During your first six months of employment you build it up at 1 day for every
+        26 days worked. Tell the Employer as early as you can on the first day you are absent. For
+        absences longer than 2 (two) days in a row, you need a medical certificate.</p>
+    </div>
+
+    <div class="clause">
+        <h2>7. Notice of Termination</h2>
+        <p>Either Party wishing to terminate this Contract shall give 4 (four) weeks' written
+        notice, or payment in lieu of notice. Dismissal without notice is permitted only for
+        serious misconduct and only after a fair procedure, in terms of the Labour Relations Act
+        (see clause 9). When you leave, the Employer gives you a
+        certificate of service and your UIF card.</p>
+    </div>
+
+    <div class="clause">
+        <h2>8. Confidentiality</h2>
+        <p>The Employee undertakes to keep all confidential information strictly confidential
+        during and after employment, and shall not disclose any such information without the prior
+        written consent of the Employer.</p>
+    </div>
+
+    <div class="clause">
+        <h2>9. Conduct and Disciplinary Procedures</h2>
+        {# HR-1 (2026-09-28). Until then this clause cited "Schedule 8" of the LRA — the
+           Code of Good Practice: Dismissal that was REPLACED by the new Code published
+           on 4 September 2025. Naming the Code without a schedule number keeps the
+           clause right the next time it is renumbered. The clause also now binds the
+           Code of Conduct and the Disciplinary Code into the contract: a rule the
+           employee never agreed to or received is the first thing the CCMA asks about. #}
+        <p>The Employee agrees to conduct themselves honestly and professionally and to comply
+        with all lawful and reasonable workplace rules, policies and instructions that apply to
+        the position. These include the Employer's Employee Code of Conduct &amp; Workplace Rules
+        and its Disciplinary Code &amp; Procedure, as amended from time to time in accordance with
+        the law. The Employee confirms having received these documents, or having been given
+        reasonable access to them, and that they form part of the Employer's workplace rules.</p>
+        <p>A breach of these rules may lead to disciplinary action. Disciplinary procedures follow
+        the Labour Relations Act 66 of 1995 and the Code of Good Practice: Dismissal issued under
+        it. Nothing in this clause allows the Employer to impose a sanction or to end the
+        employment contrary to the law, and where a policy conflicts with the law, the law
+        applies.</p>
+
+        <h3>9.1 Conduct outside the workplace</h3>
+        <p>Conduct outside working hours or away from the workplace is private, except where it has
+        a direct and material connection to the Employee's duties, to the safety of colleagues,
+        guests or customers, to the Employer's property or legitimate interests, or to the
+        Employee's suitability for the position. The Employer will assess such conduct fairly and
+        will not treat an unverified allegation or rumour as established misconduct.</p>
+    </div>
+
+    <div class="clause">
+        <h2>10. Governing Law</h2>
+        <p>This Contract is governed by the laws of the Republic of South Africa. Any dispute shall
+        be referred to the CCMA in terms of the Labour Relations Act 66 of 1995.</p>
+    </div>
+
+    <div class="clause">
+        <h2>Signatures</h2>
+        <p>The undersigned confirm that they have read, understood, and agreed to the terms of this
+        Employment Contract.</p>
+        <div class="signatures">
+            <div class="sig-block">
+                <div class="sig-line">For and on behalf of the Employer &mdash; name, signature &amp; date</div>
+                <div class="sig-hint">{{ tenant.legal_name or tenant.display_name }}</div>
+            </div>
+            <div class="sig-block">
+                <div class="sig-line">Employee &mdash; name, signature &amp; date</div>
+                <div class="sig-hint">{{ employee.first_name }} {{ employee.last_name }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        OpenBackoffice &middot; Employment Contract &middot; {{ tenant.legal_name or tenant.display_name }}
+        &middot; version {{ contract.version }} &middot; Generated: {{ generated_at.strftime('%d/%m/%Y %H:%M') }}
+    </div>
+</body>
+</html>

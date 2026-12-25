@@ -1,0 +1,46 @@
+{# Building blocks shared by the HR forms. A value that is missing prints a line to
+   write on — these sheets are also used blank, on paper. #}
+
+{% macro line(label, value=None) -%}
+<div class="info-line"><span class="info-label">{{ label }}</span>{% if value %}<span class="value">{{ value }}</span>{% else %}<span class="fill"></span>{% endif %}</div>
+{%- endmacro %}
+
+{% macro employee_block(employee, heading="Employee") -%}
+<div class="clause">
+    <h2>{{ heading }}</h2>
+    {{ line("Name", (employee.first_name ~ " " ~ employee.last_name) if employee else None) }}
+    {{ line("Position", employee.position if employee else None) }}
+    {{ line("ID / Passport No.", employee.id_number if employee else None) }}
+</div>
+{%- endmacro %}
+
+{% macro box(label=None, size="") -%}
+{% if label %}<p>{{ label }}</p>{% endif %}
+<div class="box {{ size }}"></div>
+{%- endmacro %}
+
+{% macro check(label) -%}
+<div class="check"><span class="checkbox">&#9744;</span>{{ label }}</div>
+{%- endmacro %}
+
+{% macro sig(label, hint=None) -%}
+<div class="sig-block">
+    <div class="sig-line">{{ label }} &mdash; name, signature &amp; date</div>
+    {% if hint %}<div class="sig-hint">{{ hint }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# The employee cannot block a document by refusing to sign it. A witness records
+   the refusal and that the document was handed over; the refusal itself is no
+   misconduct and must never be treated as one. #}
+{% macro refusal(what="this document") -%}
+<div class="refusal">
+    <strong>If the employee refuses to sign:</strong> I confirm that {{ what }} was handed to and
+    explained to the employee on the date below, and that the employee declined to sign.
+    Signing only confirms receipt, not agreement; refusing to sign does not change the
+    validity of {{ what }}.
+    <div class="signatures">
+        {{ sig("Witness") }}
+    </div>
+</div>
+{%- endmacro %}

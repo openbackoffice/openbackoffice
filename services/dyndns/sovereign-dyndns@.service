@@ -1,0 +1,19 @@
+# sovereign-dyndns@<instance>.service: tells the DNS host the line's address.
+# Started every 5 minutes by sovereign-dyndns@<instance>.timer.
+#
+# Installed VERBATIM by services/dyndns/timer-install.sh, so `dyndns status`
+# can compare it byte for byte with the repository. What belongs to one
+# instance (its user, its directory, this checkout) is in the drop-in
+# sovereign-dyndns@<instance>.service.d/50-instance.conf.
+
+[Unit]
+Description=sovereign-server public name of instance %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0022
+# User=, Group=, Environment=SOVEREIGN_CHECKOUT=... SOVEREIGN_INSTANCE=... : drop-in.
+ExecStart=/bin/bash ${SOVEREIGN_CHECKOUT}/install.sh dyndns run ${SOVEREIGN_INSTANCE}
+TimeoutStartSec=2min

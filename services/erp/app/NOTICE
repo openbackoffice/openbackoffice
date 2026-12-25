@@ -1,0 +1,62 @@
+OpenBackoffice
+==============
+
+This software is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0-only). See the LICENSE file for the full terms.
+
+Copyright (C) 2026 the authors of this software.
+
+
+Third-party components
+----------------------
+
+This product is built on open-source components. Each component keeps its
+own licence and copyright notice as distributed: Python dependencies under
+site-packages, frontend dependencies under node_modules and in the built
+assets. The exact versions are pinned in backend/requirements.txt,
+frontend/package.json and frontend/package-lock.json.
+
+Most dependencies are permissive (MIT, BSD-2-Clause, BSD-3-Clause,
+Apache-2.0, ISC, MIT-CMU/HPND, PSF, Unlicense, 0BSD, Zlib, CC0). Their
+licences require that their copyright and permission notices be preserved,
+which this distribution does by shipping each component with its own
+licence text.
+
+The following components are copyleft. They are all compatible with
+AGPL-3.0; each is listed here with the obligation it carries.
+
+  AGPL-3.0
+    PyMuPDF, PyMuPDFb
+        The same licence as this software. They provide PDF rendering for
+        the incoming-document scanner.
+
+  LGPL-3.0-or-later
+    recurring-ical-events, x-wr-timezone
+        Used unmodified as libraries. The corresponding source is
+        available: these are standard PyPI packages, pinned by version in
+        backend/requirements.txt, and may be obtained and replaced
+        independently of this software.
+
+  GPL-2.0-or-later / LGPL-2.1-or-later / MPL-1.1 (tri-licensed)
+    pyphen
+        Used under the LGPL-2.1-or-later option; pulled in by WeasyPrint
+        for hyphenation. Same source-availability as the LGPL components.
+
+  MPL-2.0 (weak, file-level copyleft)
+    certifi, tqdm, orjson (backend); dompurify (frontend)
+        Used unmodified; the source of each is the published package at
+        its pinned version.
+
+Fonts
+    The Inter font (@fontsource-variable/inter) is licensed under the SIL
+    Open Font License 1.1 (OFL-1.1). The OFL applies to the font files and
+    imposes no condition on the software.
+
+Build-time data
+    caniuse-lite (CC-BY-4.0) is a browser-support data table used only at
+    build time (browserslist / autoprefixer); it is not part of the
+    distributed application.
+
+
+A full inventory of every dependency and its licence can be regenerated
+from the files named above.

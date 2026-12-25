@@ -1,6 +1,6 @@
 # OpenBackoffice
 
-Version v1.17.0
+Version v1.17.1
 
 **Self-hosted ERP and CRM for small businesses**, on a machine of your own. One ERP with
 eleven modules, behind a guided Docker Compose installer with encrypted backups. Reach it
@@ -15,6 +15,11 @@ privately over a VPN, or publicly under your own domain.
   your accountant uses.
 - **Runs the day.** Contacts, shared mail, tasks and calendar, team channels, rentals,
   staff, a till and a newsletter, each switched on only if you need it.
+- **Connects the dots around a contact.** Mails attach themselves to the person or company
+  they belong to, a new contact comes straight out of a mail or an invoice, and incoming
+  WhatsApp Business messages can land on the same card, by way of an Android phone.
+- **Lets the team say what does not fit.** From any screen: take a screenshot, mark the spot,
+  post it to a channel. Whoever runs the installation sees what to change for your business.
 - **Has an assistant that keeps to your rights.** It drafts mail, turns a meeting recording
   into minutes and answers questions in **Telegram**; a voice message becomes a contact
   entry once you tap *Save*.

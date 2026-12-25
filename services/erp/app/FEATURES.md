@@ -18,7 +18,10 @@ Switch each one on per installation; a user sees only what they hold.
 - **Contacts (CRM)** — People and companies kept apart, with tags,
   relationships and a history the system writes itself. A meeting recording
   turns into minutes on the contact; a note dictated to the assistant becomes a
-  draft here. Shared across companies.
+  draft here. **New contacts come out of the work itself:** from the sender of a
+  mail, from the details on an attached document, or from a scanned invoice, with
+  the form filled in and nothing saved until you confirm. Mails and **WhatsApp
+  Business messages** appear on the person's card. Shared across companies.
 
 - **Finance** — Issue invoices (stored as data, rendered to PDF) and keep the
   bank ledger. **Read incoming invoices and receipts:** drop in a PDF or a photo
@@ -38,10 +41,16 @@ Switch each one on per installation; a user sees only what they hold.
   their own file.
 
 - **Mail** — A shared mailbox the team reads together, with assisted drafts that
-  can draw on the knowledge base.
+  can draw on the knowledge base. **Each mail finds its contact by itself**: by the
+  exact address, otherwise by the company's domain, and by hand where neither fits.
+  An attached invoice goes to Finance with one click.
 
 - **Streams** — Team channels that can carry a task, a booking, a pasted note or
-  a file, each with its own assistant.
+  a file, each with its own assistant. **Report what does not work, from any
+  screen:** a button in the page header takes a screenshot, you mark the spot with
+  a box, an arrow or a note, and it lands in the channel you choose. That gives
+  whoever runs the installation a list, in the team's own words, of what to change
+  for your business.
 
 - **Knowledge base** — The company's searchable document store, linked from
   contacts, channels and mail drafts. *A learning layer is in development:*
@@ -111,5 +120,6 @@ need something of your own before they do anything for you:
 | **Social posts** | planned here, sent by a separate bot of ours | That bot is **not in this package**. You need a program that fetches due posts over the API and reports back. |
 | **Website** | our own static site in a GitHub repository | A site that reads the same content files. WordPress and the like are not connected. |
 | **Bookings** | calendar links from Airbnb and Booking.com, and the booking mails of NightsBridge | Calendar links work for anyone. The mails are read for that one provider only. |
+| **WhatsApp Business** | an Android phone passes its notifications on to the ERP, through the free app Message487 | An Android phone with such an app and a token from the settings; there is no guide for it in this package yet. Only incoming messages that raise a notification arrive, as text without pictures. You answer on the phone and can paste your answer in. It is not a connection to WhatsApp itself. |
 | **Staff rules** | South African labour law | The only country package so far. Without it there are no statutory leave types, no holidays in leave counting and no employment documents. |
 | **AI** | mostly a cloud provider, paid per use | An account and key of your own, or a model on your own machine, which is slower and less exact. |

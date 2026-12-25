@@ -39,7 +39,7 @@ from app.api.v1 import profit_loss as profit_loss_router
 from app.api.v1 import leave, staff_reviews, staff_inbox, thirteenth_cheque, public
 from app.api.v1 import staff_certificates, staff_hr_forms, staff_onboarding_review
 from app.api.v1 import staff_access_tokens, self_service, self_competency, self_onboarding, receipts
-from app.api.v1 import pay_public, invoice_pay_public, housekeeping_public
+from app.api.v1 import pay_public, invoice_pay_public, housekeeping_public, housekeeping_plan
 from app.api.v1 import properties, bookings, checklists
 from app.api.v1 import mail, mail_blocks, pos
 from app.api.v1 import booking_imports, guest_automation, indemnity as indemnity_api, inventory
@@ -74,6 +74,9 @@ CONTACTS = [Depends(require_module("contacts"))]
 KNOWLEDGE = [Depends(require_module("knowledge"))]
 FINANCE = [Depends(require_module("finance"))]
 RENTALS = [Depends(require_module("rentals"))]
+# HK-2: its own key, AND rentals switched on — the plan is rentals data, so an
+# installation without rentals has no such door (same as the checklist link).
+HOUSEKEEPING = [Depends(require_module("housekeeping")), Depends(require_module_enabled("rentals"))]
 STAFF = [Depends(require_module("staff"))]
 POS = [Depends(require_module("pos"))]
 COLLABORATION = [Depends(require_module("collaboration"))]
@@ -296,6 +299,10 @@ api_router.include_router(pay_public.router, dependencies=[Depends(require_modul
 api_router.include_router(
     housekeeping_public.router, dependencies=[Depends(require_module_enabled("rentals"))]
 )
+
+# HK-2: the signed-in, read-only plan for whoever cleans. One GET; what it leaves
+# out (amounts, contacts) is the point, see the module docstring.
+api_router.include_router(housekeeping_plan.router, dependencies=HOUSEKEEPING)
 
 # Rentals module (cross-tenant, CRM-style). Guest-communication automation is
 # booking-driven and lives with it rather than with Mail.

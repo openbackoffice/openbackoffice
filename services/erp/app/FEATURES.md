@@ -105,7 +105,7 @@ need something of your own before they do anything for you:
 | Part | How it is with us | What you need, or what is missing |
 |---|---|---|
 | **Till** | cash and Bitcoin | There is **no card terminal**: card is prepared in the code, not connected. |
-| **Bitcoin** (till, invoices, guest payments) | our own node with BTCPay Server, on a separate machine | Your own BTCPay Server with a wallet or Lightning node, and the certificate authority it uses as a file. None of it is in this package, and setting it up is a project of its own. |
+| **Bitcoin** (till, invoices, guest payments) | our own node with BTCPay Server, on a separate machine | Your own BTCPay Server with a wallet or Lightning node, and, if it has a certificate authority of its own, that certificate to paste. None of it is in this package, and setting it up is a project of its own. |
 | **Getting paid on invoices** | cash and Bitcoin | A payment that arrives any other way is entered by hand. No card or online payment besides Bitcoin. |
 | **Bank** | statements imported as a file | A CSV with date, description and amount. No live connection to a bank. |
 | **Social posts** | planned here, sent by a separate bot of ours | That bot is **not in this package**. You need a program that fetches due posts over the API and reports back. |
@@ -113,7 +113,3 @@ need something of your own before they do anything for you:
 | **Bookings** | calendar links from Airbnb and Booking.com, and the booking mails of NightsBridge | Calendar links work for anyone. The mails are read for that one provider only. |
 | **Staff rules** | South African labour law | The only country package so far. Without it there are no statutory leave types, no holidays in leave counting and no employment documents. |
 | **AI** | mostly a cloud provider, paid per use | An account and key of your own, or a model on your own machine, which is slower and less exact. |
-
-**Bitcoin and social channels have no settings screen yet.** Their credentials go into the
-instance's `.env` by hand, and the installer writes that file anew at every upgrade. Keep
-the lines somewhere safe and add them again afterwards.

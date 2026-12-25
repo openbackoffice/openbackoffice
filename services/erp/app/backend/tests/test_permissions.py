@@ -82,6 +82,7 @@ MODULE_PROBES = {
     "knowledge": "/api/v1/kb/status",
     "finance": "/api/v1/invoices",
     "rentals": "/api/v1/properties",
+    "housekeeping": "/api/v1/housekeeping-plan",
     "staff": "/api/v1/staff/employees",
     "pos": "/api/v1/pos/products",
     "marketing": "/api/v1/marketing/subscribers",

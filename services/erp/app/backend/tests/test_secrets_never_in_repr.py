@@ -197,10 +197,12 @@ def test_no_user_column_that_looks_like_a_secret_is_printable():
     [
         ("app.services.mail_accounts", "MailAccount"),
         ("app.services.system_email", "SystemEmailConfig"),
+        ("app.services.connection_settings", "BtcpayConfig"),
+        ("app.services.connection_settings", "SocialConfig"),
     ],
 )
 def test_no_dataclass_secret_field_is_printable(module_path, class_name):
-    """Same inventory for the two dataclasses — they are not pydantic models,
+    """Same inventory for the dataclasses — they are not pydantic models,
     so `model_fields` does not reach them and they need their own pass."""
     import dataclasses
     import importlib

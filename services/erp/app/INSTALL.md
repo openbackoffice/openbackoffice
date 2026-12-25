@@ -234,12 +234,14 @@ core application:
   deployment, so a test or staging copy cannot send real email.
 - **AI drafting and assistance**: add a provider key in Settings. With none, the
   AI features report "not configured" and make no calls.
-- **Bitcoin at the point of sale**: needs a reachable payment server and an
-  armed key, configured in `.env` and then armed in Settings.
+- **Bitcoin** at the till, on invoices and on guest pay links: needs a BTCPay
+  Server of your own. Enter its address, store ID and API key in Settings,
+  Instance, Module settings, then press Test & arm.
+- **Facebook, Instagram and X**: enter the credentials in the same place.
 - **Cloud-drive file picker**: needs your own app registration, set at build
   time; without it, link fields stay paste-only.
 
-Each of these has its own notes next to the matching lines in
+What still needs a line in `.env` has its own notes next to it in
 `.env.prod.example`. Add them one at a time, and after a change to `.env`,
 re-run the `up` command from step 5 to apply it.
 

@@ -67,6 +67,7 @@ from app.services import (
     bitcoin_pricing,
     booking_bitcoin,
     btcpay,
+    connection_settings,
     instance_arming,
     instance_values,
     intercompany,
@@ -503,7 +504,7 @@ async def payments_of(session: AsyncSession, invoice_id: int) -> list[InvoiceBit
 async def run_reconcile_tick() -> dict:
     """Every open invoice payment, once; the boot run settles what was paid
     while the box was down (same reasoning as booking_bitcoin's)."""
-    if not settings.btcpay_configured:
+    if not connection_settings.btcpay().configured:
         return {"skipped": "not configured"}
     from app.core import database
 

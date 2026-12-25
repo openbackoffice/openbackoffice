@@ -109,7 +109,9 @@ from app.models.sale_payment import (
     PROVIDER_BTCPAY,
 )
 from app.models.tenant import Tenant
-from app.services import bitcoin_pricing, btcpay, instance_arming, instance_values, pos_bitcoin
+from app.services import (
+    bitcoin_pricing, btcpay, connection_settings, instance_arming, instance_values, pos_bitcoin,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -814,7 +816,7 @@ async def expired_unpaid(
 async def run_reconcile_tick() -> dict:
     """Every open booking invoice, once; a boot run settles what was paid while
     the box was down (same reasoning as pos_bitcoin.run_reconcile_tick)."""
-    if not settings.btcpay_configured:
+    if not connection_settings.btcpay().configured:
         return {"skipped": "not configured"}
     from app.core import database
 

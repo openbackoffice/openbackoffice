@@ -135,6 +135,10 @@ services:
       BTCPAY_API_KEY: ${BTCPAY_API_KEY:-}
       BTCPAY_CA_BUNDLE: /run/bf2/certs/startos-root-ca.pem
       BOLTCARD_MAX_AMOUNT: ${BOLTCARD_MAX_AMOUNT:-1000}
+      # Request body ceilings in bytes (F4, app/core/body_limit.py): everything
+      # that is not a file, and file uploads. The second must stay above 60 MB.
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-2097152}
+      MAX_UPLOAD_BODY_BYTES: ${MAX_UPLOAD_BODY_BYTES:-104857600}
     volumes:
       - ./backend:/app
       # StartOS root CA for BTCPay's certificate (POS-BTC-1); `*.pem` is

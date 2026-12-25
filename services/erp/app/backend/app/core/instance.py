@@ -156,14 +156,17 @@ async def refresh_modules() -> None:
 
 
 async def modules_refresh_loop() -> None:  # pragma: no cover - timing loop
-    """Also reloads the regional settings (NI-2 b2): same kind of row, same
-    reason to pick up a change written by another way than the API."""
+    """Also reloads the regional settings (NI-2 b2) and the BTCPay and social
+    credentials (CRED-UI-1): same kind of row, same reason to pick up a change
+    written by another way than the API."""
     from app.core import regional
+    from app.services import connection_settings
 
     while True:
         await asyncio.sleep(MODULES_REFRESH_SECONDS)
         await refresh_modules()
         await regional.refresh()
+        await connection_settings.refresh()
 
 
 def disabled_modules() -> list[str]:

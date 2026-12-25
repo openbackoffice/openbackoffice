@@ -362,7 +362,7 @@ async def test_probe_checks_settings_and_needs_btcpay_armed(btcpay_fake, monkeyp
 async def test_without_bitcoin_there_is_nothing_to_arm():
     """Configured = BTCPay configured and a cap above zero. The suite blanks
     BTCPay, so: not configured, zero attempts, not a pass."""
-    assert config.settings.boltcard_configured is False
+    assert boltcard.configured() is False
     result = await arming_probes.probe_channel(None, "boltcard")  # type: ignore[arg-type]
     assert result.attempts == [] and not result.ok
 

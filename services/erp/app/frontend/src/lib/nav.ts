@@ -52,6 +52,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/knowledge", label: "Knowledge", module: "knowledge", icon: "knowledge" },
   { to: "/finance", label: "Finance", module: "finance", icon: "finance" },
   { to: "/rentals", label: "Rentals", module: "rentals", icon: "rentals" },
+  // HK-2: for whoever cleans. The broad presets skip the key (PRESET_EXCLUDED),
+  // so the office, which has the full calendar, gets no second entry.
+  { to: "/housekeeping", label: "Housekeeping", module: "housekeeping", icon: "housekeeping" },
   { to: "/staff", label: "Staff", module: "staff", icon: "staff" },
   { to: "/pos", label: "POS", module: "pos", icon: "pos" },
   // Session MK-1, sending path MK-2 Teil B. Only accounts that actually hold

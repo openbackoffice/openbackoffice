@@ -315,7 +315,13 @@ async def login(
     # Checked AFTER the password, deliberately: a locked account that answers
     # differently to the right password than to a wrong one is an oracle for
     # both the address and the password.
+    #
+    # And it COUNTS like a wrong password (F5). The answer was already the same,
+    # but only wrong passwords filled the caller's own IP bucket: whoever kept
+    # trying one candidate and never ran into the 429 had found the password.
     if login_throttle.blocked(account_key):
+        login_throttle.record_failure(ip_key)
+        login_throttle.record_failure(account_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -692,7 +698,11 @@ async def login_totp(
     # The commit is load-bearing on this refusing branch — the code was just
     # SPENT (a recovery row marked used, or the replay counter advanced), and
     # rolling that back would hand the attempt back for free.
+    #
+    # Counted like a wrong code, for the reason given in `login` (F5).
     if login_throttle.blocked(account_key):
+        login_throttle.record_failure(ip_key)
+        login_throttle.record_failure(account_key)
         await session.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=CODE_INCORRECT

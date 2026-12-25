@@ -29,7 +29,9 @@ the version on the the Bitcoin box, 2026-09-30 — not against older documentati
 
 TLS: BTCPay's certificate comes from the the Bitcoin box's own CA ("<host> Local Root
 CA" → "StartOS Local Intermediate CA", IP SAN 192.0.2.10, measured). The
-container verifies against that root and nothing else. There is no
+container verifies against that root and nothing else. A BTCPay with a publicly
+trusted certificate needs no CA entered and is verified against the public
+authorities (CRED-UI-1). There is no
 `verify=False` anywhere in this file, and none may be added: an unverified
 connection to the thing that says "paid" is a till anyone on the WLAN can
 answer for.
@@ -47,7 +49,7 @@ from typing import Any, Optional
 import httpx
 
 from app.core.config import settings
-from app.services import outbound_http
+from app.services import connection_settings, outbound_http
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +83,10 @@ def invoice_admin_url(invoice_id: Optional[str]) -> Optional[str]:
     payment. The price is that whoever clicks needs the LAN and a BTCPay
     account — the ERP's API key is no login and is never handed out.
     """
-    if not invoice_id or not settings.btcpay_url:
+    url = connection_settings.btcpay().url
+    if not invoice_id or not url:
         return None
-    return f"{settings.btcpay_url.rstrip('/')}/invoices/{invoice_id}"
+    return f"{url}/invoices/{invoice_id}"
 
 #: Test seam: a transport replaces the network in the suite (httpx.MockTransport).
 #: None in the running app.
@@ -215,10 +218,18 @@ class InvoiceSnapshot:
 # ── Plumbing ─────────────────────────────────────────────────────────────────
 
 def tls_context() -> ssl.SSLContext:
-    """Verify against the StartOS root CA, and only against it."""
-    path = settings.btcpay_ca_bundle
+    """Verify against the installation's own CA and only against it, or against
+    the public authorities when it has none. Never unverified."""
+    config = connection_settings.btcpay()
+    if config.ca_pem:
+        try:
+            return ssl.create_default_context(cadata=config.ca_pem)
+        except (ssl.SSLError, ValueError) as exc:
+            raise BTCPayNotConfigured(f"The BTCPay certificate in Settings is not readable: {exc}") from exc
+    path = config.ca_path
     if not path:
-        raise BTCPayNotConfigured("BTCPay is not configured (no CA file set).")
+        # httpx's own default: the public authorities, hostname and chain checked.
+        return httpx.create_ssl_context(trust_env=False)
     if not Path(path).is_file():
         raise BTCPayNotConfigured(f"BTCPay CA file not found at {path}.")
     try:
@@ -228,12 +239,13 @@ def tls_context() -> ssl.SSLContext:
 
 
 def _client_kwargs() -> dict[str, Any]:
-    if not settings.btcpay_configured:
+    config = connection_settings.btcpay()
+    if not config.configured:
         raise BTCPayNotConfigured("Bitcoin is not set up on this till.")
     kwargs: dict[str, Any] = dict(
-        base_url=settings.btcpay_url.rstrip("/"),
+        base_url=config.url,
         headers={
-            "Authorization": f"token {settings.btcpay_api_key}",
+            "Authorization": f"token {config.api_key}",
             "Accept": "application/json",
         },
         timeout=settings.btcpay_timeout_seconds,
@@ -347,7 +359,7 @@ def parse_invoice(data: dict[str, Any]) -> InvoiceSnapshot:
 
 
 def _store_path(suffix: str = "") -> str:
-    return f"/api/v1/stores/{settings.btcpay_store_id}{suffix}"
+    return f"/api/v1/stores/{connection_settings.btcpay().store_id}{suffix}"
 
 
 # ── The calls ────────────────────────────────────────────────────────────────
@@ -448,7 +460,7 @@ async def check_key() -> KeyCheck:
     description of itself.
     """
     data = await _request("GET", "/api/v1/api-keys/current")
-    result = evaluate_permissions([str(p) for p in (data.get("permissions") or [])], settings.btcpay_store_id)
+    result = evaluate_permissions([str(p) for p in (data.get("permissions") or [])], connection_settings.btcpay().store_id)
     if result.ok:
         await _request("GET", _store_path("/invoices"), params={"take": 1})
     return result

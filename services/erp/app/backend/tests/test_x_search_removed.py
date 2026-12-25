@@ -106,7 +106,7 @@ def test_the_social_channel_still_counts_x_as_configured():
     """`arming_probes` asks whether the social channel is set up at all; the X
     half of that answer is the posting path, not the search."""
     probes = (BACKEND / "app" / "services" / "arming_probes.py").read_text(encoding="utf-8")
-    assert "content_x_configured" in probes
+    assert "social.x_configured" in probes
 
 
 def test_the_migration_drops_every_table_the_model_had():

@@ -486,3 +486,28 @@ async def test_editing_the_invitation_is_admin_only(client: AsyncClient, fern42_
         json={"subject": "x", "body_html": "<p>y</p>"},
     )
     assert put.status_code == 403
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("password", ["TestPass123", "nope"])
+async def test_a_locked_account_charges_the_device_for_every_attempt(
+    client: AsyncClient, admin_user, tenants, password
+):
+    """F5: the words were the same, the bookkeeping was not.
+
+    Only wrong passwords filled the caller's own bucket. So during a lockout the
+    right one could be told apart: repeat a candidate, and if the 429 never
+    comes, it was correct. Both parameters must therefore end the same way.
+    """
+    umber, _ = tenants
+    email = f"lockout_oracle_{password.lower()}@example.com"
+    await create_user_via_api(client, auth_headers(admin_user), umber.id, email)
+    for _ in range(auth.LOGIN_MAX_FAILURES):
+        assert (await _attempt(client, email, "wrong")).status_code == 401
+    _move_to_another_device()
+
+    answers = [
+        (await _attempt(client, email, password)).status_code
+        for _ in range(auth.LOGIN_MAX_FAILURES + 1)
+    ]
+    assert answers == [401] * auth.LOGIN_MAX_FAILURES + [429]

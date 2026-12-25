@@ -49,7 +49,7 @@ from typing import Any, Optional
 import httpx
 
 from app.core.config import settings
-from app.services import outbound_http, public_host
+from app.services import connection_settings, outbound_http, public_host
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +157,11 @@ async def _get_json(url: httpx.URL, step: str) -> dict[str, Any]:
 def max_amount() -> Decimal:
     """The cap per tap, in the till's currency (the operator: R1000)."""
     return Decimal(str(settings.boltcard_max_amount))
+
+
+def configured() -> bool:
+    """A card can only pay a BTCPay invoice, so it needs Bitcoin first."""
+    return connection_settings.btcpay().configured and max_amount() > 0
 
 
 def refusal(total: Decimal) -> Optional[str]:

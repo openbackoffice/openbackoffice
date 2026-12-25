@@ -91,7 +91,9 @@ from app.models.content import (
     ContentPublication,
 )
 from app.models.tenant import Tenant
-from app.services import company_website, content_assets, instance_values, outbound_http
+from app.services import (
+    company_website, connection_settings, content_assets, instance_values, outbound_http,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -148,12 +150,13 @@ def oauth1_header(
     `nonce` and `timestamp` are injectable so the signature can be frozen in a
     test; production never passes them.
     """
+    social = connection_settings.social()
     oauth_params = {
-        "oauth_consumer_key": settings.content_x_api_key,
+        "oauth_consumer_key": social.x_api_key,
         "oauth_nonce": nonce or uuid.uuid4().hex,
         "oauth_signature_method": "HMAC-SHA1",
         "oauth_timestamp": timestamp or str(int(time.time())),
-        "oauth_token": settings.content_x_access_token,
+        "oauth_token": social.x_access_token,
         "oauth_version": "1.0",
     }
 
@@ -170,7 +173,7 @@ def oauth1_header(
     )
 
     base = "&".join([method.upper(), _quote(url), _quote(normalised)])
-    key = f"{_quote(settings.content_x_api_secret)}&{_quote(settings.content_x_access_secret)}"
+    key = f"{_quote(social.x_api_secret)}&{_quote(social.x_access_secret)}"
     signature = base64.b64encode(
         hmac.new(key.encode(), base.encode(), hashlib.sha1).digest()
     ).decode()
@@ -225,11 +228,12 @@ async def _facebook_page_token() -> str:
     credential and is not one. SO-0 lost time to exactly this. The bot solves it
     the same way in `_fb_get_page_access_token()`.
     """
+    social = connection_settings.social()
     base = f"https://graph.facebook.com/{settings.content_graph_version}"
     response = await _http(
         "GET",
-        f"{base}/{settings.content_facebook_page_id}",
-        params={"fields": "access_token", "access_token": settings.content_facebook_token},
+        f"{base}/{social.facebook_page_id}",
+        params={"fields": "access_token", "access_token": social.facebook_token},
     )
     if response.status_code != 200:
         raise ContentImportError(f"Facebook page token exchange failed: {response.text[:200]}")
@@ -259,11 +263,12 @@ def _facebook_media(post: dict) -> list[dict]:
 
 
 async def fetch_facebook() -> list[dict]:
-    if not settings.content_meta_configured:
+    social = connection_settings.social()
+    if not social.meta_configured:
         return []
     token = await _facebook_page_token()
     base = f"https://graph.facebook.com/{settings.content_graph_version}"
-    url = f"{base}/{settings.content_facebook_page_id}/posts"
+    url = f"{base}/{social.facebook_page_id}/posts"
     params: Optional[dict] = {
         "fields": "created_time,message,permalink_url,"
                   "attachments{media,subattachments{media}}",
@@ -312,15 +317,16 @@ def _instagram_media(node: dict) -> list[dict]:
 
 
 async def fetch_instagram() -> list[dict]:
-    if not (settings.content_meta_configured and settings.content_instagram_account_id):
+    social = connection_settings.social()
+    if not (social.meta_configured and social.instagram_account_id):
         return []
     base = f"https://graph.facebook.com/{settings.content_graph_version}"
-    url = f"{base}/{settings.content_instagram_account_id}/media"
+    url = f"{base}/{social.instagram_account_id}/media"
     params: Optional[dict] = {
         "fields": "timestamp,caption,permalink,media_type,media_url,"
                   "children{media_type,media_url}",
         "limit": 100,
-        "access_token": settings.content_facebook_token,
+        "access_token": social.facebook_token,
     }
     records: list[dict] = []
     for _ in range(10):
@@ -371,9 +377,10 @@ def _x_media(tweet: dict, media_by_key: dict[str, dict]) -> list[dict]:
 
 
 async def fetch_x() -> list[dict]:
-    if not settings.content_x_configured:
+    social = connection_settings.social()
+    if not social.x_configured:
         return []
-    url = f"https://api.twitter.com/2/users/{settings.content_x_user_id}/tweets"
+    url = f"https://api.twitter.com/2/users/{social.x_user_id}/tweets"
     records: list[dict] = []
     token: Optional[str] = None
     for _ in range(10):
@@ -1009,8 +1016,7 @@ def anything_configured(website: "company_website.WebsiteConfig | None" = None) 
     never looked at anything.
     """
     return bool(
-        settings.content_meta_configured
-        or settings.content_x_configured
+        connection_settings.social().configured
         or (website is not None and website.feed_configured)
     )
 

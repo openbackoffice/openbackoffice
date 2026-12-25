@@ -341,6 +341,26 @@ def allow_mail_outbound(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def connection_settings_start_empty(monkeypatch):
+    """BTCPay and the social channels begin every test loaded and empty.
+
+    Loaded, because before the first load NOTHING is configured (CRED-UI-1) and
+    the suite never runs the lifespan that loads it. Empty in both layers: a
+    developer's `.env` must not decide what a test sees, and rows a test wrote
+    must not reach the next one through the process cache.
+    """
+    from app.core import config
+    from app.services import connection_settings
+
+    for items in connection_settings.ITEMS.values():
+        for item in items:
+            monkeypatch.setattr(config.settings, item.env, "")
+    connection_settings.set_rows({})
+    yield
+    connection_settings.set_rows(None)
+
+
+@pytest.fixture(autouse=True)
 def btcpay_calls_never_leave_the_suite(monkeypatch):
     """No test may reach the real BTCPay Server (POS-BTC-1).
 
@@ -348,10 +368,10 @@ def btcpay_calls_never_leave_the_suite(monkeypatch):
     and it closes TWO doors, because the dev container carries a real
     `bf2-dev` key once the operator has entered it:
 
-    * **The settings are blanked.** Otherwise every test that looks at the
-      payment methods would see Bitcoin as configured on a developer's machine
-      and greyed out on the box — a suite whose result depends on whose `.env`
-      it ran next to.
+    * **The settings are blanked**, by `connection_settings_start_empty` above.
+      Otherwise every test that looks at the payment methods would see Bitcoin
+      as configured on a developer's machine and greyed out on the box — a suite
+      whose result depends on whose `.env` it ran next to.
     * **The one door is a refusal.** `btcpay._request` goes through an httpx
       client whose transport is replaced here, so even a test that configures
       the settings reaches no network unless it installs its own transport
@@ -361,11 +381,7 @@ def btcpay_calls_never_leave_the_suite(monkeypatch):
     """
     import httpx
 
-    from app.core import config
     from app.services import btcpay, pos_bitcoin
-
-    for name in ("btcpay_url", "btcpay_store_id", "btcpay_api_key", "btcpay_ca_bundle"):
-        monkeypatch.setattr(config.settings, name, "")
 
     def refuse(request: httpx.Request) -> httpx.Response:
         raise AssertionError(

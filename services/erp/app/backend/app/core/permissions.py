@@ -64,6 +64,12 @@ from sqlalchemy import or_
 # because the module is meant to grow past the mailing list — the newsletter is
 # its first surface, not its definition. It is also the first module that is
 # excluded from the broad presets; see PRESET_EXCLUDED below for why.
+#
+# "housekeeping" (HK-2, 2026-12-25) is the plan for whoever cleans: calendar and
+# week sheet with the booking notes. It is a key of its own because no level of
+# "rentals" fits — "manage" sends guest mail, "view" still reads booking values,
+# payments and every guest's contact. It has ONE read route
+# (`api/v1/housekeeping_plan.py`), so "view" and "manage" are the same here.
 MODULES: Final[dict[str, str]] = {
     "dashboard": "Dashboard",
     "board": "Board",
@@ -73,6 +79,7 @@ MODULES: Final[dict[str, str]] = {
     "knowledge": "Knowledge base",
     "finance": "Finance",
     "rentals": "Rentals",
+    "housekeeping": "Housekeeping",
     "staff": "Staff",
     "pos": "POS",
     "marketing": "Marketing",
@@ -110,7 +117,11 @@ MODULES: Final[dict[str, str]] = {
 # `test_neither_broad_preset_hands_out_marketing`. Until then, whoever needs the
 # module gets it with one checkbox — the module list in the rights editor comes
 # from the backend (api/v1/users.py:480-494) and `marketing` is already in it.
-PRESET_EXCLUDED: Final[frozenset[str]] = frozenset({"marketing"})
+#
+# "housekeeping" is here for a plainer reason and without an end date: it is a
+# narrower view of what "rentals" already shows. Whoever holds the broad presets
+# has the full calendar, and would only get a second menu entry with less in it.
+PRESET_EXCLUDED: Final[frozenset[str]] = frozenset({"marketing", "housekeeping"})
 
 # ── Levels ───────────────────────────────────────────────────────────────────
 # Two levels (D43), not a full CRUD verb matrix: with three to six users a
@@ -168,6 +179,8 @@ PRESETS: Final[dict[str, dict[str, str]]] = {
     "accountant": {"dashboard": "view", "contacts": "view", "finance": "manage"},
     "crm_only": {"dashboard": "view", "contacts": "manage"},
     "pos_operator": {"pos": "manage"},
+    # HK-2: whoever cleans. "view", and there is nothing behind "manage" either.
+    "housekeeping": {"housekeeping": "view"},
     # An employee login gets NO module at all: its whole world is the /me
     # self-area, which is not a module and is gated by the employee link
     # instead (D47). Assigning modules on top is allowed — a supervisor can be
@@ -231,6 +244,7 @@ PRESET_LABELS: Final[dict[str, str]] = {
     "accountant": "Accountant",
     "crm_only": "CRM only",
     "pos_operator": "POS operator",
+    "housekeeping": "Housekeeping",
     "employee": "Employee (self-service only)",
     "service_readonly": "Service account (read-only)",
 }
@@ -242,15 +256,21 @@ PRESET_LABELS: Final[dict[str, str]] = {
 # its own lesson about.
 PRESET_DESCRIPTIONS: Final[dict[str, str]] = {
     "full_access": (
-        "Every module except Marketing, with write access. "
+        "Every module except Marketing and Housekeeping (which shows part of Rentals), "
+        "with write access. "
         "What all three directors have today."
     ),
     "accountant": "Finance read and write, contacts and dashboard read-only.",
     "crm_only": "Contacts read and write, dashboard read-only.",
     "pos_operator": "Point of sale only.",
+    "housekeeping": (
+        "Booking calendar and week sheet with the booking notes, read-only. "
+        "No amounts, no guest contact details, no mail."
+    ),
     "employee": "No modules. Sees only their own leave, balance and review under My page.",
     "service_readonly": (
-        "Reads every module except Marketing, writes nothing. For a bot that reads through the API."
+        "Reads every module except Marketing and Housekeeping (which shows part of Rentals), "
+        "writes nothing. For a bot that reads through the API."
     ),
 }
 

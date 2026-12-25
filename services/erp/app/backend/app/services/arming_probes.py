@@ -25,7 +25,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import settings
-from app.services import instance_arming
+from app.services import connection_settings, instance_arming
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +85,7 @@ async def _calendars(session: AsyncSession) -> list:
 
 async def configured_channels(session: AsyncSession) -> dict[str, bool]:
     """Per channel: is there anything stored that this instance could use?"""
-    from app.services import system_email
-    from app.services import company_website
+    from app.services import boltcard, company_website, system_email
     from app.services.mail_accounts import get_mail_accounts
 
     accounts = await get_mail_accounts(session)
@@ -98,11 +97,11 @@ async def configured_channels(session: AsyncSession) -> dict[str, bool]:
         "mail": mail,
         "ai_cloud": any(not c.local for c in ai),
         "ai_local": any(c.local for c in ai),
-        "social": settings.content_meta_configured or settings.content_x_configured,
+        "social": connection_settings.social().configured,
         "website": (await company_website.resolve(session)).anything_configured,
         "feeds": bool(await _feed_urls(session) or await _calendars(session)),
-        "btcpay": settings.btcpay_configured,
-        "boltcard": settings.boltcard_configured,
+        "btcpay": connection_settings.btcpay().configured,
+        "boltcard": boltcard.configured(),
         "messenger": _messenger_configured(),
     }
 
@@ -181,12 +180,13 @@ async def _probe_ai(session: AsyncSession, result: ProbeResult, local: bool) -> 
 async def _probe_social(result: ProbeResult) -> None:
     from app.services import content_import
 
-    if settings.content_meta_configured:
+    social = connection_settings.social()
+    if social.meta_configured:
         await _attempt(result, "Facebook page", content_import._facebook_page_token)
 
-    if settings.content_x_configured:
+    if social.x_configured:
         async def x_user() -> None:
-            url = f"https://api.twitter.com/2/users/{settings.content_x_user_id}"
+            url = f"https://api.twitter.com/2/users/{social.x_user_id}"
             header = content_import.oauth1_header("GET", url, {})
             response = await content_import._http("GET", url, headers={"Authorization": header})
             if response.status_code != 200:
@@ -260,7 +260,7 @@ async def _probe_btcpay(result: ProbeResult) -> None:
     """
     from app.services import btcpay
 
-    if not settings.btcpay_configured:
+    if not connection_settings.btcpay().configured:
         return
 
     async def key() -> None:
@@ -288,7 +288,7 @@ async def _probe_boltcard(result: ProbeResult) -> None:
     """
     from app.services import boltcard
 
-    if not settings.boltcard_configured:
+    if not boltcard.configured():
         return
 
     async def check() -> None:

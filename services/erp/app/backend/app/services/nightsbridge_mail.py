@@ -418,6 +418,21 @@ def _note(row: BookingMailImport) -> str:
     return ", ".join(bits) + "."
 
 
+#: The sentence `_note` writes, and only that one. Lazy on purpose: the source
+#: may hold a full stop ("Booking.com"), and a person may type on after it.
+_IMPORT_NOTE = re.compile(
+    r"Imported from the NightsBridge booking mail \([^)\n]*\)"
+    r"(?:, source [^,\n]+?)?(?:, [^,\n]+? ID [^\s,]+?)?\.(?=\s|$)"
+)
+
+
+def without_import_note(notes: Optional[str]) -> Optional[str]:
+    """The notes a PERSON wrote (HK-2). On most imported stays the only note is
+    our own import line; on the housekeeping plan that would hide the few that
+    say something, and show a platform number nobody there needs."""
+    return _IMPORT_NOTE.sub("", notes or "").strip() or None
+
+
 async def _apply_new(session: AsyncSession, row: BookingMailImport) -> None:
     existing = await _by_ref(session, row.nb_ref)
     if existing is not None:

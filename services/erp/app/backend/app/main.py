@@ -11,11 +11,12 @@ from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.core import instance, regional
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, init_db
 from app.core.timezone import business_tz
 from app.api.v1.router import api_router
-from app.services import ai_keyfile, instance_arming, newsletter
+from app.services import ai_keyfile, connection_settings, instance_arming, newsletter
 from app.services.arming_probes import configured_channels
 from app.services.content_import import run_content_pull_tick
 from app.services.meeting_pipeline import run_meeting_pipeline_tick
@@ -376,6 +377,9 @@ async def lifespan(app: FastAPI):
         _reg.time_zone, _reg.currency, _reg.locale,
         "/".join(x for x in (_reg.holiday_country, _reg.holiday_region) if x) or "off",
     )
+    # CRED-UI-1: BTCPay and the social channels, same loop. Until this returns
+    # neither is configured, so it has to come before the boot reconcile.
+    await connection_settings.refresh()
     app.state.modules_refresh_task = asyncio.create_task(instance.modules_refresh_loop())
 
     scheduler = AsyncIOScheduler()
@@ -596,6 +600,11 @@ async def instance_not_armed(request, exc: instance_arming.InstanceNotArmed):
     from fastapi.responses import JSONResponse
 
     return JSONResponse(status_code=409, content={"detail": instance_arming.message(exc.channel)})
+
+
+# Added FIRST, so it is the innermost of the three: a 413 still passes through
+# the security headers and CORS below, and a browser can read it.
+app.add_middleware(BodyLimitMiddleware)
 
 
 @app.middleware("http")

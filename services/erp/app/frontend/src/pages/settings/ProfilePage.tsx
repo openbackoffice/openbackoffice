@@ -552,10 +552,13 @@ export default function ProfilePage() {
           </Card>
 
           {/* Personal mailbox (Session 18). This column is where the operator asked
-              for anything mail-related. */}
-          <Card className="p-6">
-            <MailAccountsSection scope="personal" tenants={tenants} />
-          </Card>
+              for anything mail-related. Only with write access to Mail: the
+              server refuses the rest, so offering it would be a dead end. */}
+          {can("mail", "manage") && (
+            <Card className="p-6">
+              <MailAccountsSection scope="personal" tenants={tenants} />
+            </Card>
+          )}
 
           <BlockedSendersCard />
 

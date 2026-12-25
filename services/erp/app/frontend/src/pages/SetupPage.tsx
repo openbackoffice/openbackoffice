@@ -54,7 +54,7 @@ const STEPS = ["Account", "Profile", "Companies", "Modules", "Region", "Details"
  *  everything stays changeable. Marketing is off for every profile because
  *  the broad presets leave it out too (PRESET_EXCLUDED). */
 const PROFILE_OFF: Record<Profile, string[]> = {
-  person: ["staff", "pos", "marketing"],
+  person: ["staff", "pos", "marketing", "housekeeping"],
   company: ["marketing"],
   several: ["marketing"],
 };

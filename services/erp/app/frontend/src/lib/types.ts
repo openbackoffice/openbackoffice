@@ -344,6 +344,10 @@ export type ModuleKey =
   | "knowledge"
   | "finance"
   | "rentals"
+  // HK-2: calendar and week sheet for whoever cleans, read-only and without
+  // amounts or guest contacts. Not a level of "rentals": even "view" there
+  // reads both.
+  | "housekeeping"
   | "staff"
   | "pos"
   // Session 22-A. Labelled "Streams" in the UI since the 22-B feedback round;
@@ -2071,6 +2075,39 @@ export type BookingSource = "manual" | "ical_airbnb" | "ical_booking" | "nightsb
 /** "blocked" = owner/maintenance block (occupies the calendar, no guest, no
  *  checklists) — real iCal feeds mix reservations with such blocks. */
 export type BookingStatus = "confirmed" | "completed" | "cancelled" | "blocked";
+
+/** HK-2: `GET /housekeeping-plan`. No amounts and no guest contacts: the
+ *  response model leaves them out, see api/v1/housekeeping_plan.py. */
+export interface HousekeepingStay {
+  id: number;
+  property_id: number;
+  property_name: string;
+  status: Exclude<BookingStatus, "cancelled">;
+  guest_name: string | null;
+  guests_count: number | null;
+  check_in: string;
+  /** Departure day, exclusive, like `Booking.check_out`. */
+  check_out: string;
+  nights: number;
+  /** The agreed time; null = the house rule in `*_effective`. */
+  arrival_time: string | null;
+  arrival_time_effective: string;
+  departure_time: string | null;
+  departure_time_effective: string;
+  bed_can_be_split: boolean;
+  bed_setup: BedSetup | null;
+  notes: string | null;
+  /** null once the link has expired, and for a blocked period. */
+  checklist_url: string | null;
+}
+
+export interface HousekeepingPlan {
+  start: string;
+  /** Inclusive. */
+  end: string;
+  units: { id: number; name: string; calendar_color: string }[];
+  stays: HousekeepingStay[];
+}
 
 export interface Booking {
   id: number;
@@ -4115,6 +4152,37 @@ export interface ContentWebsiteBuild {
   state: "none" | "pending" | "success" | "failure" | "unknown" | "merged" | "closed";
   url: string | null;
   detail: string;
+}
+
+/** BTCPay as Settings shows it (CRED-UI-1). The key never comes back. */
+export interface BtcpaySettings {
+  url: string;
+  store_id: string;
+  api_key_set: boolean;
+  ca_set: boolean;
+  ca_subject: string | null;
+  ca_expires_at: string | null;
+  configured: boolean;
+  armed: boolean;
+  problem: string | null;
+  from_env: string[];
+  undecryptable: string[];
+  open_payments: number;
+}
+
+export interface SocialSettings {
+  facebook_page_id: string;
+  facebook_token_set: boolean;
+  instagram_account_id: string;
+  x_api_key_set: boolean;
+  x_api_secret_set: boolean;
+  x_access_token_set: boolean;
+  x_access_secret_set: boolean;
+  x_user_id: string;
+  meta_configured: boolean;
+  x_configured: boolean;
+  from_env: string[];
+  undecryptable: string[];
 }
 
 /** Settings → Instance → Company website. Secrets come back as set / not set. */

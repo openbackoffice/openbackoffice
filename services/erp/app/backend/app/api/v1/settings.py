@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field as PydField
 from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -36,7 +36,7 @@ from app.services import (
 from app.services.ai_provider import is_secret_setting
 from app.services.bot_assistant import pipeline as bot_pipeline
 from app.services.email import render_invitation
-from app.services import instance_arming, instance_values
+from app.services import connection_settings, instance_arming, instance_values
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -1218,6 +1218,216 @@ async def set_website_settings(
     return await _website_out(session)
 
 
+# ── BTCPay and the social channels (CRED-UI-1) ───────────────────────────────
+
+
+class BtcpaySettingsOut(BaseModel):
+    """BTCPay as Settings → Instance shows it. The API key is reported as set /
+    not set and never returned; the certificate is public and named, not shown."""
+
+    model_config = ConfigDict(extra="forbid")
+    url: str
+    store_id: str
+    api_key_set: bool
+    #: False = the public certificate authorities.
+    ca_set: bool
+    ca_subject: Optional[str]
+    ca_expires_at: Optional[datetime]
+    configured: bool
+    armed: bool
+    #: Why BTCPay cannot be used although it is filled in (an unreadable
+    #: certificate file), in words.
+    problem: Optional[str]
+    #: Fields the server's .env still answers, because Settings holds nothing.
+    from_env: list[str]
+    #: Secrets stored but unreadable here (another machine's key).
+    undecryptable: list[str]
+    open_payments: int
+
+
+class BtcpaySettingsUpdate(BaseModel):
+    """None = leave alone, "" = remove. The key is pasted, never typed (§3)."""
+
+    # The key must not show up in a validation error or a traceback.
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    url: Optional[str] = None
+    store_id: Optional[str] = None
+    api_key: Optional[str] = PydField(default=None, repr=False)
+    ca_pem: Optional[str] = PydField(default=None, repr=False)
+    #: Go ahead although open Bitcoin payments can then no longer be checked.
+    confirm_open_payments: bool = False
+
+
+class SocialSettingsOut(BaseModel):
+    """Facebook, Instagram and X. Secrets as set / not set, ids as they are."""
+
+    model_config = ConfigDict(extra="forbid")
+    facebook_page_id: str
+    facebook_token_set: bool
+    instagram_account_id: str
+    x_api_key_set: bool
+    x_api_secret_set: bool
+    x_access_token_set: bool
+    x_access_secret_set: bool
+    x_user_id: str
+    meta_configured: bool
+    x_configured: bool
+    from_env: list[str]
+    undecryptable: list[str]
+
+
+class SocialSettingsUpdate(BaseModel):
+    """None = leave alone, "" = remove."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    facebook_page_id: Optional[str] = None
+    facebook_token: Optional[str] = PydField(default=None, repr=False)
+    instagram_account_id: Optional[str] = None
+    x_api_key: Optional[str] = PydField(default=None, repr=False)
+    x_api_secret: Optional[str] = PydField(default=None, repr=False)
+    x_access_token: Optional[str] = PydField(default=None, repr=False)
+    x_access_secret: Optional[str] = PydField(default=None, repr=False)
+    x_user_id: Optional[str] = None
+
+
+async def _btcpay_out(session: AsyncSession) -> BtcpaySettingsOut:
+    from app.services import btcpay
+
+    c = connection_settings.btcpay()
+    subject, expires = connection_settings.describe_ca(c)
+    problem = None
+    if c.configured:
+        try:
+            btcpay.tls_context()
+        except btcpay.BTCPayNotConfigured as exc:
+            problem = str(exc)
+    return BtcpaySettingsOut(
+        url=c.url, store_id=c.store_id, api_key_set=bool(c.api_key),
+        ca_set=c.own_ca, ca_subject=subject, ca_expires_at=expires,
+        configured=c.configured, armed=instance_arming.armed(btcpay.ARMING_CHANNEL),
+        problem=problem, from_env=list(c.from_env), undecryptable=list(c.undecryptable),
+        open_payments=await connection_settings.open_bitcoin_payments(session),
+    )
+
+
+def _social_out() -> SocialSettingsOut:
+    c = connection_settings.social()
+    return SocialSettingsOut(
+        facebook_page_id=c.facebook_page_id, facebook_token_set=bool(c.facebook_token),
+        instagram_account_id=c.instagram_account_id,
+        x_api_key_set=bool(c.x_api_key), x_api_secret_set=bool(c.x_api_secret),
+        x_access_token_set=bool(c.x_access_token), x_access_secret_set=bool(c.x_access_secret),
+        x_user_id=c.x_user_id, meta_configured=c.meta_configured, x_configured=c.x_configured,
+        from_env=list(c.from_env), undecryptable=list(c.undecryptable),
+    )
+
+
+@router.get("/btcpay", response_model=BtcpaySettingsOut)
+async def get_btcpay_settings(
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return await _btcpay_out(session)
+
+
+@router.put("/btcpay", response_model=BtcpaySettingsOut)
+async def set_btcpay_settings(
+    body: BtcpaySettingsUpdate,
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Enter, replace or remove BTCPay's address, store, key and certificate.
+
+    "Test & arm" was a test of ONE server with ONE key. This server decides
+    whether the ERP books a sale as paid, so any change to it takes the arming
+    away until somebody has tested again (the operator, 2026-12-25; mail, website and
+    social keep theirs)."""
+    from app.services import btcpay, pos_bitcoin
+
+    try:
+        updates = connection_settings.encode(
+            connection_settings.BTCPAY, body.model_dump(exclude={"confirm_open_payments"}),
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    rows = await connection_settings.load(session)
+    before = connection_settings.btcpay_from(rows)
+    after = connection_settings.btcpay_from({**rows, **updates})
+
+    if before.configured and (not after.configured or after.store_id != before.store_id):
+        count = await connection_settings.open_bitcoin_payments(session)
+        if count and not body.confirm_open_payments:
+            raise HTTPException(409, {
+                "open_payments": count,
+                "message": (
+                    f"{count} Bitcoin payment{' is' if count == 1 else 's are'} still open. After this "
+                    "change the ERP can no longer ask whether the money arrived."
+                ),
+            })
+
+    if not after.same_counterparty(before):
+        # Before the write: if anything fails in between, the channel is
+        # unarmed with the old values, never armed with untested ones.
+        await instance_arming.disarm(session, [btcpay.ARMING_CHANNEL], user_id=user.id)
+    await connection_settings.store(session, updates, user.id)
+    pos_bitcoin.reset_reachability()
+    return await _btcpay_out(session)
+
+
+@router.get("/social", response_model=SocialSettingsOut)
+async def get_social_settings(
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    return _social_out()
+
+
+@router.put("/social", response_model=SocialSettingsOut)
+async def set_social_settings(
+    body: SocialSettingsUpdate,
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    try:
+        updates = connection_settings.encode(connection_settings.SOCIAL, body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    await connection_settings.store(session, updates, user.id)
+    return _social_out()
+
+
+async def _adopt_env(group: str, session: AsyncSession, user: User) -> None:
+    """Copy what the server's .env still answers into Settings, encrypted, so
+    its lines can be deleted. The values are used exactly as before, which is
+    why nothing is disarmed, and they pass no screen on the way."""
+    try:
+        found = connection_settings.adoptable(group, await connection_settings.load(session))
+        rows = connection_settings.encode(group, found)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    if not rows:
+        raise HTTPException(409, "Nothing comes from the server's .env any more.")
+    await connection_settings.store(session, rows, user.id)
+
+
+@router.post("/btcpay/adopt-env", response_model=BtcpaySettingsOut)
+async def adopt_btcpay_env(
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    await _adopt_env(connection_settings.BTCPAY, session, user)
+    return await _btcpay_out(session)
+
+
+@router.post("/social/adopt-env", response_model=SocialSettingsOut)
+async def adopt_social_env(
+    user: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    await _adopt_env(connection_settings.SOCIAL, session, user)
+    return _social_out()
+
+
 @router.get("", response_model=list[SettingOut])
 async def list_settings(
     user: User = Depends(current_user),
@@ -1267,6 +1477,10 @@ async def set_setting(
         raise HTTPException(
             400, "Instance arming is changed in Settings → Instance, not here."
         )
+    # CRED-UI-1: an address written here would skip the checks, the question
+    # about open payments and the disarming.
+    if key in connection_settings.ALL_KEYS:
+        raise HTTPException(400, "This is changed in Settings → Instance → Module settings, not here.")
     # BOT-1b (D199): the assistant reads anything else as "auto", so a typo
     # would quietly send answers to the cloud. Refused instead.
     if key == bot_pipeline.ROUTE_SETTING and (body.value or "").strip() not in bot_pipeline.ROUTES:

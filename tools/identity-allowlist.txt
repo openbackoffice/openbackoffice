@@ -25,6 +25,7 @@ domain	b.com
 domain	binlist.net
 domain	bluewin.ch
 domain	booking.com
+domain	btcpay.example.org
 domain	c.at
 domain	calendar.google.com
 domain	caplog.at
@@ -45,6 +46,7 @@ domain	developercertificate.org
 domain	docs.docker.com
 domain	domains.co.za
 domain	download.docker.com
+domain	env.example.org
 domain	erp.example.org
 domain	evil.example.com
 domain	example.co.za
@@ -100,9 +102,11 @@ domain	onedrive.example.com
 domain	onedrive.live.com
 domain	ooking.com
 domain	opencollective.com
+domain	other.example.org
 domain	outlook.com
 domain	paulmillr.com
 domain	pay.example.com
+domain	pay.example.org
 domain	pipeline.ai
 domain	ppq.ai
 domain	proton.me
@@ -118,6 +122,7 @@ domain	row.at
 domain	save.de
 domain	schemas.openxmlformats.org
 domain	scontent-abc1-1.cdninstagram.com
+domain	self.app
 domain	self.at
 domain	settings.ai
 domain	shop.example.org
@@ -212,6 +217,7 @@ email	abc@example.com
 email	accounts@nightsbridge.co.za
 email	accounts@riverbendhardware.test
 email	accounts@zzz-trading.example
+email	ada.hk2@example.com
 email	admin@nart.example
 email	aexamp.100001@guest.booking.com
 email	ai-1@x.example
@@ -290,6 +296,7 @@ email	basic-1@example.com
 email	bcea_farm_admin@example.com
 email	beds@example.com
 email	ben.example@example.org
+email	ben.hk2@example.com
 email	billing@fern42.example
 email	billing@riverbend-hw.example
 email	billing@riverhw-crm.example
@@ -584,6 +591,13 @@ email	hello@roundtrip.example
 email	hire_manage@example.com
 email	hire_view@example.com
 email	hk1_umber_only@example.com
+email	hk2_both@example.com
+email	hk2_manage@example.com
+email	hk2_off@example.com
+email	hk2_one@example.com
+email	hk2_past@example.com
+email	hk2_plan@example.com
+email	hk2_window@example.com
 email	hourly.rated@example.test
 email	hr.owner.4g@example.com
 email	hwm-101@x.example
@@ -763,6 +777,7 @@ email	profilestrict@example.com
 email	pw@cal.example
 email	pw@card.example.com
 email	pw@good.example
+email	pw@pay.example.org
 email	pwsetbyadmin@example.com
 email	q-0@example.com
 email	q-1@example.com

@@ -233,10 +233,9 @@ services:
       # NEVER, `extra="ignore"` in config.py says nothing, and the job reports
       # `{"skipped": "not configured"}` forever while ~/bf2/.env looks correct.
       #
-      # ⚠️ These live in ~/.the bot-secrets today and are a Handgriff
-      # for the operator (docs/ROADMAP.md). Until they arrive the job registers, runs
-      # hourly and does nothing, which is the `register_jobs` contract rather
-      # than a failure.
+      # ⚠️ FALLBACK ONLY since CRED-UI-1: these eight and the BTCPAY_* below are
+      # entered in Settings → Instance → Module settings. A line here counts as
+      # long as that field was never touched there.
       #
       # ⚠️ CONTENT_FACEBOOK_TOKEN is a SYSTEM-USER token that also carries
       # `pages_manage_posts` and `instagram_content_publish` — there is no
@@ -257,20 +256,22 @@ services:
       # Bitcoin at the till (POS-BTC-1). BTCPay on the the Bitcoin box, reached over the
       # LAN only. The key can create and read invoices of ONE store and nothing
       # else; "Test & arm" (Settings → Instance) refuses a key with more.
-      # Same rule as every block above: without its line here a value reaches
-      # the container never, and the till says "not set up" while ~/bf2/.env
-      # looks right.
+      # Fallback only, like the block above.
       BTCPAY_URL: ${BTCPAY_URL:-}
       BTCPAY_STORE_ID: ${BTCPAY_STORE_ID:-}
       BTCPAY_API_KEY: ${BTCPAY_API_KEY:-}
       # Fixed, not a variable: it is the path INSIDE the container, and the
-      # mount below decides what is there. Missing file → Bitcoin greyed out
-      # with "CA file not found" (fail closed; there is no verify=False).
+      # mount below decides what is there. A certificate entered in Settings
+      # wins; there is no verify=False either way.
       BTCPAY_CA_BUNDLE: /run/bf2/certs/startos-root-ca.pem
       # Bolt Card (POS-BTC-2): the most one tap may pay, in the till's currency.
       # Defaulted here, so the box needs no line unless the cap changes;
       # `0` switches card payments off. Arming channel `boltcard`.
       BOLTCARD_MAX_AMOUNT: ${BOLTCARD_MAX_AMOUNT:-1000}
+      # Request body ceilings in bytes (F4, app/core/body_limit.py): everything
+      # that is not a file, and file uploads. The second must stay above 60 MB.
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-2097152}
+      MAX_UPLOAD_BODY_BYTES: ${MAX_UPLOAD_BODY_BYTES:-104857600}
       # MEET-1: whisper reads its weights from the box's Hugging Face cache,
       # mounted read-only below, and resolves the model as a DIRECTORY. With
       # HF_HUB_OFFLINE nothing in the image may reach the hub either.

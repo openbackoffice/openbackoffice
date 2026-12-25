@@ -50,6 +50,8 @@ import PublicReceiptPage from "@/pages/PublicReceiptPage";
 import PublicPayPage from "@/pages/PublicPayPage";
 import PublicInvoicePayPage from "@/pages/PublicInvoicePayPage";
 import PublicHousekeepingPage from "@/pages/PublicHousekeepingPage";
+import HousekeepingPage from "@/pages/housekeeping/HousekeepingPage";
+import HousekeepingWeekPage from "@/pages/housekeeping/HousekeepingWeekPage";
 import WeekSheetPage from "@/pages/rentals/WeekSheetPage";
 import MonthSheetPage from "@/pages/rentals/MonthSheetPage";
 import PublicUnsubscribePage from "@/pages/PublicUnsubscribePage";
@@ -92,6 +94,8 @@ function Home() {
     ["knowledge", "/knowledge"],
     ["finance", "/finance"],
     ["rentals", "/rentals"],
+    // HK-2: the housekeeping preset holds this and nothing else.
+    ["housekeeping", "/housekeeping"],
     ["staff", "/staff"],
     // The pos_operator preset holds this and nothing else — it is the account
     // the whole rights model was triggered by, and until Session 16 it landed
@@ -125,6 +129,9 @@ const F = ({ children }: { children: JSX.Element }) => (
 );
 const R = ({ children }: { children: JSX.Element }) => (
   <RequireModule module="rentals" label="Rentals">{children}</RequireModule>
+);
+const H = ({ children }: { children: JSX.Element }) => (
+  <RequireModule module="housekeeping" label="Housekeeping">{children}</RequireModule>
 );
 const S = ({ children }: { children: JSX.Element }) => (
   <RequireModule module="staff" label="Staff">{children}</RequireModule>
@@ -197,6 +204,11 @@ function AppRoutes() {
         path="/print/rentals-week"
         element={<RequireAuth><R><WeekSheetPage /></R></RequireAuth>}
       />
+      {/* HK-2: the same week without contacts and amounts, on its own key. */}
+      <Route
+        path="/print/housekeeping-week"
+        element={<RequireAuth><H><HousekeepingWeekPage /></H></RequireAuth>}
+      />
       {/* CAL-DENSE-1: the month plan, one row per unit, for the wall. */}
       <Route
         path="/print/rentals-month"
@@ -244,6 +256,7 @@ function AppRoutes() {
         <Route path="rentals/bookings/:id" element={<R><BookingDetailPage /></R>} />
         <Route path="rentals/:id" element={<R><RentalDetailPage /></R>} />
         <Route path="rentals/:id/bookings/new" element={<R><BookingFormPage /></R>} />
+        <Route path="housekeeping" element={<H><HousekeepingPage /></H>} />
         {/* Literal POS routes before none — /pos has no :id route, so order is
             free here, but the list stays grouped like the others. */}
         <Route path="pos" element={<P><SellPage /></P>} />

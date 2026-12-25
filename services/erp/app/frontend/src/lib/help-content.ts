@@ -47,6 +47,7 @@ export const ROUTE_TOPICS: [string, string][] = [
   ["/knowledge", "knowledge"],
   ["/finance", "finance"],
   ["/rentals", "rentals"],
+  ["/housekeeping", "housekeeping"],
   ["/staff", "staff"],
   ["/pos", "pos"],
   ["/marketing", "marketing"],
@@ -412,6 +413,35 @@ export const HELP_TOPICS: HelpTopic[] = [
           "The prepaid electricity meter counts DOWN, so consumption is start " +
           "minus end. Readings per stay feed the property ledger automatically, " +
           "as does the booking value.",
+      },
+    ],
+  },
+  {
+    key: "housekeeping",
+    title: "Housekeeping",
+    summary: "Who arrives, who leaves, and what to know about the stay.",
+    module: "housekeeping",
+    sections: [
+      {
+        heading: "The calendar",
+        points: [
+          "A bar starts in the afternoon of arrival and ends in the morning of departure. Two bars meeting on one day are a turnover: one guest leaves and the next one comes.",
+          "Tap a stay to see the times, the number of guests, the beds and the notes. The List view shows the notes right away.",
+          "A time marked (standard) is the house rule, not something agreed with the guest.",
+        ],
+      },
+      {
+        heading: "Week sheet and checklist",
+        body:
+          "The week sheet lists every stay of the week for printing. Each stay " +
+          "has a checklist: scan the code or tap it, type your name once, and " +
+          "tick what is done. The link works until three days after departure.",
+      },
+      {
+        heading: "Something is wrong or missing",
+        body:
+          "This page only shows the plan. Changes to a booking are made by the " +
+          "office, so tell them.",
       },
     ],
   },

@@ -22,6 +22,7 @@ import pytest
 from httpx import AsyncClient
 from sqlmodel import select
 
+from app.api.v1 import auth
 from app.models.totp import TotpRecoveryCode, TotpTrustedDevice
 from app.models.user import User
 from tests.conftest import auth_headers, create_user_via_api
@@ -1001,3 +1002,32 @@ async def test_break_glass_on_an_account_without_totp_says_so(
         result = await clear_totp_for_email("totp_noglass@example.com", db)
     assert result["cleared"] is False
     assert "does not have two-factor" in result["message"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("right", [True, False])
+async def test_a_locked_account_charges_the_device_for_a_right_code_too(
+    client: AsyncClient, admin_user, tenants, right
+):
+    """F5, second step. A right code against a locked account was refused with
+    the words of a wrong one but cost the caller nothing, which told them."""
+    umber, _ = tenants
+    email = f"totp_oracle_{str(right).lower()}@example.com"
+    headers = await _make_user(client, admin_user, umber.id, email)
+    _codes, recovery = await _enrol(client, headers)
+    step_one = await _login(client, email)
+    for _ in range(auth.LOGIN_MAX_FAILURES):
+        auth.login_throttle.record_failure(auth._account_key(email))
+    assert not [k for k in auth.login_throttle._failures if k.startswith("ip:")]
+
+    resp = await client.post(
+        "/api/v1/auth/login/totp",
+        json={
+            "totp_token": step_one.json()["totp_token"],
+            "code": recovery[0] if right else "ZZZZZ-ZZZZZ",
+        },
+    )
+    assert resp.status_code == 401
+    assert resp.json()["detail"] == "Incorrect code"
+    charged = [v for k, v in auth.login_throttle._failures.items() if k.startswith("ip:")]
+    assert [len(v) for v in charged] == [1]

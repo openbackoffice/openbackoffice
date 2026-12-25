@@ -8,6 +8,8 @@ import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Modal, Skeleto
 import LogoUpload from "@/components/settings/LogoUpload";
 import type { InstanceBranding, InstanceModules, InstanceRegional, RegionalValues } from "@/lib/types";
 import RegionalFields from "@/components/settings/RegionalFields";
+import BtcpayCard from "@/components/settings/BtcpayCard";
+import SocialCard from "@/components/settings/SocialCard";
 import BitcoinPricingCard from "@/components/settings/BitcoinPricingCard";
 import IndemnityCard from "@/components/settings/IndemnityCard";
 import AttentionAlertsCard from "@/components/settings/AttentionAlertsCard";
@@ -397,6 +399,11 @@ export default function InstanceSettingsPage() {
   // app settings the server does not refuse, so this is about not asking an
   // installation for the price of something it does not sell.
   const bitcoinOn = on("pos") || rentalsOn;
+  // Credentials follow their CHANNEL: asking for a key that this installation
+  // cannot arm would end at a "Test & arm" that is not there.
+  const channelOn = (key: string) => data?.channels.some((c) => c.key === key && c.in_use) ?? false;
+  const btcpayOn = channelOn("btcpay");
+  const socialOn = channelOn("social");
   const websiteOn = on("marketing");
   const alertsOn = on("mail") || rentalsOn;
   const { isOpen, toggle } = useOpenSections(["system"]);
@@ -551,7 +558,7 @@ export default function InstanceSettingsPage() {
         <ModulesCard channelLabels={Object.fromEntries(data.channels.map((c) => [c.key, c.label]))} />
       </SettingsSection>
 
-      {(bitcoinOn || rentalsOn || websiteOn || alertsOn) && (
+      {(btcpayOn || socialOn || bitcoinOn || rentalsOn || websiteOn || alertsOn) && (
         <SettingsSection
           id="module-settings"
           title="Module settings"
@@ -559,12 +566,14 @@ export default function InstanceSettingsPage() {
           open={isOpen("module-settings")}
           onToggle={toggle}
         >
+          {btcpayOn && <BtcpayCard />}
           {bitcoinOn && <BitcoinPricingCard />}
           {/* the test box-1 ①: the guest indemnity belongs to Rentals. Without the module
               the server refuses its settings (403); the card stays away instead
               of showing a switch that cannot be read. */}
           {rentalsOn && <IndemnityCard />}
           {websiteOn && <WebsiteCard />}
+          {socialOn && <SocialCard />}
           {alertsOn && <AttentionAlertsCard />}
         </SettingsSection>
       )}

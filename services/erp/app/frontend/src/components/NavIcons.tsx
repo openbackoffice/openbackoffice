@@ -80,6 +80,16 @@ const RentalsIcon = (p: IconProps) => (
   </Svg>
 );
 
+const HousekeepingIcon = (p: IconProps) => (
+  // A broom: handle, binding, bristles.
+  <Svg {...p}>
+    <path d="M12 3v8" />
+    <path d="M8.5 14a3.5 3 0 0 1 7 0" />
+    <path d="M8.5 14 7 21h10l-1.5-7z" />
+    <path d="M12 17v4" />
+  </Svg>
+);
+
 const StaffIcon = (p: IconProps) => (
   // A person in a hard hat — the one glyph where "worker" beats "user".
   <Svg {...p}>
@@ -168,6 +178,7 @@ export const MODULE_ICONS: Record<
   knowledge: KnowledgeIcon,
   finance: FinanceIcon,
   rentals: RentalsIcon,
+  housekeeping: HousekeepingIcon,
   staff: StaffIcon,
   pos: PosIcon,
   collaboration: CollaborationIcon,

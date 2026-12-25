@@ -61,7 +61,7 @@ from app.models.sale_payment import (
     SalePayment,
 )
 from app.models.user import User
-from app.services import btcpay, instance_arming
+from app.services import btcpay, connection_settings, instance_arming
 from app.services.pos_payments import PaymentOutcome, PaymentRequestFailed
 
 logger = logging.getLogger(__name__)
@@ -100,7 +100,7 @@ def configuration_problem() -> Optional[str]:
     Local facts only (settings, CA file, arming). Reachability is a network
     call and lives in `reachability()`.
     """
-    if not settings.btcpay_configured:
+    if not connection_settings.btcpay().configured:
         return "Bitcoin is not set up on this till yet. An admin adds the BTCPay settings."
     try:
         btcpay.tls_context()
@@ -522,7 +522,7 @@ def card_offer(sale: Sale, payment: SalePayment) -> tuple[bool, Optional[str]]:
     """
     from app.services import boltcard
 
-    if not settings.boltcard_configured or not payment.bolt11:
+    if not boltcard.configured() or not payment.bolt11:
         return False, None
     if stage_of(sale, payment) != STAGE_AWAITING:
         return False, None
@@ -586,7 +586,7 @@ async def run_reconcile_tick() -> dict:
     locks. A BTCPay that is unreachable stops the tick after the first sale —
     asking it about the other twenty in the same minute proves nothing new.
     """
-    if not settings.btcpay_configured:
+    if not connection_settings.btcpay().configured:
         return {"skipped": "not configured"}
     from app.core import database
 

@@ -47,16 +47,22 @@ Switch each one on per installation; a user sees only what they hold.
   contacts, channels and mail drafts. *A learning layer is in development:*
   documents are compiled into a wiki the assistant reads from.
 
-- **Dashboard & Board** — A personal board of tiles (your tasks, the week's
-  arrivals and departures, overdue invoices, pending leave), laid out per user,
-  and a kanban board over the team's tasks.
+- **Dashboard & Board** — A start page **each person arranges for themselves**:
+  choose from eleven tiles (calendar, mail, tasks, arrivals and departures, open
+  invoices, cash flow, today's takings, pending leave and more), drag them into
+  your order, set each to half or full width, and hide what you do not need.
+  Beside it a kanban board over the team's tasks.
 
 - **Point of sale** — A till with a product catalogue: sell, void and keep the
   price list.
 
-- **Marketing** — Newsletter subscribers and their consent, the campaigns that
-  go out to them, and a catalogue of what was published to social channels and
-  the blog.
+- **Marketing** — Newsletter subscribers with their consent, and the campaigns
+  that go out to them. Write and plan posts for **Facebook, Instagram and X** in
+  one place, and see what was published where. **Connect your website:** blog
+  articles go to its GitHub repository as a pull request, published when you
+  merge it. Two limits: the ERP plans social posts but does not send them, a
+  program of your own fetches them over the API and reports back; and the
+  website has to be a static site with the content layout the ERP writes.
 
 ## The assistant (Telegram)
 
@@ -68,6 +74,46 @@ person it is paired with** and never beyond their rights.
 
 ## Across every module
 
-A notifications bell on every screen, global search, a shared calendar,
-colour badges per company, optional two-factor sign-in, and per-user light/dark
-mode and text size that follow the account to any device.
+A notifications bell on every screen, global search, shared and personal
+calendars, colour badges per company and optional two-factor sign-in.
+
+**Each person sets up their own view**, and it follows the account to any device:
+
+- light or dark, and the text size;
+- the order of the menu, and which entries it shows;
+- the dashboard's tiles;
+- which notifications the bell shows, a weekly summary by mail, and when the
+  morning list arrives in Telegram.
+
+**The installation carries your name and logo**, and each company its own colour.
+
+## Where it runs, and from where you reach it
+
+On a machine of your own. From outside there are two ways:
+
+- **private:** only devices in your own network or VPN reach it. This is how the
+  installer sets it up unless you say otherwise.
+- **public:** under your own domain, for example `https://example.com`, from
+  any browser and without a VPN. It takes a DNS record and one forwarded port on
+  your router; the certificate is fetched and renewed by itself.
+
+## How we run it, and what you have to bring
+
+This grew out of one team's daily work. Some parts are finished for how **we** work and
+need something of your own before they do anything for you:
+
+| Part | How it is with us | What you need, or what is missing |
+|---|---|---|
+| **Till** | cash and Bitcoin | There is **no card terminal**: card is prepared in the code, not connected. |
+| **Bitcoin** (till, invoices, guest payments) | our own node with BTCPay Server, on a separate machine | Your own BTCPay Server with a wallet or Lightning node, and the certificate authority it uses as a file. None of it is in this package, and setting it up is a project of its own. |
+| **Getting paid on invoices** | cash and Bitcoin | A payment that arrives any other way is entered by hand. No card or online payment besides Bitcoin. |
+| **Bank** | statements imported as a file | A CSV with date, description and amount. No live connection to a bank. |
+| **Social posts** | planned here, sent by a separate bot of ours | That bot is **not in this package**. You need a program that fetches due posts over the API and reports back. |
+| **Website** | our own static site in a GitHub repository | A site that reads the same content files. WordPress and the like are not connected. |
+| **Bookings** | calendar links from Airbnb and Booking.com, and the booking mails of NightsBridge | Calendar links work for anyone. The mails are read for that one provider only. |
+| **Staff rules** | South African labour law | The only country package so far. Without it there are no statutory leave types, no holidays in leave counting and no employment documents. |
+| **AI** | mostly a cloud provider, paid per use | An account and key of your own, or a model on your own machine, which is slower and less exact. |
+
+**Bitcoin and social channels have no settings screen yet.** Their credentials go into the
+instance's `.env` by hand, and the installer writes that file anew at every upgrade. Keep
+the lines somewhere safe and add them again afterwards.

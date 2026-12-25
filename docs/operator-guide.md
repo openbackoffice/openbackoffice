@@ -216,6 +216,10 @@ A browser on a device that is **not** in your Tailscale network later says "name
 resolved". That reads like a fault of the ERP, but it is the device being outside the
 network.
 
+**If the ERP should be reachable without Tailscale**, under a domain of your own, read *On
+the internet, under your own domain* in section 9 before you answer the installer's
+questions in section 8. Set up Tailscale anyway: it stays your way in for maintenance.
+
 **Other people's devices.** Everyone who works in the ERP reaches it the same way: their
 device runs Tailscale in **your** network. Invite them from the Tailscale admin console
 (*Users*, or share just this machine with them); they then need the Tailscale app, a
@@ -387,9 +391,13 @@ Authorities*). It is the public half only; the private half never leaves the con
 The certificate authority is **not** part of a backup: after a restore (section 11) the
 instance makes a new one, the warning comes back, and you import the new one again.
 
-**Or a certificate no browser warns about.** There is a second way, and it is the only one
-that gets rid of the warning on *every* device at once, visitors included. It needs three
-things, and the first two are yours rather than this software's:
+### On the internet, under your own domain
+
+Everything so far keeps the ERP private: only devices in your Tailscale network reach it.
+You can also put it on the internet, under a name such as `https://example.com`, so
+that any browser reaches it without Tailscale. It is also the only way that gets rid of the
+certificate warning on *every* device at once, visitors included. It needs three things,
+and the first two are yours rather than this software's:
 
 1. a **public name** — a DNS record under a domain you control, pointing at your line's
    public address, and

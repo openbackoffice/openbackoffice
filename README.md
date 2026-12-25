@@ -1,10 +1,10 @@
 # OpenBackoffice
 
-Version v1.16.0
+Version v1.16.1
 
 **Self-hosted ERP and CRM for small businesses**, on a machine of your own. One ERP with
-eleven modules, behind a guided Docker Compose installer with encrypted backups and
-private remote access.
+eleven modules, behind a guided Docker Compose installer with encrypted backups. Reach it
+privately over a VPN, or publicly under your own domain.
 
 ## What it does, in 30 seconds
 
@@ -21,6 +21,11 @@ private remote access.
 - **Keeps your knowledge searchable.** A folder of documents on your server, linked to
   contacts and used by channels and mail drafts. A layer that learns from them is in
   development and not in this release.
+- **Looks the way each person wants it.** Everyone arranges their own dashboard, menu, text
+  size, light or dark, and notifications.
+- **Is reachable from anywhere, if you want that.** Private by default, over a VPN. Or under
+  your own domain with a DNS record and one forwarded port, certificate included:
+  [how to set it up](docs/operator-guide.md#on-the-internet-under-your-own-domain).
 
 AI is off until you switch it on, and everything but the reading, drafting and answering
 works without it. The assistant can run on your own machine; for reading invoices the
@@ -35,7 +40,10 @@ It was built hands-on for a small startup in South Africa and shaped by that tea
 work. That is its strength and its limit: every module does the everyday part of its job
 simply and well enough for a few people, not everything a specialised product does. Look
 at the modules you need before you move your business onto it, and expect to adapt it to
-yours. Region, formats and public holidays are chosen during setup; the South African ones
+yours. Some parts need something of your own that is not in here: the till takes cash and
+Bitcoin but no cards, Bitcoin needs your own BTCPay Server, and social posts are planned
+here but sent by a separate program. The honest list is in
+[How we run it, and what you have to bring](services/erp/app/FEATURES.md#how-we-run-it-and-what-you-have-to-bring). Region, formats and public holidays are chosen during setup; the South African ones
 are the most used so far.
 
 The modules, each but the dashboard switched on or off for the whole installation (in the setup, and later
@@ -44,7 +52,7 @@ on later loses nothing:
 
 | Module | What it does |
 |---|---|
-| Dashboard | your own board of tiles, with tasks and the calendar |
+| Dashboard | your own board of tiles with tasks and the calendar, arranged by each person |
 | Board | the same tasks as lanes |
 | Streams | channels with context, and an assistant that reads what you pin |
 | Mail | shared company mailboxes, and your own |
@@ -53,8 +61,8 @@ on later loses nothing:
 | Finance | invoices out, invoices in, and the money against them |
 | Rentals | properties, bookings, checklists and guest mail |
 | Staff | personnel files, leave and reviews |
-| POS | selling over the counter, with a receipt |
-| Marketing | who may be written to, and on what basis |
+| POS | selling over the counter, with a receipt; cash and Bitcoin, no cards |
+| Marketing | newsletter with consent, planned posts for Facebook, Instagram and X, articles for your website |
 
 One repository, n instances, one per machine. Nothing in this repository belongs to an
 installation: company names, logos, addresses, banking details and every secret are

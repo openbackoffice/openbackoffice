@@ -59,7 +59,7 @@ Skip this part if you work in a Linux terminal every day.
 user of section 5, `<instance>` the instance name you give in section 8. `<machine name>`
 is the machine's **full Tailscale name** from section 4 (it ends in `.ts.net`); before
 section 4 you reach the machine by its `<machine address>` in your home network.
-`<repository>` is the directory the clone of section 6 makes, and `<instance dir>` the
+`openbackoffice` is the directory the clone of section 6 makes, and `<instance dir>` the
 directory you give in section 8.
 
 ### Terminals: one per user
@@ -264,16 +264,17 @@ have the new group, and every Docker command then fails with "permission denied"
 ## 6. This repository on the machine
 
 The repository is public, so the machine needs no account and no key to fetch it. As the
-instance's user, clone it and change into the new directory. `<owner>/<repository>` is the
-part of the repository's web address after the host name:
+instance's user, clone it and change into the new directory. If you install from a fork, put
+its address in the clone command; the directory keeps the name `openbackoffice` as long as
+the fork does:
 
 ```
 cd ~
-git clone https://github.com/<owner>/<repository>.git
-cd <repository>
+git clone https://github.com/openbackoffice/openbackoffice.git
+cd openbackoffice
 ```
 
-This directory is **the checkout**: `/home/<instance-user>/<repository>`. Every
+This directory is **the checkout**: `/home/<instance-user>/openbackoffice`. Every
 `./install.sh` command in this guide runs inside it, as the instance's user. It carries the
 installer and the ERP together (`services/erp/app/`), at exactly one version: the
 `Version` line of `README.md`.
@@ -459,7 +460,7 @@ It asks for the name, then for the update address (paste it, nothing is shown), 
 it once. Then the timer, in the admin terminal:
 
 ```
-sudo /home/<instance-user>/<repository>/services/dyndns/timer-install.sh <instance dir>
+sudo /home/<instance-user>/openbackoffice/services/dyndns/timer-install.sh <instance dir>
 ```
 
 A few minutes later, as the instance's user:
@@ -652,7 +653,7 @@ It works the same way, with four things to prepare.
    as another machine too. In the admin terminal:
 
    ```
-   sudo /home/<instance-user>/<repository>/install.sh egress set
+   sudo /home/<instance-user>/openbackoffice/install.sh egress set
    ```
 
    The restore measures the lock and refuses without it. The lock does not survive a
@@ -669,7 +670,7 @@ Then `./install.sh restore --from <...>` as in the rehearsal.
 **After every restore:**
 
 - check the data; if you set the egress lock, lift it:
-  `sudo /home/<instance-user>/<repository>/install.sh egress lift`;
+  `sudo /home/<instance-user>/openbackoffice/install.sh egress lift`;
 - arm the channels again in *Settings → Instance*, one by one;
 - on a new machine, run `./install.sh backup init <instance dir>` once: it keeps the
   restored settings, checks the off-site target and, for a cloud drive, leads its sign-in
@@ -722,7 +723,7 @@ night. That is the job of a timer, a small part of the machine's system configur
 needs root once. In the admin terminal:
 
 ```
-sudo /home/<instance-user>/<repository>/services/backup/timer-install.sh <instance dir>
+sudo /home/<instance-user>/openbackoffice/services/backup/timer-install.sh <instance dir>
 ```
 
 It first prints `written:` or `unchanged:` for each file it installs, then one line per
@@ -779,7 +780,7 @@ One of your devices is the mesh's **admin**: it approves every device that joins
 2. **Machine**, admin terminal:
 
    ```
-   sudo /home/<instance-user>/<repository>/services/vpn/nvpn-install.sh --join
+   sudo /home/<instance-user>/openbackoffice/services/vpn/nvpn-install.sh --join
    ```
 
    It installs the version pinned in `services/vpn/nvpn.conf` (checked by its checksum),
@@ -988,7 +989,7 @@ folder; `filing init` then makes a second connection for it.
 installed, and that needs root once. In the admin terminal:
 
 ```
-sudo /home/<instance-user>/<repository>/services/filing/timer-install.sh <instance dir>
+sudo /home/<instance-user>/openbackoffice/services/filing/timer-install.sh <instance dir>
 ```
 
 Every check line must start `[sovereign] ok`. From then on the machine looks for waiting
@@ -1023,7 +1024,7 @@ A new version of this repository brings a new ERP and installer together. Before
 upgrade, the backup must be in operation (section 12). As the instance's user:
 
 ```
-cd /home/<instance-user>/<repository>
+cd /home/<instance-user>/openbackoffice
 git pull
 ./install.sh upgrade <instance dir>
 ```
@@ -1075,7 +1076,7 @@ Two parts, root first, so that no backup run starts while the directory is being
 Admin terminal:
 
 ```
-sudo /home/<instance-user>/<repository>/services/backup/timer-install.sh <instance dir> --remove
+sudo /home/<instance-user>/openbackoffice/services/backup/timer-install.sh <instance dir> --remove
 ```
 
 (the timer stops and goes; the shared unit files go when no instance uses them any more),

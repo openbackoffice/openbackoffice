@@ -1,6 +1,6 @@
 # OpenBackoffice
 
-Version v1.17.1
+Version v1.17.2
 
 **Self-hosted ERP and CRM for small businesses**, on a machine of your own. One ERP with
 eleven modules, behind a guided Docker Compose installer with encrypted backups. Reach it

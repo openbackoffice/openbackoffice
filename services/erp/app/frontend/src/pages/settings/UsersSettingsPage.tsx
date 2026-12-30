@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Avatar from "@/components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useAuth } from "@/contexts/AuthContext";
@@ -218,16 +219,7 @@ function UserRow({ u, tenants, isSelf }: { u: UserAdmin; tenants: Tenant[]; isSe
               at zero width. Nothing overflowed, so the sweep called the page
               clean while the list showed no names at all. */}
           <div className="flex items-center gap-3 flex-wrap">
-            {u.avatar_url ? (
-              <img src={u.avatar_url} alt={u.name} className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
-            ) : (
-              <div className={cx(
-                "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0",
-                u.is_active ? "bg-accent-fill text-accent-fg" : "bg-gray-400 text-bg",
-              )}>
-                {u.name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
+            <Avatar name={u.name} url={u.avatar_url} className={cx("h-8 w-8 text-xs", !u.is_active && "opacity-50")} />
             <div className="flex-1 min-w-0 max-md:basis-[60%]">
               <p className={cx("text-sm font-medium break-words", u.is_active ? "text-gray-900" : "text-gray-400 line-through")}>{u.name}</p>
               <div className="flex items-center gap-2 flex-wrap">
@@ -332,7 +324,7 @@ function UserRow({ u, tenants, isSelf }: { u: UserAdmin; tenants: Tenant[]; isSe
                 placeholder="Set new password…"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="flex-1 min-w-[10rem]"
+                className="flex-1 min-w-[10rem] max-md:basis-full"
               />
               <Button variant="primary" size="sm" onClick={setPassword} disabled={!newPassword}>
                 Set

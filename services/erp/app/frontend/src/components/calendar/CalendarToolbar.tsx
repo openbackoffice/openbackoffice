@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import Icon from "@/components/Icon";
 import { TOUCH_HIT, cx } from "@/components/ui";
 import { useIsMobile } from "@/lib/useIsMobile";
 
@@ -25,7 +26,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
  */
 
 const NAV_BTN =
-  "h-7 rounded-full border border-border text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors " +
+  "h-7 rounded-full text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition-colors " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 " +
   "inline-flex items-center justify-center " + TOUCH_HIT;
 
@@ -69,22 +70,27 @@ export function CalendarToolbar({
     // `flex-nowrap` below `md`, wrapping above it: on a phone a second row here
     // is the finding, and on a desktop a wrapped row is the correct answer to a
     // narrow window.
-    <div className="flex items-center justify-between gap-x-4 gap-y-2 max-md:flex-nowrap md:flex-wrap">
-      <div className="flex items-center gap-1.5 min-w-0">
-        <button type="button" onClick={onPrev} className={`${NAV_BTN} w-7`} aria-label="Previous">‹</button>
-        <button type="button" onClick={onToday} className={`${NAV_BTN} px-3 text-sm`}>Today</button>
-        <button type="button" onClick={onNext} className={`${NAV_BTN} w-7`} aria-label="Next">›</button>
+    // The gaps are tighter there too (MOB-MAIL): the bar was measured against a
+    // 358px column, but it stands inside a card that leaves it 326, and the month
+    // read "Dec…".
+    <div className="flex items-center justify-between gap-x-2 md:gap-x-4 gap-y-2 max-md:flex-nowrap md:flex-wrap">
+      <div className="flex items-center gap-1 md:gap-1.5 min-w-0">
+        <button type="button" onClick={onPrev} className={`${NAV_BTN} w-7`} aria-label="Previous"><Icon name="back" className="h-4 w-4" /></button>
+        <button type="button" onClick={onToday} className={`${NAV_BTN} px-2 md:px-3 text-sm`}>Today</button>
+        <button type="button" onClick={onNext} className={`${NAV_BTN} w-7`} aria-label="Next"><Icon name="next" className="h-4 w-4" /></button>
         {/* Two spellings of one window, each shown at the width it was measured
             for — not a CSS truncation, which would cut "December 2026" to
             "Decem…" and read as a bug. */}
-        <span className="text-sm font-medium text-gray-700 ml-1.5 truncate md:hidden">
+        <span className="text-sm font-medium text-gray-700 ml-1 truncate md:hidden">
           {titleShort ?? title}
         </span>
         <span className="text-sm font-medium text-gray-700 ml-1.5 truncate hidden md:inline">{title}</span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0 md:flex-wrap">
         {onNudge && (
-          <span className="flex items-center gap-1">
+          // Not on a phone: two weeks further is one press of the arrow away, and
+          // the four buttons left the name of the month six letters.
+          <span className="hidden items-center gap-1 md:flex">
             <button
               type="button"
               onClick={() => onNudge(-1)}

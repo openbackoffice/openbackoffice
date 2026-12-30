@@ -23,15 +23,19 @@ import {
   Card,
   CardBody,
   CardHeader,
-  EmptyState,
   Field,
   Input,
   Modal,
+  ROW,
+  RowList,
   ScrollArea,
   Select,
   Stat,
   cx,
 } from "@/components/ui";
+
+import WidgetCard from "@/components/dashboard/WidgetCard";
+import { shortCompanyName } from "@/lib/tenantFormat";
 
 /** The newsletter composer (MK-2 Teil B).
  *
@@ -992,63 +996,51 @@ export default function CampaignSection() {
   }
 
   return (
-    <Card>
-      <CardHeader
-        title="Newsletters"
-        subtitle="Write, preview, test, send."
-        actions={
-          <Button variant="secondary" onClick={create}>
-            New newsletter
-          </Button>
-        }
-      />
-      <CardBody>
+    <WidgetCard
+      title="Newsletters"
+      minBody={false}
+      actions={
+        <Button size="sm" icon="plus" onClick={create}>
+          New newsletter
+        </Button>
+      }
+    >
         {isLoading ? (
           <p className="text-sm text-gray-400">Loading…</p>
         ) : campaigns.length === 0 ? (
-          <EmptyState
-            title="No newsletter yet."
-            action={<Button onClick={create}>New newsletter</Button>}
-          />
+          <p className="text-sm text-gray-500">No newsletter yet.</p>
         ) : (
-          <ul className="space-y-2">
+          <RowList label="Newsletters">
             {campaigns.map((c) => (
               <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(c.id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card-raised px-3 py-2 text-left hover:border-border-strong"
-                >
-                  <span className="min-w-0">
+                <button type="button" onClick={() => setOpenId(c.id)} className={ROW}>
+                  <span className="min-w-0 flex-1">
                     {/* The English half, falling back to the German one rather
                         than rendering an empty row. A campaign written in
                         German only is legal (the mail falls back the same way),
                         and a nameless entry in this list would be unreachable
                         by any means except its position. */}
-                    <span className="block truncate text-sm text-gray-900">
+                    <span className="block truncate text-base font-medium text-gray-900 md:text-sm">
                       {c.subject_en || c.subject_de || "Untitled newsletter"}
                     </span>
-                    <span className="block text-xs text-gray-400">
-                      {c.tenant_display_name}
+                    <span className="block truncate text-sm text-gray-500 md:text-xs">
                       {/* MK-4. Which LIST, named. Without it a magazine draft
                           and a personal one differ only by a recipient count,
                           which is a number nobody can check at a glance. */}
-                      {` · ${c.channel_name}`}
-                      {c.status === "draft"
-                        ? ` · ${c.recipient_estimate} recipients`
-                        : c.sent_from_account_key
-                          ? ` · ${c.sent_from_account_key}`
-                          : ""}
+                      {[
+                        c.channel_name,
+                        c.status === "draft" ? `${c.recipient_estimate} recipients` : c.sent_from_account_key,
+                        shortCompanyName(c.tenant_display_name),
+                      ].filter(Boolean).join(" · ")}
                     </span>
                     {c.status === "sent" && <SentLine campaign={c} />}
                   </span>
-                  <Badge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Badge>
+                  <Badge tone={STATUS_TONE[c.status]} className="flex-shrink-0">{STATUS_LABEL[c.status]}</Badge>
                 </button>
               </li>
             ))}
-          </ul>
+          </RowList>
         )}
-      </CardBody>
       {openId !== null && (
         // ⚠️ `key` is load-bearing, not decoration. "Duplicate" swaps the id in
         // place, and without a remount the editor would keep the SOURCE
@@ -1062,6 +1054,6 @@ export default function CampaignSection() {
           onOpen={setOpenId}
         />
       )}
-    </Card>
+    </WidgetCard>
   );
 }

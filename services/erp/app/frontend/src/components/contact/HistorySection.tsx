@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { HistoryOut, Meeting, NoteEntry } from "@/lib/types";
+import Icon from "@/components/Icon";
 import Markdown from "@/components/Markdown";
 import OneDriveLinkField from "@/components/OneDriveLinkField";
 import SuggestionInbox from "@/components/contact/SuggestionInbox";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, ScrollArea, Textarea } from "@/components/ui";
-import { appLocale } from "@/lib/regional";
+import {
+  Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, REVEAL_ON_HOVER, ScrollArea,
+  TOUCH_TARGET, Textarea, cx,
+} from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 import MeetingDialog, { STATUS_LABEL, meetingTitle, statusTone } from "@/components/meetings/MeetingDialog";
@@ -259,13 +263,13 @@ export default function HistorySection({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
                   <span>{row.meeting.recorded_by_name}</span>
                   <span aria-hidden>·</span>
-                  <span>{new Date(row.at).toLocaleDateString(appLocale())}</span>
+                  <span>{formatDate(row.at)}</span>
                   <span aria-hidden>·</span>
                   <span>{formatDuration(row.meeting.duration_seconds)}</span>
                   <Badge tone={statusTone(row.meeting.status)}>{STATUS_LABEL[row.meeting.status]}</Badge>
                   {row.meeting.private && <Badge tone="accent">Private</Badge>}
                 </div>
-                <div className="mt-1 font-medium text-gray-800">🎙 {meetingTitle(row.meeting)}</div>
+                <div className="mt-1 font-medium text-gray-800"><Icon name="mic" inline /> {meetingTitle(row.meeting)}</div>
                 {row.meeting.participants && (
                   <div className="text-xs text-gray-500">With {row.meeting.participants}</div>
                 )}
@@ -294,11 +298,11 @@ export default function HistorySection({
                   <div className="flex gap-2 text-xs text-gray-400 flex-wrap">
                     <span>{e.author_name}</span>
                     <span aria-hidden>·</span>
-                    <span>{new Date(e.created_at).toLocaleDateString(appLocale())}</span>
+                    <span>{formatDate(e.created_at)}</span>
                     {e.follow_up_date && (
                       <>
                         <span aria-hidden>·</span>
-                        <span className="text-amber-700">Follow-up: {formatDay(e.follow_up_date)}</span>
+                        <span className="text-amber-700">Follow-up: {formatDate(e.follow_up_date)}</span>
                       </>
                     )}
                     {/* CRM-FU-1: a done follow-up stays on its note (the operator:
@@ -307,8 +311,8 @@ export default function HistorySection({
                       <>
                         <span aria-hidden>·</span>
                         <span className="text-emerald-700">
-                          ✓ Follow-up{e.follow_up_done_due ? ` ${formatDay(e.follow_up_done_due)}` : ""} done{" "}
-                          {new Date(e.follow_up_done_at).toLocaleDateString(appLocale())}
+                          <Icon name="check" inline /> Follow-up{e.follow_up_done_due ? ` ${formatDate(e.follow_up_done_due)}` : ""} done{" "}
+                          {formatDate(e.follow_up_done_at)}
                         </span>
                       </>
                     )}
@@ -329,7 +333,7 @@ export default function HistorySection({
                   {/* Opacity rather than conditional rendering, so the audit's
                       transient-control trap reads these as present but hidden
                       (22-B, trap 6) instead of as a control that vanishes. */}
-                  <div className="flex items-center gap-2 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <div className={cx("flex items-center gap-0 md:gap-2 flex-shrink-0 max-md:-my-2 max-md:-mr-2", REVEAL_ON_HOVER)}>
                     {/* CRM-FU-1: only where there is a follow-up to tick, and
                         only for someone who may write contacts (the server
                         says 403 otherwise). A second click reopens. */}
@@ -342,30 +346,30 @@ export default function HistorySection({
                         aria-label={e.follow_up_date ? "Mark follow-up done" : "Reopen follow-up"}
                         title={e.follow_up_date ? "Mark follow-up done" : "Reopen follow-up"}
                         aria-pressed={!e.follow_up_date}
-                        className={`text-xs disabled:opacity-50 ${
+                        className={`text-xs disabled:opacity-50 ${TOUCH_TARGET} ${
                           e.follow_up_date
                             ? "text-gray-400 hover:text-emerald-700"
                             : "text-emerald-700 hover:text-gray-500"
                         }`}
                       >
-                        ✓
+                        <Icon name="check" inline />
                       </button>
                     )}
                     <button
                       onClick={() => startEdit(e)}
                       aria-label="Edit note"
                       title="Edit note"
-                      className="text-xs text-gray-400 hover:text-accent-500"
+                      className={cx("text-xs text-gray-400 hover:text-accent-500", TOUCH_TARGET)}
                     >
-                      ✎
+                      <Icon name="edit" inline />
                     </button>
                     <button
                       onClick={() => deleteNote(e.id)}
                       aria-label="Delete note"
                       title="Delete note"
-                      className="text-xs text-gray-400 hover:text-red-600"
+                      className={cx("text-xs text-gray-400 hover:text-red-600", TOUCH_TARGET)}
                     >
-                      ✕
+                      <Icon name="close" inline />
                     </button>
                   </div>
                 </div>
@@ -379,7 +383,7 @@ export default function HistorySection({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 mt-1 text-xs text-accent-500 hover:underline"
                   >
-                    📎 Linked document
+                    <Icon name="paperclip" inline /> Linked document
                   </a>
                 )}
               </div>
@@ -387,12 +391,6 @@ export default function HistorySection({
   }
 }
 
-/** A follow-up's due day ("YYYY-MM-DD") in the app's date format. Parsed as
- *  local midnight: `new Date("2026-12-10")` would be UTC midnight and show the
- *  day before anywhere west of Greenwich. */
-function formatDay(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString(appLocale());
-}
 
 function historySubtitle(notes: number, meetings: number): string | undefined {
   const parts = [];

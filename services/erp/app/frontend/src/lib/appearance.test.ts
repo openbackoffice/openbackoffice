@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PHONE_QUERY } from "./breakpoint";
 
 /** D159 — the phone always renders at 100%, whatever the account stores.
  *
@@ -20,11 +21,10 @@ const appearance = readFileSync(join(__dirname, "useAppearance.ts"), "utf8");
 
 describe("D159 — text scale is fixed at 100% on a phone", () => {
   it("pins --ui-scale to 1 below Tailwind's md breakpoint", () => {
-    // 767px, not 768: it has to agree with every `md:` utility in the app, or
-    // the phone LAYOUT and the phone TYPE SCALE would switch on either side of
-    // a one-pixel gap.
-    const rule = css.match(/@media\s*\(max-width:\s*767px\)\s*\{[^}]*\{[^}]*\}/);
-    expect(rule, "the mobile --ui-scale override is missing from index.css").not.toBeNull();
+    // The app's own breakpoint and nothing near it: the phone LAYOUT and the
+    // phone TYPE SCALE have to switch at the same point.
+    const rule = css.split(`@media ${PHONE_QUERY} {`)[1]?.match(/^[^{]*\{[^}]*\}/);
+    expect(rule, "the mobile --ui-scale override is missing from index.css").toBeTruthy();
     expect(rule![0]).toMatch(/--ui-scale:\s*1\b/);
     // Without !important the inline style applyAppearance writes onto <html>
     // wins, and the rule silently does nothing.

@@ -21,9 +21,8 @@ export default function RentalsNav() {
   return <ModuleNav ariaLabel="Rentals sections" links={links} />;
 }
 
-/** Shared scaffold of every rentals top-level page — same anti-jitter rules as
- *  StaffShell: the title is always there, the actions slot always reserves
- *  button height, the nav row has a fixed height. */
+/** Shared scaffold of every rentals top-level page: the title, the sections, the
+ *  page. */
 export function RentalsShell({
   actions,
   children,
@@ -33,16 +32,7 @@ export function RentalsShell({
 }) {
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Rentals"
-        actions={actions}
-        // The reservation that used to be a wrapper div here (MOB-1): two of
-        // the eight rentals pages pass no actions, and without it the nav row
-        // jumps as you move between them. The wrapper had to go because it made
-        // a page's three buttons into one DOM child, which is what the header's
-        // overflow counts — see `reserveActions` in `components/ui`.
-        reserveActions
-      />
+      <PageHeader title="Rentals" actions={actions} />
       <RentalsNav />
       {children}
     </div>

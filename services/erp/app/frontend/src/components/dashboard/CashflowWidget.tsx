@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { shortCompanyName } from "@/lib/tenantFormat";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { formatWithSign } from "@/lib/regional";
 import WidgetCard from "@/components/dashboard/WidgetCard";
-import { ScrollArea, TOUCH_TARGET, cx } from "@/components/ui";
+import { MENU_BACKDROP_Z, MENU_Z, ScrollArea, TOUCH_TARGET, cx } from "@/components/ui";
+import { useIsTouchDevice } from "@/lib/useIsMobile";
 import type { CashflowItem, CashflowOut } from "@/lib/types";
-import { appLocale } from "@/lib/regional";
+import { formatDayShort } from "@/lib/datetime";
 
 function itemHref(item: CashflowItem): string {
   return item.kind === "invoice" ? `/finance/invoices/${item.id}` : `/finance/incoming/${item.id}`;
@@ -29,25 +31,39 @@ function FlowFigure({ label, total, currency, items, tone, size, align = "left" 
   align?: "left" | "right";
 }) {
   const amount = formatWithSign(total, currency);
+  // A finger opens the list with a tap and closes it with one beside it; without
+  // a mouse the hover never came (MOB-MAIL, 2026-12-29).
+  const onTouch = useIsTouchDevice();
+  const [open, setOpen] = useState(false);
+  const hasItems = items.length > 0;
   return (
     <div className="relative group min-w-0">
       <p className="text-xs text-gray-400">{label}</p>
       <p
         title={amount ?? undefined}
+        role={onTouch && hasItems ? "button" : undefined}
+        aria-expanded={onTouch && hasItems ? open : undefined}
+        onClick={onTouch && hasItems ? () => setOpen((v) => !v) : undefined}
         className={cx(
           "font-semibold tabular-nums truncate",
           size,
           tone,
-          items.length > 0 && "cursor-help underline decoration-dotted decoration-gray-300 underline-offset-2",
+          hasItems && "cursor-help underline decoration-dotted decoration-gray-300 underline-offset-2",
         )}
       >
         {amount}
       </p>
-      {items.length > 0 && (
+      {onTouch && open && (
+        <div className={cx("fixed inset-0", MENU_BACKDROP_Z)} onClick={() => setOpen(false)} />
+      )}
+      {hasItems && (
         <div
           className={cx(
-            "hidden group-hover:block absolute top-full z-20 pt-1 w-72",
-            align === "right" ? "right-0" : "left-0",
+            "absolute top-full pt-1 w-72",
+            onTouch ? cx(MENU_Z, !open && "hidden") : "z-20 hidden group-hover:block",
+            // The middle column of three on a phone: right-aligned to it, the
+            // list would start 55px left of the screen.
+            align === "right" ? "right-0 max-md:right-auto max-md:-left-24" : "left-0",
           )}
         >
           <ScrollArea max="md" className="bg-card border border-border rounded-lg shadow-overlay p-2 space-y-0.5">
@@ -70,7 +86,7 @@ function FlowFigure({ label, total, currency, items, tone, size, align = "left" 
                 <span className="whitespace-nowrap tabular-nums text-gray-700">
                   {formatWithSign(item.amount, currency)}
                   <span className={cx("ml-1.5", item.overdue ? "text-red-500" : "text-gray-400")}>
-                    {new Date(item.due_date).toLocaleDateString(appLocale(), { month: "short", day: "numeric" })}
+                    {formatDayShort(item.due_date)}
                   </span>
                 </span>
               </Link>
@@ -109,7 +125,7 @@ export default function CashflowWidget({ span = 1, settings = {} }: {
   const figureSize = span === 2 && !sideBySide ? "text-lg" : "text-base";
 
   return (
-    <WidgetCard title="Cashflow · next 7 days" linkTo="/finance" linkLabel="Finance">
+    <WidgetCard title="Cashflow, 7 days" linkTo="/finance" linkLabel="Finance">
       {!data ? (
         <p className="text-sm text-gray-400">Loading…</p>
       ) : tenants.length === 0 ? (

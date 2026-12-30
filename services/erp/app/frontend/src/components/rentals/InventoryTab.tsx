@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { InventoryLine, Property, PropertyInventory } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Button, Card, CardBody, CardHeader, EmptyState, Input, Select } from "@/components/ui";
 
@@ -192,7 +193,7 @@ export default function InventoryTab({ property }: { property: Property }) {
                   target="_blank"
                   rel="noopener"
                 >
-                  Print sheet ↗
+                  Print sheet <Icon name="external" inline />
                 </Link>
               )}
               <Button variant="primary" size="sm" onClick={save} disabled={!dirty || saving}>
@@ -242,14 +243,14 @@ export default function InventoryTab({ property }: { property: Property }) {
                     aria-label="Quantity"
                     onChange={(e) => update(r.key, { quantity: e.target.value })}
                   />
-                  <Button variant="ghost" size="sm" onClick={() => move(r.key, -1)} aria-label="Move up">↑</Button>
-                  <Button variant="ghost" size="sm" onClick={() => move(r.key, 1)} aria-label="Move down">↓</Button>
-                  <Button variant="danger-ghost" size="sm" onClick={() => remove(r.key)} aria-label="Remove item">✕</Button>
+                  <Button variant="ghost" size="sm" onClick={() => move(r.key, -1)} aria-label="Move up"><Icon name="up" inline /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => move(r.key, 1)} aria-label="Move down"><Icon name="down" inline /></Button>
+                  <Button variant="danger-ghost" size="sm" onClick={() => remove(r.key)} aria-label="Remove item"><Icon name="close" inline /></Button>
                 </li>
               ))}
             </ul>
-            <Button variant="ghost" size="sm" className="mt-2" onClick={() => addItem(g.section)}>
-              + Add item
+            <Button icon="plus" variant="ghost" size="sm" className="mt-2" onClick={() => addItem(g.section)}>
+              Add item
             </Button>
           </CardBody>
         </Card>

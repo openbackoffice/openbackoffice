@@ -18,6 +18,13 @@ EMPLOYMENT_TYPES = ["permanent", "part_time", "casual", "contractor"]
 GENDERS = ["male", "female", "other", "prefer_not_to_say"]
 MARITAL_STATUSES = ["single", "married", "divorced", "widowed", "life_partner"]
 
+# Why an employment ended (END-EMP-1). The certificate of service prints it only
+# at the employee's request, so the stored value never reaches it on its own.
+TERMINATION_REASONS = [
+    "mutual_agreement", "resignation", "dismissal", "retrenchment",
+    "contract_expired", "retirement", "death", "other",
+]
+
 
 class Employee(SQLModel, table=True):
     __tablename__ = "employees"
@@ -122,6 +129,12 @@ class Employee(SQLModel, table=True):
     )
 
     is_active: bool = Field(default=True)
+
+    # End of employment (END-EMP-1), see services/employment_end.py. Written only
+    # by /staff/employees/{id}/employment-end; is_active follows the end date.
+    last_working_day: Optional[date] = None
+    employment_end_date: Optional[date] = None   # paid until, inclusive
+    termination_reason: Optional[str] = None     # see TERMINATION_REASONS
 
     # OneDrive folder for this personnel file (FB4). Same shape and same rule as
     # the CRM's `persons.onedrive_folder_url`: a URL, never an upload.

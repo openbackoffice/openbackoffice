@@ -1,7 +1,9 @@
 import { shortCompanyName } from "@/lib/tenantFormat";
 import { useState } from "react";
 import type { Channel } from "@/lib/types";
-import { Badge, Button, EmptyState, Input } from "@/components/ui";
+import Icon, { type IconName } from "@/components/Icon";
+import { Button, EmptyState, Input, REVEAL_ON_HOVER, SELECTED, SkeletonRows, cx } from "@/components/ui";
+import { relativeTime } from "@/lib/collaborationFormat";
 
 // The left column of the collaboration workspace (Session 22-B).
 //
@@ -68,59 +70,73 @@ function ChannelRow({
     // nesting one interactive element in another is invalid and the inner click
     // would also select the channel.
     <div
-      className={`group flex items-start gap-1 rounded-lg pr-1 transition-colors ${
-        active ? "bg-accent-50" : "hover:bg-gray-100"
-      }`}
+      className={cx(
+        "group relative flex items-center transition-colors md:rounded-lg",
+        active ? SELECTED : "hover:bg-card-raised",
+      )}
     >
       <button
         type="button"
         onClick={onSelect}
         aria-current={active ? "true" : undefined}
-        className={`flex-1 min-w-0 text-left rounded-lg px-2.5 py-2 ${
-          active ? "text-accent-700" : "text-gray-700"
-        } focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500`}
+        className="min-h-[60px] min-w-0 flex-1 px-4 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500 md:min-h-0 md:rounded-lg md:px-2.5"
       >
-        <span className="flex items-center gap-1.5 min-w-0">
-          <span aria-hidden className="text-gray-400 flex-shrink-0">
-            {channel.is_private ? "🔒" : "#"}
-          </span>
-          <span className={`truncate text-sm ${channel.unread_count > 0 ? "font-semibold" : ""}`}>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={cx(
+              "truncate text-base md:text-sm",
+              active ? "font-medium" : channel.unread_count > 0 ? "font-semibold text-gray-900" : "font-medium text-gray-900 md:text-gray-700",
+            )}
+          >
             {channel.name}
           </span>
-          {channel.muted && (
-            <span title="Muted" aria-label="Muted" className="text-xs text-gray-400 flex-shrink-0">
-              🔕
-            </span>
-          )}
-          {channel.unread_count > 0 && (
-            <span className="ml-auto flex-shrink-0 text-xs font-semibold bg-accent-fill text-accent-fg rounded-full px-1.5 py-0.5 leading-none">
-              {channel.unread_count}
-            </span>
-          )}
+          {channel.is_private && <Mark icon="lock" label="Private" />}
+          {channel.muted && <Mark icon="bell" label="Muted" off />}
+          {channel.pinned && <Mark icon="pin" label="Pinned" />}
+          <span className="ml-auto flex flex-shrink-0 items-center gap-2 pl-2">
+            {channel.last_post_at && (
+              <span className="text-xs text-gray-500 md:hidden">{relativeTime(channel.last_post_at)}</span>
+            )}
+            {channel.unread_count > 0 && (
+              <span
+                aria-label={`${channel.unread_count} unread`}
+                className="min-w-5 rounded-full bg-accent-fill px-1.5 text-center text-xs font-semibold leading-5 text-accent-fg"
+              >
+                {channel.unread_count}
+              </span>
+            )}
+          </span>
         </span>
         {channel.description && (
-          <span className="block truncate text-xs text-gray-400 mt-0.5">{channel.description}</span>
+          <span className="block truncate text-sm text-gray-500 md:text-xs">{channel.description}</span>
         )}
       </button>
+      {/* With a mouse, over the end of the row. On a phone the pin is in the
+          channel's own ⋯: a star on every row was a second thing to hit. */}
       <button
         type="button"
         onClick={onTogglePin}
         title={channel.pinned ? "Unpin from the top" : "Pin to the top"}
         aria-label={channel.pinned ? `Unpin ${channel.name}` : `Pin ${channel.name}`}
         aria-pressed={channel.pinned}
-        // Below md it is always visible and a full tap target: `group-hover`
-        // has no meaning on a touch screen, so the unpinned star was both
-        // invisible and 23x15 there. Above md it keeps the hover reveal, which
-        // is what stops every row carrying a star it does not need.
-        className={`mt-2 flex-shrink-0 rounded px-1 text-xs leading-none transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 max-md:min-h-[44px] max-md:min-w-[44px] max-md:flex max-md:items-center max-md:justify-center ${
-          channel.pinned
-            ? "text-accent-600"
-            : "text-gray-400 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-        }`}
+        className={cx(
+          "absolute right-1 top-1/2 hidden h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md bg-card-raised text-gray-500 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 md:flex",
+          REVEAL_ON_HOVER,
+        )}
       >
-        {channel.pinned ? "★" : "☆"}
+        <Icon name="pin" className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/** A property of the channel, small and behind its name. */
+function Mark({ icon, label, off }: { icon: IconName; label: string; off?: boolean }) {
+  return (
+    <span title={label} aria-label={label} role="img" className="relative flex-shrink-0 text-gray-500">
+      <Icon name={icon} className="h-3.5 w-3.5" />
+      {off && <span aria-hidden className="absolute left-1/2 top-0 h-full w-px rotate-45 bg-current" />}
+    </span>
   );
 }
 
@@ -157,24 +173,22 @@ export default function ChannelList({
 
   return (
     <div className="flex flex-col h-full min-h-0 gap-2">
-      <div className="flex items-center gap-2">
+      {/* Below eight channels the list is its own search. */}
+      {(channels.length + archived.length > 7 || search) && (
         <Input
           fluid
-          dense
-          className="flex-1 min-w-0"
+          className="w-full flex-shrink-0 md:h-8"
+          type="search"
           placeholder="Search channels"
           aria-label="Search channels"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <Button size="sm" variant="primary" onClick={onCreate}>
-          + New
-        </Button>
-      </div>
+      )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
+      <div className="flex-1 min-h-0 overflow-y-auto max-md:-mx-4 md:-mx-1 md:px-1">
         {loading ? (
-          <p className="text-sm text-gray-400 px-2 py-4">Loading channels…</p>
+          <SkeletonRows rows={6} className="" />
         ) : groups.length === 0 && archivedMatches.length === 0 ? (
           <EmptyState
             title={needle ? "No channel matches that." : "No channels yet."}
@@ -189,7 +203,7 @@ export default function ChannelList({
           <div className="space-y-4">
             {groups.map((group) => (
               <div key={group.key}>
-                <p className="text-xs font-medium uppercase tracking-wider text-gray-500 px-2.5 mb-1">
+                <p className="mb-1 px-4 text-sm font-medium text-gray-500 md:px-2.5 md:text-xs">
                   {group.label}
                 </p>
                 <div className="space-y-0.5">
@@ -212,11 +226,11 @@ export default function ChannelList({
                   type="button"
                   onClick={() => setShowArchived((v) => !v)}
                   aria-expanded={showArchived}
-                  className="w-full flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium uppercase tracking-wider text-gray-500 hover:text-gray-800 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                  className="flex min-h-11 w-full items-center gap-1.5 px-4 text-sm font-medium text-gray-500 md:min-h-8 md:px-2.5 md:text-xs hover:text-gray-800 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
                 >
-                  <span aria-hidden>{showArchived ? "▾" : "▸"}</span>
+                  <Icon name={showArchived ? "down" : "next"} className="h-3.5 w-3.5" />
                   Archived
-                  <Badge className="ml-auto normal-case tracking-normal">{archivedMatches.length}</Badge>
+                  <span className="tabular-nums">{archivedMatches.length}</span>
                 </button>
                 {showArchived && (
                   <div className="space-y-0.5 mt-1">

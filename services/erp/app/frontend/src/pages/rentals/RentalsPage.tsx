@@ -413,7 +413,7 @@ export default function RentalsPage() {
             Month sheet
           </Link>
           <Link to="/rentals/new">
-            <Button variant="primary">+ New property</Button>
+            <Button icon="plus" variant="primary">New property</Button>
           </Link>
         </>
       }

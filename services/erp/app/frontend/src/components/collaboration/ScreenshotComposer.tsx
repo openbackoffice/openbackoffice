@@ -979,7 +979,7 @@ export default function ScreenshotComposer({ onClose }: { onClose: () => void })
         TOUCH_TARGET,
         "px-3 py-1.5 rounded-lg text-sm border transition-colors",
         tool === value
-          ? "bg-accent-fill text-accent-fg border-transparent"
+          ? "bg-accent-50 text-accent-700 border-transparent"
           : "border-border text-gray-600 hover:bg-gray-100",
       )}
     >

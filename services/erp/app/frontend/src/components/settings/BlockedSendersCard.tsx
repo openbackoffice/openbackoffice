@@ -47,7 +47,7 @@ export default function BlockedSendersCard() {
 
   if (!allowed) return null;
   return (
-    <Card className="p-6">
+    <Card className="p-4 md:p-6">
       <h3 className="text-base font-medium text-gray-900">Blocked senders</h3>
       <p className="text-xs text-gray-500 mt-1">
         Their mail goes to Trash here and to the spam folder on the mail server. To add one, open a

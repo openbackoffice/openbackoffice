@@ -13,7 +13,7 @@ import { readableOn } from "@/lib/readableOn";
 import { unitHex } from "@/lib/calendarColors";
 import { bedsLine, hhmm, shortName, stayTimeLabel, unitShort } from "@/lib/rentalsFormat";
 import {
-  addDays, addMonths, fromISO, monthWindow, toISO, windowTitle, windowTitleShort,
+  addDays, calendarWindow, fromISO, stepMonth, toISO, windowTitle, windowTitleShort,
 } from "@/lib/monthWindow";
 import { appLocale } from "@/lib/regional";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -175,10 +175,10 @@ export default function HousekeepingPage() {
   }
 
   function step(direction: -1 | 1) {
-    goTo(view === "month" ? addMonths(anchor, direction) : addDays(anchor, direction * LIST_DAYS));
+    goTo(view === "month" ? stepMonth(win, direction) : addDays(anchor, direction * LIST_DAYS));
   }
 
-  const win = useMemo(() => monthWindow(anchor), [anchor]);
+  const win = useMemo(() => calendarWindow(dateParam ? anchor : null), [anchor, dateParam]);
   const from = toISO(view === "month" ? win.start : anchor);
   const to = toISO(view === "month" ? win.end : addDays(anchor, LIST_DAYS - 1));
 

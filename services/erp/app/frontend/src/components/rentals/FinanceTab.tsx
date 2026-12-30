@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, LedgerEntry, LedgerEntryType, Property, PropertyRoiScope, Roi } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Button, EmptyState, Eyebrow, Input, Select, Stat, TableWrap, Td, Th } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
@@ -294,9 +295,9 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
       <div className="flex items-center justify-between">
         <Eyebrow>Ledger</Eyebrow>
         {!showAdd && editId === null && (
-          <button onClick={() => setShowAdd(true)} className="text-sm text-accent-500 hover:underline">
-            + Add entry
-          </button>
+          <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setShowAdd(true)}>
+            Add entry
+          </Button>
         )}
       </div>
 
@@ -388,7 +389,7 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
                         className="text-xs text-gray-400 cursor-help"
                         title="Derived from meter readings; correct the readings on the booking instead."
                       >
-                        🔒 auto
+                        <Icon name="lock" inline /> auto
                       </span>
                     ) : (
                       <>

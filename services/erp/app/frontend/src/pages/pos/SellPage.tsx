@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { PosPaymentMethod, PosProduct, PosSale } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { PosShell } from "@/components/pos/PosNav";
 import { ReceiptHandover } from "@/components/pos/ReceiptHandover";
 import { SaleBooks, useSaleBooks } from "@/components/pos/SaleBooks";
@@ -23,7 +24,9 @@ import {
   ScrollArea,
   Select,
   Stat,
+  FilterSheet,
 } from "@/components/ui";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 // The till. Tap a tile, it lands in the basket; tap it again and the line
 // counts up rather than repeating (the backend merges by product, so the guest
@@ -192,6 +195,7 @@ function usePrefilledCart(): Cart {
 
 export default function SellPage() {
   const toast = useToast();
+  const isMobile = useIsMobile();
   const currencyOf = useTenantCurrency();
   const queryClient = useQueryClient();
   // Hook first, then seed the state from its (stable) result — a hook cannot be
@@ -321,7 +325,7 @@ export default function SellPage() {
                     {cart[p.id]}
                   </span>
                   <Button size="sm" onClick={() => add(p.id, 1)} aria-label={`One more ${p.name}`}>
-                    +
+                    <Icon name="plus" inline />
                   </Button>
                 </div>
                 <span className="w-20 text-right text-sm tabular-nums text-gray-700 flex-shrink-0">
@@ -426,24 +430,24 @@ export default function SellPage() {
       actions={
         <>
           {/* Always rendered, disabled while empty: a button that appears with
-              the first tap would make the header row jump under the finger.
-              Next to the section tabs, and "Clear" alone on a phone, so both
-              share one row on the Bitcoinize's 375px (measured: four rows
-              before, two now). */}
+              the first tap would make the row jump under the finger. */}
           <Button
             size="sm"
+            variant={isMobile ? "ghost" : "secondary"}
             disabled={lines.length === 0}
             onClick={() => setCart({})}
             aria-label="Clear basket"
           >
-            <span className="sm:hidden">Clear</span>
-            <span className="hidden sm:inline">Clear basket</span>
+            {isMobile ? "Clear" : "Clear basket"}
           </Button>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <FilterSheet
+            title="Find a product"
+            activeCount={(search ? 1 : 0) + (category !== "all" ? 1 : 0)}
+          >
             <Input
               dense
               fluid
-              className="flex-1 min-w-0 sm:flex-none sm:w-48"
+              className="w-full md:w-48"
               type="search"
               placeholder="Search…"
               value={search}
@@ -467,7 +471,7 @@ export default function SellPage() {
                 ))}
               </Select>
             )}
-          </div>
+          </FilterSheet>
         </>
       }
     >
@@ -524,17 +528,14 @@ export default function SellPage() {
       {/* HK-1b: ONE way to the pay buttons below lg, floating bottom right.
           Fixed, so it never moves the catalogue: a button that appeared ABOVE
           the tiles on the first tap would push them down, and the second tap
-          would land on the wrong product. Bottom right because the ☰ button
-          owns the bottom left and the thumb reaches here; <main>'s bottom
-          padding (96px below md) lets the last tiles scroll clear of it, and
-          the extra padding on this page covers md to lg, where <main> only
-          pads 24px. */}
+          would land on the wrong product. `data-floating` places it where every
+          other screen has its primary action. */}
       {lines.length > 0 && (
         <button
           type="button"
           onClick={() => setBasketOpen(true)}
-          className="lg:hidden fixed right-4 z-20 h-14 pl-5 pr-4 rounded-full bg-accent-fill text-accent-fg font-semibold flex items-center gap-3 shadow-overlay active:scale-95 transition-transform"
-          style={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
+          data-floating
+          className="lg:hidden h-14 pl-5 pr-4 rounded-full bg-accent-fill text-accent-fg font-semibold flex items-center gap-3"
           aria-label={`Take payment, ${lines.length} item${lines.length === 1 ? "" : "s"}, ${formatMoney(String(total), saleCurrency)}`}
         >
           <span className="text-base">Take</span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { PropertyLink } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { Button, Input, TOUCH_TARGET, cx } from "@/components/ui";
@@ -80,7 +81,7 @@ export default function BookingAdminLinks({ propertyId }: { propertyId: number }
                 title={l.url}
                 className={cx("text-sm text-accent-500 hover:underline inline-flex items-center", TOUCH_TARGET)}
               >
-                {l.label} ↗
+                {l.label} <Icon name="external" inline />
               </a>
               <button
                 onClick={() => remove(l)}
@@ -91,7 +92,7 @@ export default function BookingAdminLinks({ propertyId }: { propertyId: number }
                 title="Remove link"
                 aria-label={`Remove ${l.label}`}
               >
-                ✕
+                <Icon name="close" inline />
               </button>
             </span>
           ))}

@@ -1,6 +1,7 @@
+import Icon from "@/components/Icon";
 import { Badge } from "@/components/ui";
-import type { LeaveRequestStatus } from "@/lib/types";
-import { EMPLOYMENT_TYPE_LABELS } from "@/lib/staffFormat";
+import type { Employee, LeaveRequestStatus } from "@/lib/types";
+import { EMPLOYMENT_TYPE_LABELS, formatDate } from "@/lib/staffFormat";
 
 const LEAVE_STATUS_TONE: Record<LeaveRequestStatus, "neutral" | "warning" | "success" | "danger"> = {
   draft: "neutral",
@@ -24,7 +25,7 @@ export function PeakSeasonBadge() {
       tone="warning"
       title="This request falls into a peak season window; approval is the gate, not a hard block."
     >
-      ⚠ Peak season
+      <Icon name="warning" inline /> Peak season
     </Badge>
   );
 }
@@ -40,7 +41,7 @@ export function AccrualShortfallBadge({ days }: { days: string }) {
       tone="warning"
       title={`${days} of the requested days have not accrued yet (entitlement accrues at ~1.75 days per month). Allowed; this is a heads-up, not a block.`}
     >
-      ⚠ {days} days ahead of accrual
+      <Icon name="warning" inline /> {days} days ahead of accrual
     </Badge>
   );
 }
@@ -76,4 +77,11 @@ export function EmploymentTypeBadge({ type }: { type: string }) {
 
 export function InactiveBadge() {
   return <Badge tone="neutral">Inactive</Badge>;
+}
+
+/** Where the record stands: inactive, or active with a recorded end. */
+export function EmploymentStatusBadge({ employee }: { employee: Employee }) {
+  if (!employee.is_active) return <InactiveBadge />;
+  if (!employee.employment_end_date) return null;
+  return <Badge tone="warning">Leaves {formatDate(employee.employment_end_date)}</Badge>;
 }

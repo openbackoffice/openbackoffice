@@ -47,6 +47,9 @@ TRACKED_EMPLOYEE_FIELDS: tuple[str, ...] = (
     "salary_amount",
     "hourly_rate",
     "daily_rate",
+    "last_working_day",
+    "employment_end_date",
+    "termination_reason",
 )
 
 #: Contract terms. `duties` is in because a change to what someone is required
@@ -95,6 +98,8 @@ FIELD_LABELS: dict[str, str] = {
     "daily_rate": "Daily rate",
     "thirteenth_cheque_eligible": "13th cheque eligible",
     "signed_at": "Signed on",
+    "employment_end_date": "End of employment",
+    "termination_reason": "Reason for leaving",
     "companies": "Companies",
     "role_preset": "Role preset",
 }

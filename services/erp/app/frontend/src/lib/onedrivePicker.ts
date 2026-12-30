@@ -1,4 +1,5 @@
 import { PublicClientApplication, type AccountInfo } from "@azure/msal-browser";
+import { authResponseHash } from "@/lib/authResponse";
 
 // OneDrive File Picker v8, consumer (personal) OneDrive — Session 4e point 6.
 //
@@ -45,7 +46,7 @@ export class OneDriveNotConnectedError extends Error {
   }
 }
 
-// Created and initialized eagerly at module load, so by the time the user clicks
+// Created and initialized at module load, so by the time the user clicks
 // there is no initialize() await standing between the gesture and window.open.
 let pca: PublicClientApplication | null = null;
 let pcaReady: Promise<void> | null = null;
@@ -58,7 +59,7 @@ let pcaReady: Promise<void> | null = null;
 // and the OneDrive connection could never complete on staging.
 //
 // Initialising unconditionally is safe BECAUSE of the hash snapshot below: it is
-// taken synchronously at module evaluation, so the response cannot be raced away
+// taken before the app starts, so the response cannot be raced away
 // by the router. That was the actual defect the guard was papering over.
 if (CLIENT_ID) {
   // An interaction that was abandoned mid-flow leaves MSAL's "interaction.status"
@@ -71,12 +72,10 @@ if (CLIENT_ID) {
     if (key && key.includes("interaction.status")) localStorage.removeItem(key);
   }
 
-  // Capture the URL hash NOW, synchronously at module evaluation — before React
-  // mounts and before any router code can rewrite the URL. handleRedirectPromise
-  // gets this snapshot explicitly, so a route change cannot race the auth response
-  // away (that race is what broke the popup variant).
-  const redirectResponseHash = window.location.hash;
-
+  // The URL hash as it was when the page was opened, before any router code could
+  // rewrite it (`lib/authResponse.ts`). handleRedirectPromise gets this snapshot
+  // explicitly, so a route change cannot race the auth response away (that race
+  // is what broke the popup variant).
   pca = new PublicClientApplication({
     auth: {
       clientId: CLIENT_ID,
@@ -92,7 +91,7 @@ if (CLIENT_ID) {
     // popup failure modes before it. The redirect flow has no second window at all —
     // MSAL processes the response right here when Microsoft sends the page back.
     .then(() =>
-      pca!.handleRedirectPromise(redirectResponseHash ? { hash: redirectResponseHash } : undefined)
+      pca!.handleRedirectPromise(authResponseHash ? { hash: authResponseHash } : undefined)
     )
     .catch((e) => {
       // E.g. the user cancelled at Microsoft. Must not poison pcaReady forever —

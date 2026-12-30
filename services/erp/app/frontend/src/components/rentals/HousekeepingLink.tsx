@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "@/lib/api";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
@@ -48,7 +49,7 @@ export default function HousekeepingLink({ bookingId }: { bookingId: number }) {
             Copy link
           </Button>
           <a href={data.url} target="_blank" rel="noopener" className="text-sm text-accent-600 hover:underline">
-            Open ↗
+            Open <Icon name="external" inline />
           </a>
         </div>
       </div>

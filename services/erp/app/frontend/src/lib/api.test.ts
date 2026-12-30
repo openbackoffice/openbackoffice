@@ -185,6 +185,12 @@ describe("timeoutForRequest", () => {
     expect(timeoutForRequest("/bookings/48/automation/preview/confirmation", false)).toBe(DEFAULT_TIMEOUT_MS);
   });
 
+  it("gives a mail attachment the time of the wire, in both directions", async () => {
+    const { timeoutForRequest, UPLOAD_TIMEOUT_MS } = await import("./api");
+    expect(timeoutForRequest("/mail/attachments/44/download", false)).toBe(UPLOAD_TIMEOUT_MS);
+    expect(timeoutForRequest("/mail/383/reply", true)).toBe(UPLOAD_TIMEOUT_MS);
+  });
+
   it("does not match a slow route by accident", async () => {
     const { timeoutForRequest, DEFAULT_TIMEOUT_MS } = await import("./api");
     // Anchored patterns: a lookalike prefix or suffix must not buy 100 seconds.

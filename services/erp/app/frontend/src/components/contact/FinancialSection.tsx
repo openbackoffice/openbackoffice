@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { Invoice, IncomingInvoice, Person, Company } from "@/lib/types";
-import { formatMoney, formatDate, openInvoicePdf } from "@/lib/invoiceFormat";
+import { formatMoney, formatDate } from "@/lib/invoiceFormat";
+import { useOpenInvoicePdf } from "@/components/finance/useOpenInvoicePdf";
 import { InvoiceStatusBadge, IncomingStatusBadge } from "@/components/finance/StatusBadge";
 import { Button, Card, CardBody, CardHeader, EmptyState, Eyebrow, ScrollArea } from "@/components/ui";
 import { FieldGrid, type FieldSpec } from "@/components/DetailPrimitives";
@@ -59,6 +60,7 @@ function InvoiceRow({
 
 /** One outgoing invoice, in either the sent list or the drafts fold. */
 function OutgoingInvoiceRow({ inv }: { inv: Invoice }) {
+  const openPdf = useOpenInvoicePdf();
   return (
     <InvoiceRow
       to={`/finance/invoices/${inv.id}`}
@@ -74,7 +76,7 @@ function OutgoingInvoiceRow({ inv }: { inv: Invoice }) {
           title="View PDF"
           onClick={(e) => {
             e.preventDefault();
-            openInvoicePdf(inv.id);
+            openPdf(inv.id);
           }}
         >
           PDF

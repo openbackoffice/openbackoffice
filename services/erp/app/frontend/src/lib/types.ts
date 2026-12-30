@@ -219,6 +219,38 @@ export interface KbSearchHit {
   tenant: string | null;
 }
 
+/** One thing the team taught the messenger assistant (LEARN-1, D201). */
+export interface AssistantLearning {
+  id: number;
+  kind: "fact" | "source" | "alias";
+  /** The sentence as typed; for a source the title of the place. */
+  text: string;
+  questions: string[];
+  names: string[];
+  /** "kb:<path>", "person:<id>", "company:<id>" or "mail:<id>". */
+  target_ref: string | null;
+  tenant_id: number;
+  tenant_name: string;
+  /** Readers need every one of these. Empty: everyone at the company. */
+  modules: string[];
+  personal: boolean;
+  taught_by: string | null;
+  mine: boolean;
+  used_count: number;
+  last_used_at: string | null;
+  updated_at: string;
+}
+
+/** A question the assistant could not answer, once per wording. */
+export interface AssistantGap {
+  ask_id: number;
+  question: string;
+  reason: "not_found" | "wrong";
+  asked_by: string | null;
+  times: number;
+  last_asked_at: string;
+}
+
 /** One [[wikilink]] found in a file. `path` is null when it points at something
  *  that is not in the knowledge base — a fact about the corpus, so it renders
  *  as plain text rather than being dropped. */
@@ -1322,6 +1354,11 @@ export interface Employee {
   onedrive_folder_url: string | null;
   skills_acquired: SkillAcquired[];
   is_active: boolean;
+  /** END-EMP-1. Pay, the certificate and the leave balance follow
+   *  employment_end_date; the record turns inactive the day after it. */
+  last_working_day: string | null;
+  employment_end_date: string | null;
+  termination_reason: string | null;
   crm_person_id: number | null;
   user_account_id: number | null;
   /** D67. Only the FACT is exposed, never the stored path: the image itself
@@ -1331,6 +1368,21 @@ export interface Employee {
   has_photo: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/** Annual leave earned and not taken on a given last day of employment. */
+export interface FinalLeave {
+  end_date: string;
+  /** False for casuals and contractors: no quota, the day counts are null. */
+  applies: boolean;
+  cycle_start: string | null;
+  entitled_days: string | null;
+  earned_days: string | null;
+  carry_over_days: string | null;
+  used_days: string | null;
+  /** Negative = more taken than earned. */
+  outstanding_days: string | null;
+  approved_after_end: number;
 }
 
 /** A login a new personnel record can be started from (2026-08-07).

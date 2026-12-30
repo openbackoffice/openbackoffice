@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Employee, PowcPrefill, ProofOfWorkCertificate } from "@/lib/types";
 import { RATING_SCALE, RATING_LABELS } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Badge, Button, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
@@ -78,7 +79,9 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
           the employee asks for it.
         </p>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Last day (defaults to today)">
+          <Field label={employee.employment_end_date
+            ? `Employed until (defaults to ${formatDate(employee.employment_end_date)})`
+            : "Employed until (defaults to today)"}>
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </Field>
         </div>
@@ -91,7 +94,7 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
         )}
         <div className="flex items-center gap-1 flex-wrap">
           <button onClick={openCertificateOfService} className="text-xs text-accent-500 hover:underline">
-            Certificate of Service (PDF) ↗
+            Certificate of Service (PDF) <Icon name="external" inline />
           </button>
           {/* Same query string as the link above — the "include reason" choice is
               part of the document, so printing must not quietly drop it. */}
@@ -108,9 +111,9 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
         <div className="flex items-center justify-between">
           <p className="text-sm font-medium text-gray-800">Proof of Work Certificate</p>
           {!issuing && (
-            <button onClick={() => setIssuing(true)} className="text-xs text-accent-500 hover:underline">
-              + Issue certificate
-            </button>
+            <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setIssuing(true)}>
+              Issue certificate
+            </Button>
           )}
         </div>
         <p className="text-xs text-gray-400">
@@ -140,7 +143,7 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
                 {formatDate(c.period_from)} → {formatDate(c.period_to)}
               </span>
               <button onClick={() => openPowcPdf(c)} className="ml-auto text-accent-500 hover:underline">
-                PDF ↗
+                PDF <Icon name="external" inline />
               </button>
               <PrintPdfButton
                 url={`/staff/employees/${employee.id}/powc/${c.id}/pdf`}
@@ -304,12 +307,12 @@ function PowcDocumentLink({ employee, cert }: { employee: Employee; cert: ProofO
     <p className="text-gray-400 mt-1">
       {cert.document_url ? (
         <>
-          <a href={cert.document_url} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy ↗</a>
+          <a href={cert.document_url} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a>
           {" · "}
           <button onClick={() => setEditing(true)} className="text-accent-500 hover:underline">edit link</button>
         </>
       ) : (
-        <button onClick={() => setEditing(true)} className="text-accent-500 hover:underline">+ link signed copy</button>
+        <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setEditing(true)}>Link signed copy</Button>
       )}
     </p>
   );

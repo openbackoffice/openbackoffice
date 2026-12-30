@@ -2,8 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Board } from "@/lib/types";
-import type { WidgetComponentProps } from "@/components/dashboard/registry";
-import { cx } from "@/components/ui";
+import WidgetCard, { WidgetNote } from "@/components/dashboard/WidgetCard";
 
 // Session 22-B, the operator’s scope-sync: "das board lebt im eigenen modul, aber im
 // dashboard-widget kann es schon auch anzeigbar sein."
@@ -13,14 +12,7 @@ import { cx } from "@/components/ui";
 // same drop can go wrong — the tile answers "where does the work stand", the
 // screen answers "move it".
 
-const LANE_TONE: Record<string, string> = {
-  todo: "text-gray-900",
-  doing: "text-accent-700",
-  blocked: "text-amber-700",
-  done: "text-emerald-700",
-};
-
-export default function BoardWidget({ span }: WidgetComponentProps) {
+export default function BoardWidget() {
   const { data, isLoading } = useQuery<Board>({
     // Matches the board page's own key shape (["board", project, tenant, mine,
     // window]) so the shared `board` prefix invalidates both together.
@@ -33,43 +25,24 @@ export default function BoardWidget({ span }: WidgetComponentProps) {
   const columns = data?.columns ?? [];
 
   return (
-    <div className="min-h-32 flex flex-col">
+    <WidgetCard title="Board" linkTo="/board" linkLabel="Open the board">
       {isLoading ? (
-        <p className="text-sm text-gray-400">Loading…</p>
+        <WidgetNote>Loading…</WidgetNote>
       ) : (
-        <>
-          <div
-            className={cx(
-              "grid gap-2 flex-1",
-              span === 2 ? "grid-cols-4" : "grid-cols-2",
-            )}
-          >
-            {columns.map((column) => (
-              <Link
-                key={column.key}
-                to={`/board#${column.key}`}
-                className="rounded-lg border border-border px-2 py-2 hover:bg-gray-100 transition-colors"
-              >
-                <span className="block text-xs text-gray-500 truncate">{column.label}</span>
-                <span
-                  className={cx(
-                    "block text-xl font-semibold tabular-nums mt-0.5",
-                    LANE_TONE[column.key] ?? "text-gray-900",
-                  )}
-                >
-                  {column.tasks.length}
-                </span>
-              </Link>
-            ))}
-          </div>
-          <p className="text-xs text-gray-400 pt-2">
-            Done counts the last {data?.done_window_days ?? 14} days.{" "}
-            <Link to="/board" className="text-accent-600 underline hover:text-accent-900">
-              Open the board
+        <div className="-mx-2 grid grid-cols-4">
+          {columns.map((column) => (
+            <Link
+              key={column.key}
+              to={`/board?lane=${column.key}`}
+              title={column.key === "done" ? `Finished in the last ${data?.done_window_days ?? 14} days` : undefined}
+              className="min-w-0 rounded-lg px-2 py-1.5 transition-colors hover:bg-card-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+            >
+              <span className="block text-2xl font-semibold tabular-nums text-gray-900">{column.tasks.length}</span>
+              <span className="block truncate text-sm text-gray-500">{column.label}</span>
             </Link>
-          </p>
-        </>
+          ))}
+        </div>
       )}
-    </div>
+    </WidgetCard>
   );
 }

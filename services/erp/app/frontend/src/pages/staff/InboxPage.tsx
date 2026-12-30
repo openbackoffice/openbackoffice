@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Employee, LeaveRequest, StaffInboxItem, TimeOffCreditList } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { StaffShell } from "@/components/staff/StaffNav";
 import { HistoricBadge, PeakSeasonBadge, SelfServiceBadge } from "@/components/staff/StaffBadges";
@@ -34,6 +35,12 @@ const STATUS_TONE: Record<string, "warning" | "info" | "success" | "neutral"> = 
 
 const STATUS_TABS = ["new", "in_progress", "done", "dismissed"] as const;
 type KioskStatus = (typeof STATUS_TABS)[number];
+const STATUS_LABEL: Record<KioskStatus, string> = {
+  new: "New",
+  in_progress: "In progress",
+  done: "Done",
+  dismissed: "Dismissed",
+};
 
 // ── Card 1: leave approvals ───────────────────────────────────────
 
@@ -53,7 +60,7 @@ function CreditCoverNote({ req }: { req: LeaveRequest }) {
     <p className={`text-xs ${covered ? "text-emerald-700" : "text-red-600"}`}>
       {covered
         ? <>Covered by open time-off credits ({data.summary.open} open today).</>
-        : <>⚠ Open credits ({data.summary.open} today) no longer cover this request. Approval will be rejected.</>}
+        : <><Icon name="warning" inline /> Open credits ({data.summary.open} today) no longer cover this request. Approval will be rejected.</>}
     </p>
   );
 }
@@ -158,7 +165,7 @@ function ApprovalsCard() {
         ) : isError ? (
           <p className="py-6 text-center text-sm text-red-500">Could not load pending approvals.</p>
         ) : sorted.length === 0 ? (
-          <p className="py-6 text-center text-sm text-gray-400">No pending approvals. 🎉</p>
+          <p className="py-6 text-center text-sm text-gray-400">No pending approvals.</p>
         ) : (
           <ul className="space-y-2">
             {sorted.map((r) => <ApprovalRow key={r.id} req={r} canDecide={canDecide} onDecided={refresh} />)}
@@ -285,7 +292,7 @@ function KioskCard() {
         actions={
           <Segmented
             value={status}
-            options={STATUS_TABS.map((s) => ({ value: s, label: s.replace("_", " ") }))}
+            options={STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
             onChange={(s) => setParams((p) => { p.set("status", s); return p; })}
             size="sm"
             ariaLabel="Kiosk message status"

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
 import { Button, Card, Eyebrow } from "@/components/ui";
 import { MODULE_ICONS } from "@/components/NavIcons";
 import { useToast } from "@/components/Toast";
@@ -107,7 +108,7 @@ export default function MenuOrderEditor() {
         {order.map((path, index) => {
           const item = byPath.get(path);
           if (!item) return null;
-          const Icon = MODULE_ICONS[item.icon];
+          const ModuleIcon = MODULE_ICONS[item.icon];
           const isHidden = hidden.has(path);
           const hideable = canHide(item);
           return (
@@ -132,7 +133,7 @@ export default function MenuOrderEditor() {
               <span aria-hidden className="text-gray-400 leading-none">
                 ⠿
               </span>
-              <Icon className="w-4 h-4" />
+              <ModuleIcon className="w-4 h-4" />
               {/* Dimmed via a TOKEN, not `opacity` (design-system §1): opacity is
                   not part of `color`, so it defeats both the ramp and the
                   contrast audit. `gray-400` is the faint text step and still
@@ -156,7 +157,7 @@ export default function MenuOrderEditor() {
                   title={isHidden ? "Show in the menu" : "Hide from the menu"}
                   className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
                 >
-                  <span aria-hidden>{isHidden ? "🚫" : "👁"}</span>
+                  <span aria-hidden>{isHidden ? <Icon name="block" inline /> : <Icon name="eye" inline />}</span>
                 </button>
               )}
               {/* The keyboard path. Native drag and drop has none, so a reorder
@@ -169,7 +170,7 @@ export default function MenuOrderEditor() {
                   aria-label={`Move ${item.label} earlier`}
                   className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
                 >
-                  ←
+                  <Icon name="back" inline />
                 </button>
                 <button
                   type="button"
@@ -178,7 +179,7 @@ export default function MenuOrderEditor() {
                   aria-label={`Move ${item.label} later`}
                   className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
                 >
-                  →
+                  <Icon name="next" inline />
                 </button>
               </span>
             </li>

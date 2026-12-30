@@ -2,21 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import WidgetCard, { WidgetNote } from "@/components/dashboard/WidgetCard";
-import { Badge, cx } from "@/components/ui";
+import Icon from "@/components/Icon";
+import { formatMailDate } from "@/lib/mailFormat";
+import { Badge, ROW, RowList, RowText } from "@/components/ui";
 import type { MailListItem } from "@/lib/types";
 
 interface InboxPreview {
   items: MailListItem[];
   total: number;
   unread: number;
-}
-
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const hours = Math.floor(diff / 3_600_000);
-  if (hours < 1) return "now";
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
 }
 
 // Shared inbox preview. Mail is cross-tenant since D29 — every user sees the
@@ -55,39 +49,32 @@ export default function EmailWidget() {
       ) : data.items.length === 0 ? (
         <WidgetNote>Inbox is empty.</WidgetNote>
       ) : (
-        <div className="divide-y divide-border">
-          {data.items.map((m) => {
-            const isUnread = !m.read_at;
-            return (
-              <Link
-                key={m.id}
-                to="/mail"
-                className="block px-1 py-1.5 rounded hover:bg-gray-100"
-              >
-                <div className="flex items-baseline gap-2 min-w-0">
-                  {isUnread && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent-500 flex-shrink-0" aria-hidden />
-                  )}
-                  <span
-                    className={cx(
-                      "min-w-0 truncate text-sm",
-                      isUnread ? "font-semibold text-gray-900" : "text-gray-700",
-                    )}
-                  >
-                    {m.from_name || m.from_addr}
-                  </span>
-                  <span className="ml-auto whitespace-nowrap text-xs text-gray-400 flex-shrink-0">
-                    {m.replied_at && <span title="Replied">↩ </span>}
-                    {timeAgo(m.received_at)}
-                  </span>
-                </div>
-                <p className={cx("text-xs truncate mt-0.5", isUnread ? "text-gray-500" : "text-gray-400")}>
-                  {m.subject || "(no subject)"}
-                </p>
+        <RowList>
+          {data.items.map((m) => (
+            <li key={m.id}>
+              <Link to={`/mail?mail=${m.id}`} className={ROW}>
+                <RowText
+                  strong={!m.read_at}
+                  title={
+                    <>
+                      {!m.read_at && (
+                        <span aria-label="unread" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-accent-500 align-middle" />
+                      )}
+                      {m.from_name || m.from_addr}
+                    </>
+                  }
+                  aside={
+                    <span className="flex items-center gap-1 text-xs text-gray-500">
+                      {m.replied_at && <Icon name="reply" className="h-3.5 w-3.5" />}
+                      {formatMailDate(m.received_at)}
+                    </span>
+                  }
+                  sub={m.subject || "(no subject)"}
+                />
               </Link>
-            );
-          })}
-        </div>
+            </li>
+          ))}
+        </RowList>
       )}
     </WidgetCard>
   );

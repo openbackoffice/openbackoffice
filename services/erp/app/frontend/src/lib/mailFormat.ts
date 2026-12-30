@@ -1,4 +1,5 @@
-import { businessDay, businessTimeZone, parseApi } from "@/lib/datetime";
+import { businessDay, businessTimeZone, formatDateTime, formatDayShort, formatTime, parseApi } from "@/lib/datetime";
+import { appLocale } from "@/lib/regional";
 import type { MailAttachment, MailListItem } from "@/lib/types";
 
 /** Whether the body embeds this attachment as an inline `cid:` image. */
@@ -31,33 +32,37 @@ export function visibleAttachments(
   return attachments.filter((a) => a.size_bytes > 0 && !isInlineReferenced(a, bodyHtml));
 }
 
-// A function, not a constant: the zone is the installation's (NI-2 b2) and is
-// only known after main.tsx has loaded it, well after this module is imported.
-const tz = () => ({ timeZone: businessTimeZone() });
-
 /** Inbox-style date: time for today, weekday for this week, date otherwise.
  *
  *  "Today" is a business day too — comparing raw Date objects put a mail that
  *  arrived at 01:00 in the town under yesterday's weekday. */
 export function formatMailDate(iso: string): string {
+  if (businessDay(iso) === businessDay(new Date().toISOString())) return formatTime(iso);
   const d = parseApi(iso);
-  const sameDay = businessDay(iso) === businessDay(new Date().toISOString());
-  if (sameDay) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", ...tz() });
   const days = (Date.now() - d.getTime()) / 86_400_000;
-  if (days < 6) return d.toLocaleDateString([], { weekday: "short", ...tz() });
-  return d.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric", ...tz() });
+  if (days >= 0 && days < 6) {
+    return d.toLocaleDateString(appLocale(), { weekday: "short", timeZone: businessTimeZone() });
+  }
+  return formatDayShort(iso);
 }
 
 export function formatMailDateTime(iso: string): string {
-  return parseApi(iso).toLocaleString([], {
-    day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", ...tz(),
-  });
+  return formatDateTime(iso);
 }
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Who a line in the list is about. Under Sent the sender is always one of us,
+ *  so the recipient is the news there. */
+export function rowLabel(
+  mail: Pick<MailListItem, "from_name" | "from_addr" | "to_addrs" | "imap_folder">,
+): string {
+  if (mail.imap_folder === "Sent" && mail.to_addrs.length > 0) return `To ${mail.to_addrs.join(", ")}`;
+  return senderLabel(mail);
 }
 
 export function senderLabel(mail: Pick<MailListItem, "from_name" | "from_addr">): string {

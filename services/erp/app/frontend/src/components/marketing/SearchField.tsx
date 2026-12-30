@@ -48,7 +48,7 @@ export default function SearchField({
   return (
     <Input
       dense
-      className="w-48"
+      className="w-48 max-md:w-full"
       type="search"
       placeholder={placeholder}
       value={text}

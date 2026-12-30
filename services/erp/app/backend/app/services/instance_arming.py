@@ -139,6 +139,8 @@ JOB_CHANNELS: dict[str, tuple[str, ...]] = {
     # Every channel on purpose: it runs as soon as this machine is armed for
     # anything, and a copy on a foreign machine (armed for nothing) stays quiet.
     "profit_loss_sheets": CHANNEL_KEYS,
+    # END-EMP-1: database only, same reasoning as the line above.
+    "employment_end": CHANNEL_KEYS,
 }
 
 
@@ -170,6 +172,7 @@ JOB_MODULES: dict[str, str | None] = {
     # asker holds; its housekeeping belongs to none of them.
     "bot_assistant_purge": None,
     "profit_loss_sheets": "finance",
+    "employment_end": "staff",
 }
 
 

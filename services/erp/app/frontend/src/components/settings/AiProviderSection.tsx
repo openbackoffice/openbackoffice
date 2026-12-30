@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { activePresetFor } from "@/lib/aiPresets";
 import type { AiModelList, AiProvider, AiTaskConfig, AiTaskUpdate } from "@/lib/types";
 import { Badge, Button, Field, Input, Select } from "@/components/ui";
+import { appLocale } from "@/lib/regional";
 
 /** Where each kind of AI call goes (extra round after Session 22, D140–D143).
  *
@@ -234,7 +235,7 @@ function TaskCard({ task, presets }: { task: AiTaskConfig; presets: AiProvider["
       {task.kind !== "embedding" && (
         <Field
           label="Context limit (tokens)"
-          hint={`In effect: ${task.max_input_tokens.toLocaleString()}. Empty uses the built-in default. Context is dropped to fit; the question never is.`}
+          hint={`In effect: ${task.max_input_tokens.toLocaleString(appLocale())}. Empty uses the built-in default. Context is dropped to fit; the question never is.`}
         >
           <Input
             type="number"

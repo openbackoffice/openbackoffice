@@ -134,10 +134,10 @@ async def certificate_of_service_pdf(
     user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """The mandatory exit certificate. end_date defaults to today (issued on the day
-    of leaving); termination_reason prints ONLY when passed — s42(1)(g) puts it on
-    the certificate solely at the employee's request, so absence of the param is
-    absence of the request.
+    """The mandatory exit certificate. end_date defaults to the recorded end of
+    employment, and to today while none is recorded. termination_reason prints
+    ONLY when passed — s42(1)(g) puts it on the certificate solely at the
+    employee's request, so absence of the param is absence of the request.
     """
     emp = await _require_employee(session, employee_id, user)
     if emp.hire_date is None:
@@ -161,7 +161,8 @@ async def certificate_of_service_pdf(
 
     pdf_bytes = await run_in_threadpool(
         render_certificate_of_service_pdf,
-        emp, tenant, emp.hire_date, end_date or date.today(), remuneration, termination_reason,
+        emp, tenant, emp.hire_date, end_date or emp.employment_end_date or date.today(),
+        remuneration, termination_reason,
     )
     return Response(
         content=pdf_bytes,
@@ -190,7 +191,8 @@ async def powc_prefill(
         source_review_year=review.year if review else None,
         skills=emp.skills_acquired or [],
         period_from=emp.hire_date,
-        period_to=date.today(),
+        # Never past the end, and never a period that has not happened yet.
+        period_to=min(emp.employment_end_date or date.today(), date.today()),
     )
 
 

@@ -178,7 +178,7 @@ export default function PaymentsCard({
             title="No payments recorded yet."
             hint={
               canRecord
-                ? "Money that has actually moved goes here; the status follows from it (D80)."
+                ? "Money that has actually moved goes here; the status follows from it."
                 : undefined
             }
           />

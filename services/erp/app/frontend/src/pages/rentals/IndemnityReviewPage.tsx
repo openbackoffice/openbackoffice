@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, IndemnityStatus, IndemnitySubmission } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import { Badge, Button, Card, CardBody, EmptyState, Segmented, Select } from "@/components/ui";
@@ -142,7 +143,7 @@ export default function IndemnityReviewPage() {
           <ul className="text-xs text-gray-500 space-y-1">
             <li>
               <strong className="text-gray-700">Matched</strong>: the form was linked to its stay on its
-              own (same unit, arrival within a day). The stay shows “Indemnity confirmed ✓”. Nothing to do.
+              own (same unit, arrival within a day). The stay shows “Indemnity confirmed <Icon name="check" inline />”. Nothing to do.
             </li>
             <li>
               <strong className="text-gray-700">Needs review</strong>: the ERP could not decide.
@@ -195,7 +196,7 @@ export default function IndemnityReviewPage() {
                     {s.booking && (
                       <p className="text-xs mt-1">
                         <Link to={`/rentals/bookings/${s.booking.id}`} className="text-accent-600 hover:underline">
-                          {s.booking.property_name}: {s.booking.guest_name ?? "Guest"}, {formatDate(s.booking.check_in)} ↗
+                          {s.booking.property_name}: {s.booking.guest_name ?? "Guest"}, {formatDate(s.booking.check_in)} <Icon name="external" inline />
                         </Link>
                       </p>
                     )}
@@ -203,12 +204,12 @@ export default function IndemnityReviewPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {s.person_id && (
                       <Link to={`/contacts/persons/${s.person_id}`} className="text-xs text-accent-600 hover:underline">
-                        CRM contact ↗
+                        CRM contact <Icon name="external" inline />
                       </Link>
                     )}
                     {s.mail_id && (
                       <Link to={`/mail?mail=${s.mail_id}`} className="text-xs text-accent-600 hover:underline">
-                        Mail ↗
+                        Mail <Icon name="external" inline />
                       </Link>
                     )}
                   </div>

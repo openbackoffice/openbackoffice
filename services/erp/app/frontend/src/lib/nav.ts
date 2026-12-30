@@ -73,6 +73,22 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/me", label: "My page", selfService: true, icon: "me" },
 ];
 
+/** Whether a path belongs to a menu entry: its own screen or anything below it. */
+export function isUnder(pathname: string, item: Pick<NavItem, "to" | "end">): boolean {
+  return pathname === item.to || (!item.end && pathname.startsWith(`${item.to}/`));
+}
+
+/** The module whose list a record came from, or null on every other screen.
+ *
+ *  A record is a path with a number in it, or something being made: an invoice,
+ *  a contact, the leave request of an employee. On a phone those screens show a
+ *  way back instead of the app's own icons. An app on the home screen has no
+ *  browser around it, so without this there would be none. */
+export function moduleOfRecord(pathname: string): NavItem | null {
+  if (!/\/(\d+|new)(\/|$)|\/compose$/.test(pathname)) return null;
+  return NAV_ITEMS.find((item) => item.to !== "/" && isUnder(pathname, item)) ?? null;
+}
+
 /** The one entry a user must not be able to hide (FB6).
  *
  *  Settings is where modules are granted and where the profile lives. An

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDate, formatDateTime, formatTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/blobFile";
 import type { Interview, InterviewForm, InterviewTarget, Meeting, MeetingDetail, MeetingStatus } from "@/lib/types";
 import { useNavigate } from "react-router-dom";
 import Markdown from "@/components/Markdown";
@@ -9,7 +11,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Badge, Button, Field, Modal, ScrollArea, Segmented, Select, Textarea } from "@/components/ui";
 import { AudioPlayers, useMeetingAudio } from "@/components/meetings/MeetingAudio";
 import MeetingTranscriptPanel from "@/components/meetings/MeetingTranscriptPanel";
-import { appLocale } from "@/lib/regional";
 import { formatClock, formatDuration } from "@/components/meetings/meetingFormat";
 
 /** What a status means to the person looking at it (MEET-1). */
@@ -32,7 +33,7 @@ export function statusTone(status: MeetingStatus): "neutral" | "info" | "success
 
 export function meetingTitle(m: Pick<Meeting, "title" | "started_at" | "created_at">): string {
   if (m.title) return m.title;
-  const when = new Date(m.started_at ?? m.created_at).toLocaleDateString(appLocale());
+  const when = formatDate(m.started_at ?? m.created_at);
   return `Meeting, ${when}`;
 }
 
@@ -116,12 +117,7 @@ export default function MeetingDialog({ meetingId, onClose }: { meetingId: numbe
 
   async function downloadMinutes() {
     const r = await api.get(`/meetings/${meetingId}/minutes.md`, { responseType: "blob" });
-    const url = URL.createObjectURL(r.data as Blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `minutes-${meetingId}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveBlob(r.data as Blob, `minutes-${meetingId}.md`);
   }
 
   return (
@@ -147,7 +143,7 @@ export default function MeetingDialog({ meetingId, onClose }: { meetingId: numbe
             <span aria-hidden>·</span>
             <span>Recorded by {m.recorded_by_name}</span>
             <span aria-hidden>·</span>
-            <span title={new Date(m.consent_confirmed_at).toLocaleString(appLocale())}>
+            <span title={formatDateTime(m.consent_confirmed_at)}>
               Consent confirmed by {m.consent_by_name}
             </span>
           </div>
@@ -160,7 +156,7 @@ export default function MeetingDialog({ meetingId, onClose }: { meetingId: numbe
           {m.audio_held_for_article && m.audio_delete_after && (
             <p className="text-xs text-gray-500">
               The audio is kept for the interview article until it is published, at the latest until{" "}
-              {new Date(`${m.audio_delete_after}Z`).toLocaleDateString(appLocale())}. It is not in the backup.
+              {formatDate(m.audio_delete_after)}. It is not in the backup.
             </p>
           )}
 
@@ -411,14 +407,14 @@ function progressText(m: MeetingDetail): string {
   if (m.status === "analysing") return "The transcript is done; the minutes are being written.";
   if (m.status === "separating") {
     if (!m.in_progress) return "Queued: the voices are separated again as soon as the server is free.";
-    const time = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: "2-digit", minute: "2-digit" });
+    const time = formatTime;
     return m.estimated_ready_at
       ? `Separating the voices again, expected around ${time(m.estimated_ready_at)}. The words and the minutes stay as they are.`
       : "Separating the voices again. The words and the minutes stay as they are.";
   }
   if (!m.in_progress) return "Queued: the server transcribes one meeting at a time. This one starts within a minute, or after the one in progress.";
   if (m.estimated_ready_at && m.stage_started_at) {
-    const time = (iso: string) => new Date(iso).toLocaleTimeString(appLocale(), { hour: "2-digit", minute: "2-digit" });
+    const time = formatTime;
     return `Transcribing and telling the voices apart on the company server, since ${time(m.stage_started_at)}. Expected around ${time(m.estimated_ready_at)}.`;
   }
   return "Transcribing on the company server. This takes about half an hour per hour of meeting.";

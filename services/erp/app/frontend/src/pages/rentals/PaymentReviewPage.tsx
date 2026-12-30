@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { RentalPaymentTodo, RentalStayChoice } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import TenantBadge from "@/components/TenantBadge";
@@ -113,7 +114,7 @@ function TodoRow({ item, onDone }: { item: RentalPaymentTodo; onDone: () => void
         <TenantBadge tenantId={item.tenant_id} short />
         {item.booking_id ? (
           <Link to={`/rentals/bookings/${item.booking_id}#payments`} className="text-sm text-accent-600 hover:underline">
-            {item.label} ↗
+            {item.label} <Icon name="external" inline />
           </Link>
         ) : (
           <span className="text-sm text-gray-900">{item.label}</span>
@@ -127,7 +128,7 @@ function TodoRow({ item, onDone }: { item: RentalPaymentTodo; onDone: () => void
       {(item.kind === "check" || item.kind === "unreadable_mail" || item.mail_id || item.payment_id) && (
         <div className="flex items-center gap-2 flex-wrap">
           {item.mail_id && (
-            <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${item.mail_id}`}>Mail ↗</Link>
+            <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${item.mail_id}`}>Mail <Icon name="external" inline /></Link>
           )}
           {item.payment_id && <AssignStay paymentId={item.payment_id} onDone={onDone} />}
           {item.kind === "check" && item.review_id && (

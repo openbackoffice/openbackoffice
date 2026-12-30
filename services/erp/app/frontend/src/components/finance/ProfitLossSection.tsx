@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { useTenants } from "@/components/TenantBadge";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -317,7 +318,7 @@ function Figures({
     },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
       {tiles.map((t) => (
         <Card key={t.label}>
           <CardBody>
@@ -531,7 +532,7 @@ function Breakdown({
                   )}
                 >
                   <span aria-hidden className={cx("text-gray-400 transition-transform", isOpen && "rotate-90")}>
-                    ›
+                    <Icon name="next" inline />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-gray-900">{row.label}</span>
                   <span className="whitespace-nowrap font-medium text-gray-900 tabular-nums">

@@ -42,23 +42,7 @@ export default function StaffNav() {
     { to: "/staff/thirteenth-cheque", label: "13th cheque" },
   ];
 
-  // Every part of this row has a FIXED height (pills h-7 inside p-0.5, badge
-  // 16px inside the pill's 28px, switcher dense h-7): the badge count loading
-  // in used to grow the row by a few pixels, which read as the sub-menu
-  // jumping between pages (the operator 2026-07-27).
-  return (
-    <div className="flex items-center justify-between flex-wrap gap-3">
-      {/* Scrolls sideways rather than wrapping (14-D). Thirteen pills need
-          806px at the 150% text scale and get 601 in a 1024 window. Wrapping
-          would give the strip a second row and undo the fixed height above —
-          the exact "sub-menu jumps between pages" bug 14-C measured away. A
-          scroll strip keeps every page's nav 34px tall at every scale.
-          The strip itself moved to `ModuleNav` in 23-B: it was the fourth
-          identical copy, and only two of the four actually scrolled. */}
-      <ModuleNav ariaLabel="Staff sections" links={links} />
-      <ActiveCompanySwitcher />
-    </div>
-  );
+  return <ModuleNav ariaLabel="Staff sections" links={links} />;
 }
 
 /** The shared scaffold of every staff top-level page: one PageHeader that is
@@ -75,20 +59,16 @@ export function StaffShell({
   children: ReactNode;
 }) {
   // NI-0 N5 / NI-4: say which country's labour law this module applies, on
-  // every staff page — and say it plainly when it applies none.
+  // every staff page, under the content since MOB-MAIL: it is true every
+  // day and stood between the title and the list. Said plainly when it applies none.
   const { loaded, jurisdiction } = useActiveCompany();
   const { user } = useAuth();
   return (
     <div className="space-y-4">
-      {/* The actions container always reserves button height (min-h-9), even on
-          pages without actions — otherwise the header row is 8px shorter there
-          and the sub-navigation visibly jumps between pages. */}
       <PageHeader
         title="Staff"
-        subtitle={loaded && jurisdiction ? jurisdiction.staff_notice : undefined}
         actions={actions}
-        // Same reservation, same reason as Rentals (MOB-1).
-        reserveActions
+        scope={<ActiveCompanySwitcher />}
       />
       <StaffNav />
       {loaded && !jurisdiction && (
@@ -102,6 +82,7 @@ export function StaffShell({
         </p>
       )}
       {children}
+      {loaded && jurisdiction && <p className="pt-2 text-xs text-gray-500">{jurisdiction.staff_notice}</p>}
     </div>
   );
 }

@@ -134,6 +134,10 @@ export const SLOW_ROUTES: ReadonlyArray<{ pattern: RegExp; ms: number }> = [
   // Batch: rclone wait plus one vision call per new file.
   { pattern: /^\/document-intake\/scan$/, ms: BATCH_TIMEOUT_MS },
   { pattern: /^\/document-intake\/folders\/\d+\/initial-scan$/, ms: BATCH_TIMEOUT_MS },
+  // A file coming DOWN is the same wire as one going up. 20 MB, the most a mail
+  // may carry, is over the default on anything below 6 Mbit/s, and a phone is
+  // where an attachment gets opened (MOB-MAIL).
+  { pattern: /^\/mail\/attachments\/\d+\/download$/, ms: UPLOAD_TIMEOUT_MS },
   // One guest mail sent by hand from the booking (GS-2). See MAIL_SEND_TIMEOUT_MS.
   { pattern: /^\/bookings\/\d+\/automation\/send\/[a-z_]+$/, ms: MAIL_SEND_TIMEOUT_MS },
 ];

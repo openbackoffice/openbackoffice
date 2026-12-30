@@ -9,6 +9,17 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // What only changes with an upgrade, apart from what changes with every
+        // release: a browser that has it does not fetch it again.
+        manualChunks: {
+          vendor: ["react", "react-dom", "react-router-dom", "@tanstack/react-query", "axios"],
+        },
+      },
+    },
+  },
   server: {
     // Docker Desktop on Windows doesn't forward host filesystem change events
     // into the container's bind mount, so chokidar's default (inotify-based)

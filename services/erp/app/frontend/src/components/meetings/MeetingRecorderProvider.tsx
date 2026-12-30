@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { formatDateTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
-import { appLocale } from "@/lib/regional";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
 import { Button, Field, Input, Modal, Segmented, Select, Textarea } from "@/components/ui";
@@ -313,7 +313,7 @@ export function MeetingRecorderProvider({ children }: { children: ReactNode }) {
       {!recording && !after && background && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-40 max-w-sm rounded-lg border border-border bg-card-raised px-3 py-2 text-xs text-gray-700"
+          className="fixed left-4 bottom-[calc(var(--bar-h,0px)+1rem)] md:left-auto md:right-4 z-40 max-w-sm rounded-lg border border-border bg-card-raised px-3 py-2 text-xs text-gray-700"
         >
           {background}
         </div>
@@ -755,7 +755,7 @@ function AbandonedDialog({
           <div key={m.public_id} className="space-y-2 rounded-lg border border-border bg-card-raised p-3">
             <div className="text-sm font-medium text-gray-900">Meeting with {m.target_label}</div>
             <div className="text-xs text-gray-500">
-              Started {new Date(m.started_at).toLocaleString(appLocale())} · {formatClock(m.duration_seconds)} saved ·{" "}
+              Started {formatDateTime(m.started_at)} · {formatClock(m.duration_seconds)} saved ·{" "}
               {formatBytes(m.total_bytes)}
             </div>
             <div className="flex flex-wrap justify-end gap-2">

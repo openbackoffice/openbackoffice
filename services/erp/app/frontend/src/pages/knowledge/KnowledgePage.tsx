@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
+  AssistantGap,
   KbExportRun,
   KbExportStatus,
   KbFileRef,
@@ -17,6 +18,7 @@ import { useInstanceBranding } from "@/lib/useInstanceBranding";
 import { useToast } from "@/components/Toast";
 import { useTenants } from "@/components/TenantBadge";
 import KbFilePreview, { KbFileRow } from "@/components/knowledge/KbFilePreview";
+import { GapList, LearnedList } from "./LearnedPanel";
 import {
   Button,
   Card,
@@ -26,6 +28,7 @@ import {
   FilterSheet,
   Input,
   PageHeader,
+  Segmented,
   Select,
   StickyToolbar,
   TOOLBAR_CLEARANCE,
@@ -57,6 +60,10 @@ import {
 
 /** How many rows the file list renders before it stops and says so. */
 const LIST_CAP = 200;
+
+/** LEARN-1: the documents, what the assistant was taught, what it lacks. */
+const VIEWS = ["documents", "learned", "gaps"] as const;
+type View = (typeof VIEWS)[number];
 
 /** Indentation per level, capped so a deep corpus cannot squeeze the label out
  *  of an 18rem column.
@@ -578,6 +585,7 @@ export default function KnowledgePage() {
   const topic = params.get("topic");
   const folder = params.get("folder");
   const tenant = params.get("company");
+  const view: View = VIEWS.find((v) => v === params.get("view")) ?? "documents";
   const isSearching = search.trim().length >= 2;
   const mayAssign = can("knowledge", "manage");
 
@@ -671,6 +679,13 @@ export default function KnowledgePage() {
     enabled: isSearching,
   });
 
+  // Asked for on every view: the number on the switch is what tells somebody
+  // that there is something to answer.
+  const { data: gaps = [], isLoading: gapsLoading } = useQuery<AssistantGap[]>({
+    queryKey: ["kb-gaps"],
+    queryFn: () => api.get("/kb/gaps").then((r) => r.data),
+  });
+
   // The tree opens at the top level only. The ancestors of the CURRENT
   // selection are seeded in, so a shared ?folder=A/B/C link lands on an open
   // tree with the node marked — seeded rather than derived, so the reader can
@@ -736,6 +751,53 @@ export default function KnowledgePage() {
   const folderTooDeep = folderMissing && allRows.length > 0;
   const folderLabel = folder ? folder.split("/").pop() ?? folder : null;
 
+  const viewSwitch = (
+    <Segmented
+      tabs
+      ariaLabel="View"
+      value={view}
+      onChange={(v) => {
+        // A new view starts clean: a document search means nothing to the gaps.
+        setParams(v === "documents" ? {} : { view: v }, { replace: false });
+      }}
+      options={[
+        { value: "documents", label: "Documents" },
+        { value: "learned", label: "Learned" },
+        { value: "gaps", label: gaps.length ? `Gaps (${gaps.length})` : "Gaps" },
+      ]}
+    />
+  );
+
+  if (view !== "documents") {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Knowledge" />
+        {viewSwitch}
+        {view === "learned" ? (
+          <>
+            <Input
+              type="search"
+              placeholder="Search what the assistant learned"
+              aria-label="Search what the assistant learned"
+              value={search}
+              onChange={(e) => setParam("q", e.target.value || null)}
+            />
+            <LearnedList search={search.trim()} onOpenFile={(path) => setParam("file", path)} />
+          </>
+        ) : (
+          <GapList gaps={gaps} loading={gapsLoading} />
+        )}
+        {preview && (
+          <KbFilePreview
+            path={preview}
+            onClose={() => setParam("file", null)}
+            onNavigate={(path) => setParam("file", path)}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* No subtitle (the operator 2026-08-02: "bei knowledge rutscht sie etwas
@@ -747,6 +809,7 @@ export default function KnowledgePage() {
           describes what you are searching, and it CHANGES as you filter, which
           is not something a page title should do. */}
       <PageHeader title="Knowledge" />
+      {viewSwitch}
 
       <section className={TOOLBAR_CLEARANCE}>
         <StickyToolbar>

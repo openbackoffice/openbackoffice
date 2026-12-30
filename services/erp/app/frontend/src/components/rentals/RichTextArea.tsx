@@ -3,6 +3,7 @@ import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
+import Icon from "@/components/Icon";
 import { TOUCH_TARGET } from "@/components/ui";
 
 export interface RichTextAreaHandle {
@@ -229,15 +230,15 @@ const RichTextArea = forwardRef<RichTextAreaHandle, {
           className={btn(Boolean(editor?.isActive("bold")))} title="Bold"><strong>B</strong></button>
         <button type="button" onClick={() => editor?.chain().focus().toggleItalic().run()}
           className={btn(Boolean(editor?.isActive("italic")))} title="Italic"><em>I</em></button>
-        <button type="button" onClick={setLink}
+        <button aria-label="Link" type="button" onClick={setLink}
           className={btn(Boolean(editor?.isActive("link")))}
-          title="Link — select text to turn it into a link, or click with nothing selected to insert one">🔗</button>
+          title="Link: select text to turn it into a link, or click with nothing selected to insert one"><Icon name="link" inline /></button>
         <button type="button" onClick={() => editor?.chain().focus().toggleBulletList().run()}
           className={btn(Boolean(editor?.isActive("bulletList")))} title="Bullet list">•≡</button>
         {allowImages && (
-          <button type="button" onClick={insertImage}
+          <button aria-label="Image" type="button" onClick={insertImage}
             className={btn(Boolean(editor?.isActive("image")))}
-            title="Image — paste a media URL from your website. Use a sized version, not the full-size original.">🖼</button>
+            title="Image: paste a media URL from your website. Use a sized version, not the full-size original."><Icon name="image" inline /></button>
         )}
       </div>
       <EditorContent editor={editor} />

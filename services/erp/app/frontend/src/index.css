@@ -54,14 +54,14 @@
    * rule that cannot get out of step with a re-render, the stored value is never
    * touched — "eine änderung am desktop soll die mobile-ansicht nicht
    * beeinflussen" — and there is no second setting to keep in sync. The
-   * breakpoint is Tailwind's `md` (768px) minus one, so it agrees with every
+   * breakpoint is the one in `src/lib/breakpoint.ts`, so it agrees with every
    * `md:` in the app; a mismatch here would put the phone layout on one side of
    * the line and the phone type scale on the other. `!important` because the
    * inline style `applyAppearance` writes onto <html> would otherwise win.
    *
    * Settings → Appearance says this out loud. Without that sentence the control
    * looks broken: you tap four sizes on a phone and nothing moves. */
-  @media (max-width: 767px) {
+  @media (max-width: 767.98px), (max-height: 479.98px) and (pointer: coarse) {
     :root {
       --ui-scale: 1 !important;
     }
@@ -93,12 +93,43 @@
 
   body {
     background-color: var(--bg);
+    /* A phone on its side, app drawn to the edges: beside the camera is nothing
+     * to read. What is `fixed` keeps clear on its own (`fixed-screen`). */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  /* The browser's own blue was the only blue in the app. */
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: var(--accent);
   }
 
   input,
   textarea,
   select {
     color-scheme: inherit;
+  }
+
+  /* 16px in every field on a touch device, and not as a matter of taste
+   * (MOB-MAIL, 2026-12-29). iOS Safari zooms the whole page in when a field with
+   * smaller text gets the focus, and does not zoom back out: the page is then
+   * wider than the screen, cut off at the right on every screen that follows.
+   * That is the first thing visible in the operator’s screenshot of the mail module.
+   *
+   * `!important` because the sizes it has to beat are utilities on the element
+   * itself (`text-sm`, `text-xs`), spread over every form in the app. The
+   * threshold is in CSS px, so this is px too: at another text scale 1rem would
+   * be the wrong number. `pointer: coarse` brings in the iPad, which has the
+   * same rule and a wider screen. */
+  @media (max-width: 767.98px), (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+    textarea,
+    select,
+    [contenteditable="true"] {
+      font-size: 16px !important;
+    }
   }
 
   /* Numbers in tables and money fields must not shift width between renders. */
@@ -296,42 +327,218 @@
 
 }
 
-/* The page header's collapsed page actions (Session MOB-1, Zug 3).
- *
- * ⚠️ A STYLESHEET RULE, DELIBERATELY, AGAINST THE HOUSE RULE THAT SAYS
- * TAILWIND — because the Tailwind spelling of it does not exist. The class
- * `max-md:[&>*:not(:first-child)]:hidden` was written first, read correctly as
- * source, and never reached the stylesheet: nothing in the generated CSS
- * mentioned `first-child`, the actions row stayed 96px tall, and the only
- * symptom was that the fix appeared to do nothing. Tailwind's extractor does
- * not take an arbitrary variant holding `*`, `(` and `)` — and a utility that
- * fails SILENTLY is worse here than a rule in a file, because the measurement
- * says "unchanged" and points at the component.
- *
- * `PageHeader` cannot hand the first action to one place and the rest to
- * another: `actions` is an opaque `ReactNode`, and a fragment of three buttons
- * is ONE React child and three DOM children. A selector needs to know nothing
- * about any of that.
- *
- * ⚠️ UNLAYERED, AND WITHOUT `:where()`. Both were wrong in the first version
- * and wrong for the same reason, which cost a full measurement round:
- *
- *   - inside `@layer components` the rule loses to EVERY Tailwind utility
- *     regardless of specificity, because `@tailwind utilities` declares a
- *     later cascade layer and layer order beats specificity outright;
- *   - `:where()` then holds the selector at zero, so even unlayered it would
- *     lose to the single class on the element.
- *
- * The symptom was precise and misleading: on `/finance` the second action is a
- * bare `<a>` with no class and the row collapsed correctly, while on
- * `/pos/journal` both actions are `Button`s carrying `inline-flex` and the
- * header stayed at 101px. One route "proved" the rule worked.
- *
- * Unlayered and with real specificity, an action that genuinely must stay
- * visible on a phone can still say so with `!` (`max-md:!inline-flex`), which
- * is the escape hatch `:where()` was meant to provide. */
-@media (max-width: 767px) {
-  [data-page-actions="collapsed"] > *:not(:first-child) {
+/* A row that scrolls sideways under a finger says so by being cut off at the
+ * edge. A scrollbar under it on a desktop is a second line that says nothing. */
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* One place on the screen for the thing you do next: bottom right, above the
+ * bar where there is one. The till uses it up to `lg`, a page's primary action on
+ * a phone only (below). */
+[data-floating] {
+  position: fixed;
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--bar-h, env(safe-area-inset-bottom, 0px)) + 0.75rem);
+  z-index: 20;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  transition:
+    transform 0.2s ease-out,
+    background-color 0.15s;
+}
+
+/* ── The bottom of a phone (2026-12-30) ───────────────────────────────────────
+ *
+ * Two things live there and nothing else: the bar with the modules
+ * (`PhoneNav`), and above it on the right the ONE primary action of the screen.
+ *
+ * ⚠️ A STYLESHEET, DELIBERATELY, AGAINST THE HOUSE RULE THAT SAYS TAILWIND.
+ * `PageHeader` cannot hand the primary action to one place and the others to
+ * another: `actions` is an opaque node, and a fragment of three buttons is ONE
+ * React child and three DOM children. A selector needs to know nothing about any
+ * of that. Unlayered as well: inside a layer these rules lose to every utility
+ * on the button they have to move, whatever their specificity.
+ *
+ * `data-bar="hidden"` and `data-keyboard` are set by `usePhoneBar`. */
+@media (max-width: 767.98px), (max-height: 479.98px) and (pointer: coarse) {
+  :root {
+    --bar-h: calc(52px + env(safe-area-inset-bottom, 0px));
+    --float-h: 0px;
+  }
+
+  /* Set by `PageHeader` on the screens that have a primary action. */
+  :root[data-action] {
+    --float-h: 56px;
+  }
+
+  [data-phone-nav] {
+    transition: transform 0.2s ease-out;
+  }
+
+  :root[data-bar="hidden"] [data-phone-nav] {
+    transform: translateY(100%);
+  }
+
+  /* The end of every page stays clear of the bar, and of the floating action on
+   * the screens that have one: whatever is last can always be scrolled free.
+   * `:root main`, because `main` alone loses to the `p-4` on it, and then
+   * "Create booking" lay under the bar where nobody could press it. */
+  body {
+    /* No shell around the page here, so no second grey at its edges. */
+    background-color: var(--surface);
+  }
+
+  :root main {
+    padding-bottom: calc(var(--bar-h) + var(--float-h) + 1.5rem);
+  }
+
+  /* The row of actions itself takes no space. What floats out of it is
+   * `position: fixed`, and a fixed box is not clipped by a parent of no size.
+   * `visibility` and not `display`, because one of the folded actions may have
+   * opened a dialog, which is rendered inside this row and has to stay. */
+  [data-page-actions="collapsed"] {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  [data-page-actions] [role="dialog"],
+  [data-page-actions] [role="presentation"] {
+    visibility: visible;
+  }
+
+  [data-page-actions] > [data-primary],
+  [data-page-actions] > a > [data-primary],
+  [data-page-actions] > [data-action-menu] > [data-primary] {
+    min-height: 44px;
+    position: fixed;
+    right: calc(1rem + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--bar-h) + 0.75rem);
+    z-index: 20;
+    padding-inline: 1.125rem;
+    visibility: visible;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+    transition:
+      transform 0.2s ease-out,
+      background-color 0.15s;
+  }
+
+  /* While you read down, the action follows the bar to the edge and folds to its
+   * icon. Only an action WITH an icon folds; "Mark as paid" stays a sentence. */
+  :root[data-bar="hidden"] [data-floating],
+  :root[data-bar="hidden"] [data-page-actions] [data-primary] {
+    transform: translateY(52px);
+  }
+
+  [data-page-actions] [data-primary] > [data-label] {
+    max-width: 16rem;
+    overflow: hidden;
+    transition:
+      max-width 0.2s ease-out,
+      opacity 0.15s;
+  }
+
+  :root[data-bar="hidden"] [data-page-actions] [data-primary] > [data-label] {
+    max-width: 0;
+    margin-left: -0.375rem;
+    opacity: 0;
+  }
+
+  /* The others, behind the three dots: the same buttons, drawn as a menu. */
+  [data-page-actions="open"] {
+    position: absolute;
+    top: 2.875rem;
+    right: 0.75rem;
+    z-index: 40;
+    display: flex;
+    min-width: 13rem;
+    max-width: calc(100vw - 1.5rem);
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: 0.25rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.75rem;
+    background-color: var(--card-raised);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+  }
+
+  [data-page-actions="open"] > a > button:not([data-primary]),
+  [data-page-actions="open"] > div:not([role]) > button:not([data-primary]),
+  [data-page-actions="open"] > button:not([data-primary]),
+  [data-page-actions="open"] > a:not(:has(button)) {
+    display: flex;
+    width: 100%;
+    min-height: 44px;
+    justify-content: flex-start;
+    padding-inline: 1rem;
+    border-color: transparent;
+    border-radius: 0;
+    background-color: transparent;
+    font-weight: 400;
+  }
+
+  /* A toolbar whose only control moved into the header has nothing left to
+   * show, and must not leave its line behind. */
+  [data-chrome="toolbar"]:not(:has(input, select, textarea, button, a, [role="status"])) {
+    display: none;
+  }
+
+  /* The keyboard lies over the page. What is fixed to the bottom would be behind
+   * it, or in the middle of the screen while the page scrolls to the field. */
+  :root[data-keyboard] [data-phone-nav],
+  :root[data-keyboard] [data-floating],
+  :root[data-keyboard] [data-page-actions] > [data-primary],
+  :root[data-keyboard] [data-page-actions] > a > [data-primary],
+  :root[data-keyboard] [data-page-actions] > [data-action-menu] > [data-primary] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-phone-nav],
+  [data-floating],
+  [data-page-actions] [data-primary],
+  [data-page-actions] [data-primary] > [data-label] {
+    transition: none !important;
+  }
+}
+
+/* The home bar at the bottom of an iPhone, for what ends there. It lies under the
+ * keyboard while that is open, so there is nothing to keep clear of then. */
+:root {
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+:root[data-keyboard] {
+  --safe-b: 0px;
+}
+
+/* A surface that takes the whole screen of a phone. */
+.fixed-screen {
+  position: fixed;
+  top: 0;
+  right: env(safe-area-inset-right, 0px);
+  bottom: 0;
+  left: env(safe-area-inset-left, 0px);
+}
+
+/* For something that only deserves to be seen if it takes long. */
+.appear-late {
+  animation: appear-late 0s linear 0.3s both;
+}
+
+@keyframes appear-late {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
   }
 }

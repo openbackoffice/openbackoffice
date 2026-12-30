@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { splitScanResult } from "@/lib/scanMerge";
@@ -333,7 +334,7 @@ function WelcomeStep({ context, companyName, expiresAt }: {
   return (
     <div className="space-y-4">
       <p className="text-base text-gray-900">
-        Hi {context.employee_first_name} 👋
+        Hi {context.employee_first_name}
       </p>
       {context.review_note && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 space-y-1">
@@ -723,7 +724,7 @@ function PhotoField({ token, kind, photos, setPhotos, scanAvailable, draft, orig
         <ul className="space-y-1">
           {mine.map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-gray-700">✓ Photo added</span>
+              <span className="text-gray-700"><Icon name="check" inline /> Photo added</span>
               <button
                 type="button"
                 onClick={() => remove(p.id)}

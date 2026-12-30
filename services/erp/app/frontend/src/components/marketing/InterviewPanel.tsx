@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/blobFile";
 import { formatDateTime } from "@/lib/datetime";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type {
   ContentAsset,
@@ -68,14 +70,9 @@ function errorText(e: unknown, fallback: string): string {
 async function download(url: string, name: string): Promise<string | null> {
   try {
     const r = await api.get(url, { responseType: "blob", timeout: 180_000 });
-    const href = URL.createObjectURL(r.data as Blob);
     const disposition = String(r.headers["content-disposition"] ?? "");
     const match = /filename="([^"]+)"/.exec(disposition);
-    const a = document.createElement("a");
-    a.href = href;
-    a.download = match ? match[1] : name;
-    a.click();
-    URL.revokeObjectURL(href);
+    saveBlob(r.data as Blob, match ? match[1] : name);
     return null;
   } catch (e: unknown) {
     const data = (e as { response?: { data?: unknown } }).response?.data;
@@ -715,7 +712,7 @@ function QuoteRow({
               title={clip.src ? "Close the player" : "Listen here: half a minute from just before this point"}
               className="font-mono text-xs text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline max-md:min-h-[44px] max-md:min-w-[44px]"
             >
-              {formatClock(quote.at_seconds)} {clip.loading ? "…" : clip.src ? "■" : "▶"}
+              {formatClock(quote.at_seconds)} {clip.loading ? "…" : clip.src ? <Icon name="stop" inline /> : <Icon name="play" inline />}
             </button>
           ) : (
             <span className="font-mono text-xs text-gray-500">{formatClock(quote.at_seconds)}</span>

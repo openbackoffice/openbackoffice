@@ -2,6 +2,8 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import type { ChannelResource } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
+import { KIND_ICONS } from "@/components/collaboration/kindIcons";
 import { useToast } from "@/components/Toast";
 import Markdown from "@/components/Markdown";
 import { entityHref, entityLabel, kbHref } from "@/lib/collaborationFormat";
@@ -15,15 +17,6 @@ import { Button, Card, CardBody, CardHeader } from "@/components/ui";
 // number for someone who does not hold Finance would be the D63 leak one layer
 // down. The link still goes to the real screen, and that screen decides whether
 // the reader may see it.
-
-const KIND_MARKS: Record<string, string> = {
-  note: "📝",
-  link: "🔗",
-  entity: "📇",
-  mail: "✉",
-  kb: "📚",
-  kb_branch: "🗂",
-};
 
 const KIND_LABELS: Record<string, string> = {
   mail: "Mail",
@@ -92,7 +85,7 @@ function ResourceLink({
           aria-label={`Open ${resource.label} in the Knowledge module, new tab`}
           className="text-xs text-gray-400 hover:text-gray-700 no-underline"
         >
-          ↗
+          <Icon name="external" inline />
         </a>
       </span>
     );
@@ -216,8 +209,8 @@ export default function ResourcePanel({
         subtitle="Context for everyone here, and for the assistant"
         actions={
           writable ? (
-            <Button size="sm" variant="primary" onClick={onAdd}>
-              + Pin
+            <Button icon="plus" size="sm" onClick={onAdd}>
+              Pin
             </Button>
           ) : undefined
         }
@@ -237,7 +230,7 @@ export default function ResourcePanel({
               <div key={resource.id} className="border border-border rounded-lg px-3 py-2">
                 <div className="flex items-start gap-2">
                   <span aria-hidden className="text-sm flex-shrink-0">
-                    {KIND_MARKS[resource.kind] ?? "•"}
+                    <Icon name={KIND_ICONS[resource.kind] ?? "paperclip"} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <ResourceLink resource={resource} onPreviewKb={onPreviewKb} />
@@ -255,7 +248,7 @@ export default function ResourcePanel({
                       onClick={() => remove(resource)}
                       aria-label={`Unpin ${resource.label}`}
                     >
-                      ✕
+                      <Icon name="close" inline />
                     </Button>
                   )}
                 </div>

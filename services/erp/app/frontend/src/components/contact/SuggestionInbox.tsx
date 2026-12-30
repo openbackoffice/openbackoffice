@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { AgentSuggestion } from "@/lib/types";
 import Markdown from "@/components/Markdown";
 import { useToast } from "@/components/Toast";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 import { Button } from "@/components/ui";
-import { appLocale } from "@/lib/regional";
 
 /**
  * Suggestions the bot filed for this contact, waiting to be accepted (Session 27).
@@ -83,7 +83,7 @@ export default function SuggestionInbox({
             <span aria-hidden>·</span>
             <span>{s.origin === "bridge" ? "via Telegram" : "typed here"}</span>
             <span aria-hidden>·</span>
-            <span>{new Date(s.created_at).toLocaleDateString(appLocale())}</span>
+            <span>{formatDate(s.created_at)}</span>
           </div>
           <div className="mt-1 text-gray-700">
             <Markdown>{s.content}</Markdown>

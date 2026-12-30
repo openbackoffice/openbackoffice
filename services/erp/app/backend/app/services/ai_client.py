@@ -292,6 +292,7 @@ async def call_chat(
     max_output_tokens: Optional[int] = None,
     response_format: Optional[dict] = None,
     reasoning_effort: Optional[str] = None,
+    temperature: Optional[float] = None,
 ) -> ChatResult:
     """Send one chat completion, guarded and logged.
 
@@ -302,6 +303,9 @@ async def call_chat(
     Ollama 0.20.6: without it the thinking used the whole output budget and the
     answer came back empty). The caller still validates what comes back: a
     schema constrains the shape, never the content.
+
+    `temperature` likewise. The assistant sends 0 with every local call that
+    fills a schema: picking facts out of a record is not a place for chance.
 
     `dropped_context_labels` is what the caller already removed to fit the
     budget; it travels through so the usage row records that this answer saw
@@ -347,6 +351,8 @@ async def call_chat(
         payload["response_format"] = response_format
     if reasoning_effort is not None:
         payload["reasoning_effort"] = reasoning_effort
+    if temperature is not None:
+        payload["temperature"] = temperature
 
     started = time.monotonic()
     try:

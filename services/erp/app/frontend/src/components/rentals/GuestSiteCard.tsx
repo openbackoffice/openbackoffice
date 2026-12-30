@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, BookingGuestSite } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { Badge, Button } from "@/components/ui";
@@ -60,7 +61,7 @@ export default function GuestSiteCard({ booking }: { booking: Booking }) {
 
       <div className="flex items-center gap-2 flex-wrap">
         {ind ? (
-          <Badge tone="success">Indemnity confirmed ✓</Badge>
+          <Badge tone="success">Indemnity confirmed <Icon name="check" inline /></Badge>
         ) : online ? (
           <Badge tone={data.reminder_due ? "warning" : "neutral"}>No indemnity yet</Badge>
         ) : null}
@@ -91,7 +92,7 @@ export default function GuestSiteCard({ booking }: { booking: Booking }) {
       {!ind && data.open_reviews > 0 && (
         <p className="text-xs text-gray-500">
           {data.open_reviews} submission(s) for this unit around this date could not be matched on their own.{" "}
-          <Link to="/rentals/indemnities" className="text-accent-600 hover:underline">Review ↗</Link>
+          <Link to="/rentals/indemnities" className="text-accent-600 hover:underline">Review <Icon name="external" inline /></Link>
         </p>
       )}
 

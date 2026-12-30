@@ -11,6 +11,7 @@ import type {
   GuestTouchpoint,
   GuestTouchpointStatus,
 } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { Badge, Button, Modal, Textarea, TOUCH_TARGET } from "@/components/ui";
@@ -290,7 +291,7 @@ export default function GuestCommunicationCard({ booking }: { booking: Booking }
                   onClick={() => setMode(m)}
                   disabled={saving}
                   className={`h-6 px-2.5 text-xs rounded-full font-medium whitespace-nowrap transition-colors disabled:opacity-50 inline-flex items-center justify-center ${TOUCH_TARGET} focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 ${
-                    status.mode === m ? "bg-accent-fill text-accent-fg" : "text-gray-500 hover:text-gray-900"
+                    status.mode === m ? "bg-accent-50 text-accent-700" : "text-gray-500 hover:text-gray-900"
                   }`}
                 >
                   {AUTOMATION_MODE_LABELS[m]}
@@ -523,7 +524,7 @@ function ManualRow({
         </>
       )}
 
-      {sent && <Badge tone="success" className="shrink-0">✓ sent</Badge>}
+      {sent && <Badge tone="success" className="shrink-0"><Icon name="check" inline /> sent</Badge>}
       {t.state === "failed" && (
         <Badge tone="danger" className="shrink-0" title={t.error ?? undefined}>failed</Badge>
       )}
@@ -617,7 +618,7 @@ function StateBadge({ t, mode }: { t: GuestTouchpointStatus; mode: AutomationMod
     case "sent":
       return (
         <Badge tone="success" className="shrink-0">
-          ✓ {sentLabel(t)}
+          <Icon name="check" inline /> {sentLabel(t)}
         </Badge>
       );
     case "failed":

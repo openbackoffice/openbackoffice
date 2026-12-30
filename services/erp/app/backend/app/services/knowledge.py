@@ -32,6 +32,7 @@ from pydantic import BaseModel
 
 from app.core.freemail import is_freemail_domain
 from app.core.config import settings
+from app.services import kb_passages
 from app.services import kb_structure as structure
 
 # This module used to import `logging` not at all (Session TI-A). Three
@@ -815,6 +816,31 @@ class KnowledgeService:
         rule, two callers — not a second copy of the prefix list.
         """
         return _is_allowed(path)
+
+    def passages(
+        self,
+        q: str,
+        about: str = "",
+        *,
+        path: Optional[str] = None,
+        allowed_tenants: Optional[frozenset[str]] = None,
+        active_tenant: Optional[str] = None,
+    ) -> list[kb_passages.Passage]:
+        """The parts of the documents that answer `q`, best first (LEARN-1).
+
+        With `path`, from that one document: a question whose words stand
+        nowhere in it gets its beginning, because the caller already knows this
+        is the right file. FileNotFoundError when it is not there or belongs to
+        a company the reader does not hold, which look the same from outside.
+        """
+        entries = [e for e in _refresh_index() if _visible(e, allowed_tenants)]
+        if path is None:
+            return kb_passages.rank_passages(
+                entries, q, about, first={e.path: _rank(e, active_tenant) for e in entries})
+        one = [e for e in entries if e.path == path]
+        if not one:
+            raise FileNotFoundError(f"KB file not found: {path}")
+        return kb_passages.from_document(one[0], q, about)
 
     def read_file(self, path: str) -> str:
         """Read a KB file. Raises ValueError if path is not in whitelist."""

@@ -37,7 +37,7 @@ from app.api.v1 import accounting_filings, bank, document_intake, incoming_invoi
 from app.api.v1 import expenses as expenses_router
 from app.api.v1 import profit_loss as profit_loss_router
 from app.api.v1 import leave, staff_reviews, staff_inbox, thirteenth_cheque, public
-from app.api.v1 import staff_certificates, staff_hr_forms, staff_onboarding_review
+from app.api.v1 import staff_certificates, staff_employment_end, staff_hr_forms, staff_onboarding_review
 from app.api.v1 import staff_access_tokens, self_service, self_competency, self_onboarding, receipts
 from app.api.v1 import pay_public, invoice_pay_public, housekeeping_public, housekeeping_plan
 from app.api.v1 import properties, bookings, checklists
@@ -48,6 +48,7 @@ from app.api.v1 import rental_documents as rental_documents_api  # RENT-FIN-2
 from app.api.v1 import dashboard
 from app.api.v1 import api_tokens, bridge, suggestions
 from app.api.v1 import messenger as messenger_router
+from app.api.v1 import assistant_learnings as assistant_learnings_router
 from app.api.v1 import bot_assistant as bot_assistant_router
 from app.api.v1 import bot_drafts as bot_drafts_router
 from app.api.v1 import collaboration, projects
@@ -247,6 +248,12 @@ api_router.include_router(
 # method rule without naming a level here.
 api_router.include_router(kb.router, dependencies=KNOWLEDGE)
 
+# LEARN-1 (D201): what the team taught the assistant, and what it could not
+# answer. Shown and edited on the Knowledge page, so it carries that gate (view
+# to read, manage to write). Which ROWS a reader gets is a second question, and
+# the row answers it (`learning.readable`: company, modules, personal).
+api_router.include_router(assistant_learnings_router.router, dependencies=KNOWLEDGE)
+
 # Staff module — everything under the HR umbrella, including leave, reviews,
 # the 13th cheque round, exit certificates, the triage inbox and magic-link
 # management. An employee's OWN data is not here; it lives under /me.
@@ -255,6 +262,7 @@ api_router.include_router(leave.router, dependencies=STAFF)
 api_router.include_router(staff_reviews.router, dependencies=STAFF)
 api_router.include_router(thirteenth_cheque.router, dependencies=STAFF)
 api_router.include_router(staff_certificates.router, dependencies=STAFF)
+api_router.include_router(staff_employment_end.router, dependencies=STAFF)
 api_router.include_router(staff_hr_forms.router, dependencies=STAFF)
 api_router.include_router(staff_inbox.router, dependencies=STAFF)
 api_router.include_router(staff_access_tokens.router, dependencies=STAFF)

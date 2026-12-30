@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDate } from "@/lib/datetime";
 import { appendMarker, markerSummary, resolveMarkers } from "@/lib/galleryMarkers";
 import { useToast } from "@/components/Toast";
 import type {
@@ -12,11 +12,6 @@ import type {
   ContentWebsiteState,
 } from "@/lib/types";
 import { Badge, Button, Card, CardBody, Eyebrow, Field, Input, ScrollArea, Textarea, cx } from "@/components/ui";
-
-/** "13 Aug 2026", business time (naive UTC from the server, see lib/datetime). */
-function formatDay(iso: string): string {
-  return formatDateTime(iso, { day: "2-digit", month: "short", year: "numeric" });
-}
 
 function errorText(error: unknown, fallback: string): string {
   const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
@@ -422,7 +417,7 @@ export default function WebsitePanel({
                     <div className="min-w-0">
                       <p className="truncate text-sm text-gray-700">{gallery.label}</p>
                       <p className="text-xs text-gray-400">
-                        {formatDay(gallery.occurred_at)} · {gallery.assets.length}{" "}
+                        {formatDate(gallery.occurred_at)} · {gallery.assets.length}{" "}
                         {gallery.assets.length === 1 ? "picture" : "pictures"} · <code>{gallery.marker}</code>
                       </p>
                     </div>

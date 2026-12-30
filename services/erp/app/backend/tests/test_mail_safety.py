@@ -142,7 +142,9 @@ def test_every_interval_job_goes_through_the_guard():
     # thirteen.
     # FIN-PL-1 the fourteenth, `profit_loss_sheets` (fixed 30 minutes, no
     # setting, sends nothing: it queues the year's sheet for the host script).
-    assert len(scheduler.get_jobs()) == 14
+    # END-EMP-1 the fifteenth, `employment_end` (fixed 60 minutes, no setting,
+    # sends nothing: it sets ended personnel records to inactive).
+    assert len(scheduler.get_jobs()) == 15
 
 
 # ── A1: no outbound connection outside production without an opt-in ──────────

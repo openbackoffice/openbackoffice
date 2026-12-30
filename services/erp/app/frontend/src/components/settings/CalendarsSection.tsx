@@ -209,7 +209,7 @@ export default function CalendarsSection({ scope, tenants = [] }: { scope: Scope
         </ul>
       )}
       {open === "new" ? form(null) : (
-        <Button onClick={() => setOpen("new")}>+ Add calendar</Button>
+        <Button icon="plus" onClick={() => setOpen("new")}>Add calendar</Button>
       )}
     </div>
   );

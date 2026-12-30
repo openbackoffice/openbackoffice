@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import type { InstanceRegional, Tenant, TenantKind, Jurisdiction } from "@/lib/types";
 import { instanceCurrency } from "@/lib/regional";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import LeaveSettings, { HrNotifySettings } from "@/components/staff/LeaveSettings";
 import GuestSignatureSettings from "@/components/rentals/GuestSignatureSettings";
@@ -364,7 +365,7 @@ export function TenantEditor({
             </div>
             <p className="text-xs text-gray-400 mt-1">
               {locked
-                ? `Fixed, because this company is in use (${tenant.locked_by.join(", ")}). The short name is part of file names and links, the prefix part of every invoice number.`
+                ? "Fixed, because this company has records. The short name is part of file names and links, the prefix part of every invoice number."
                 : "Both can be corrected until the first invoice, receipt, mailbox or other record exists. After that they are fixed."}
             </p>
           </div>
@@ -675,7 +676,7 @@ export default function CompanySettingsPage() {
           onClick={() => setCreating(true)}
           className="flex-none flex items-center gap-2 px-4 py-3 rounded-lg border border-dashed border-border-strong text-sm text-gray-600 hover:text-gray-900 hover:border-accent-500 transition-colors"
         >
-          <span aria-hidden>+</span> New company or person
+          <span aria-hidden><Icon name="plus" inline /></span> New company or person
         </button>
       </div>
 

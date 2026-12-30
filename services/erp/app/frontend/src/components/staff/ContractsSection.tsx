@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { ContractType, Employee, EmploymentContract, RatePreview } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Badge, Button, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
@@ -260,7 +261,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
             {jurisdiction && (
               <>
                 <button onClick={() => openContractPdf(c)} className="text-accent-500 hover:underline">
-                  Contract PDF ↗
+                  Contract PDF <Icon name="external" inline />
                 </button>
                 <PrintPdfButton
                   url={`/staff/employees/${employeeId}/contracts/${c.id}/pdf`}
@@ -284,7 +285,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
             {c.thirteenth_cheque_eligible && <span>· 13th cheque clause included</span>}
             {c.signed_at && <span>· Signed {formatDate(c.signed_at)}</span>}
             {c.content_pdf_path && (
-              <>· <a href={c.content_pdf_path} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy ↗</a></>
+              <>· <a href={c.content_pdf_path} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a></>
             )}
           </p>
         </div>
@@ -357,7 +358,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
             {preview?.formula && <p className="text-xs text-gray-400">{preview.formula}</p>}
             {preview?.hours_look_like_weekly && (
               <p className="text-xs text-amber-700">
-                ⚠️ {form.hours_per_day} hours per day looks like a week's hours; the hourly rate will be off. Did you mean ~7-8?
+                <Icon name="warning" inline /> {form.hours_per_day} hours per day looks like a week's hours; the hourly rate will be off. Did you mean ~7-8?
               </p>
             )}
           </div>

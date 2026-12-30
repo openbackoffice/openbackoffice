@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, InventoryItem, Property, PropertyInventory } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Button } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 
@@ -78,7 +79,7 @@ export default function InventoryPrintPage() {
 
       <div className="print:hidden max-w-[210mm] mx-auto px-4 mb-4 flex items-center justify-between gap-3">
         <Link to={`/rentals/${property.id}?tab=inventory`} className="text-sm text-accent-600 hover:underline">
-          ← Back to {property.name}
+          <Icon name="back" inline /> Back to {property.name}
         </Link>
         <Button variant="primary" onClick={() => window.print()} disabled={groups.length === 0}>
           Print

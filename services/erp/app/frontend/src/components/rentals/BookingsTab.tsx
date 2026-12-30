@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, Property } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Badge, Button, EmptyState, Eyebrow, cx } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 import { BOOKING_SOURCE_LABELS, BOOKING_STATUS_LABELS, channelLabel } from "@/lib/rentalsFormat";
@@ -39,12 +40,12 @@ function BookingRow({ b }: { b: Booking }) {
         </p>
       </div>
       {b.overlap_warning && (
-        <span title="Overlaps another booking" className="text-amber-600 text-sm">⚠</span>
+        <span title="Overlaps another booking" className="text-amber-600 text-sm"><Icon name="warning" inline /></span>
       )}
       {/* GS-1: the check-in question at a glance — is the online indemnity in? */}
       {b.indemnity_confirmed_at && (
         <span title="Online indemnity confirmed" className="text-xs text-emerald-700 whitespace-nowrap">
-          Indemnity ✓
+          Indemnity <Icon name="check" inline />
         </span>
       )}
       {/* The business channel beats the capture source when known — "referral"
@@ -101,13 +102,13 @@ export default function BookingsTab({ property }: { property: Property }) {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <Link to={`/rentals/${property.id}/bookings/new`}>
-            <Button variant="primary">+ New booking</Button>
+            <Button icon="plus" variant="primary">New booking</Button>
           </Link>
           {/* GS-1 review round (the operator, 2026-10-08): the calendar feed sync
               is off; platform bookings arrive from the NightsBridge mails. */}
           <span className="text-xs text-gray-400">
             Platform bookings arrive on their own from the NightsBridge booking mails.{" "}
-            <Link to="/rentals/booking-mails" className="text-accent-600 hover:underline">Booking mails ↗</Link>
+            <Link to="/rentals/booking-mails" className="text-accent-600 hover:underline">Booking mails <Icon name="external" inline /></Link>
           </span>
         </div>
       </div>
@@ -153,7 +154,7 @@ export default function BookingsTab({ property }: { property: Property }) {
                 aria-expanded={showBlocked}
               >
                 <span aria-hidden className={cx("transition-transform", showBlocked && "rotate-90")}>
-                  ›
+                  <Icon name="next" inline />
                 </span>
                 Blocked dates ({blocked.length})
               </button>
@@ -188,7 +189,7 @@ export default function BookingsTab({ property }: { property: Property }) {
                 aria-expanded={showCancelled}
               >
                 <span aria-hidden className={cx("transition-transform", showCancelled && "rotate-90")}>
-                  ›
+                  <Icon name="next" inline />
                 </span>
                 Cancelled ({cancelled.length})
               </button>

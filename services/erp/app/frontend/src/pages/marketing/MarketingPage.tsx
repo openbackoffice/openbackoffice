@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDateTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import CampaignSection from "@/components/marketing/CampaignSection";
+import ActiveCompanySwitcher from "@/components/ActiveCompanySwitcher";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import type {
   MarketingImportReport,
@@ -25,16 +27,22 @@ import {
   EmptyState,
   Field,
   FilePicker,
+  FilterSheet,
   Input,
   Modal,
   PageHeader,
   PageState,
+  ROW,
+  RowList,
+  RowText,
   ScrollArea,
   Select,
   Stat,
   Textarea,
   cx,
 } from "@/components/ui";
+
+import { useIsMobile } from "@/lib/useIsMobile";
 
 /** Newsletter subscribers and campaigns (Session MK-1, composer MK-2 Teil B).
  *
@@ -515,7 +523,7 @@ function IntakeSection({ open, onShowSubscriber }: { open: boolean; onShowSubscr
             {intakeTitle(row)}
           </p>
           <p className="text-xs text-gray-500">
-            {new Date(when.endsWith("Z") ? when : `${when}Z`).toLocaleString()} · {intakeNote(row)}
+            {formatDateTime(when)} · {intakeNote(row)}
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
@@ -871,6 +879,7 @@ export default function MarketingPage() {
   const channel = params.get("channel") ?? "";
   // `?intake=1` is where the bell and the needs-you mail send you (NL-WEB-1).
   const intakeOpen = params.get("intake") === "1";
+  const isMobile = useIsMobile();
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<NewsletterSubscriber | null>(null);
@@ -954,20 +963,22 @@ export default function MarketingPage() {
     <div className="space-y-4">
       <PageHeader
         title="Marketing"
+        scope={<ActiveCompanySwitcher />}
         subtitle={
           subscribers.length === 1
             ? "1 subscriber"
             : `${subscribers.length} subscribers`
         }
         actions={
-          <div className="flex flex-wrap gap-2">
+          // A fragment, so PageHeader's "⋯" can count them on a phone.
+          <>
+            <Button variant="primary" icon="plus" className="md:order-last" onClick={() => setAdding(true)}>
+              Add subscriber
+            </Button>
             <Button variant="secondary" onClick={() => setImporting(true)}>
               Import from Brevo
             </Button>
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              Add subscriber
-            </Button>
-          </div>
+          </>
         }
       />
       {/* SO-1 feedback round: the content catalogue is a SECTION of this module,
@@ -981,56 +992,60 @@ export default function MarketingPage() {
           is opened for now, and the subscriber list is the reference below it. */}
       <CampaignSection />
 
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           dense
-          className="w-48"
+          fluid
+          type="search"
+          className="w-full md:w-48"
           placeholder="Search name or address"
           value={search}
           onChange={(e) => setParam("search", e.target.value)}
           aria-label="Search subscribers"
         />
-        <Select
-          dense
-          value={language}
-          onChange={(e) => setParam("language", e.target.value)}
-          aria-label="Filter by language"
-        >
-          <option value="">All languages</option>
-          {/* Generated from LANGUAGE_LABEL, not typed out. A hand-written list
-              cannot be filtered for a value the union has and it lacks, and the
-              symptom is silent: with `both` missing here, 91 of 96 subscribers
-              would simply have no way to be filtered for. */}
-          {Object.entries(LANGUAGE_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          dense
-          value={status}
-          onChange={(e) => setParam("status", e.target.value)}
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="unsubscribed">Unsubscribed</option>
-          <option value="bounced">Bounced</option>
-        </Select>
-        <Select
-          dense
-          value={channel}
-          onChange={(e) => setParam("channel", e.target.value)}
-          aria-label="Filter by list"
-        >
-          <option value="">All lists</option>
-          {channelOptions.map(([key, name]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        <FilterSheet activeCount={[language, status, channel].filter(Boolean).length}>
+          <Select
+            dense
+            value={language}
+            onChange={(e) => setParam("language", e.target.value)}
+            aria-label="Filter by language"
+          >
+            <option value="">All languages</option>
+            {/* Generated from LANGUAGE_LABEL, not typed out. A hand-written list
+                cannot be filtered for a value the union has and it lacks, and the
+                symptom is silent: with `both` missing here, 91 of 96 subscribers
+                would simply have no way to be filtered for. */}
+            {Object.entries(LANGUAGE_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            dense
+            value={status}
+            onChange={(e) => setParam("status", e.target.value)}
+            aria-label="Filter by status"
+          >
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="unsubscribed">Unsubscribed</option>
+            <option value="bounced">Bounced</option>
+          </Select>
+          <Select
+            dense
+            value={channel}
+            onChange={(e) => setParam("channel", e.target.value)}
+            aria-label="Filter by list"
+          >
+            <option value="">All lists</option>
+            {channelOptions.map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </FilterSheet>
         {filtered && (
           <Button variant="ghost" onClick={() => setParams(new URLSearchParams())}>
             Clear filters
@@ -1051,6 +1066,24 @@ export default function MarketingPage() {
             )
           }
         />
+      ) : isMobile ? (
+        <RowList label="Subscribers">
+          {subscribers.map((sub) => (
+            <li key={sub.id}>
+              <button type="button" onClick={() => setEditing(sub)} className={ROW}>
+                <RowText
+                  title={[sub.first_name, sub.last_name].filter(Boolean).join(" ") || sub.email}
+                  sub={[
+                    (sub.first_name || sub.last_name) && sub.email,
+                    ...sub.channels.filter((c) => c.subscribed).map((c) => c.name),
+                    LANGUAGE_LABEL[sub.language],
+                  ].filter(Boolean).join(" · ")}
+                  subAside={sub.status !== "active" && <Badge tone={STATUS_TONE[sub.status]}>{STATUS_LABEL[sub.status]}</Badge>}
+                />
+              </button>
+            </li>
+          ))}
+        </RowList>
       ) : (
         // Tiles rather than a table (UI rule). A subscriber is four short facts,
         // and a table of them is mostly empty or repeated columns: 57 of 96 have

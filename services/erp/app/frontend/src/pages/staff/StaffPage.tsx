@@ -3,28 +3,33 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Employee } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { StaffShell } from "@/components/staff/StaffNav";
 import { useActiveCompany } from "@/lib/jurisdiction";
 import { formatWithSign } from "@/lib/regional";
 import PayrollCard from "@/components/staff/PayrollCard";
-import { EmploymentTypeBadge, InactiveBadge } from "@/components/staff/StaffBadges";
+import { EmploymentStatusBadge, EmploymentTypeBadge } from "@/components/staff/StaffBadges";
 import {
   Button,
   Card,
   EmptyState,
-  Eyebrow,
   FilterSheet,
   Input,
+  ROW,
+  RowList,
+  RowText,
   Segmented,
   Select,
   StickyToolbar,
   TOOLBAR_CLEARANCE,
   Td,
   SkeletonList,
+  SkeletonRows,
   Th,
   cx,
 } from "@/components/ui";
+import Avatar from "@/components/Avatar";
 import { useIsMobile } from "@/lib/useIsMobile";
 import {
   EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_LABELS, fetchBlob, formatDate,
@@ -33,16 +38,13 @@ import {
 type SortKey = "name" | "position" | "type" | "hired";
 
 function EmployeeCard({ e }: { e: Employee }) {
-  const initials = `${e.first_name[0] ?? "?"}${e.last_name[0] ?? "?"}`.toUpperCase();
   return (
     <Link
       to={`/staff/${e.id}`}
       className="bg-card border border-border rounded-xl p-4 hover:border-border-strong transition-colors flex flex-col gap-2"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-accent-100 text-accent-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">
-          {initials}
-        </div>
+        <Avatar name={`${e.first_name} ${e.last_name}`} className="h-9 w-9 text-xs" />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-900 truncate">
             {e.first_name} {e.last_name}
@@ -54,11 +56,26 @@ function EmployeeCard({ e }: { e: Employee }) {
       </div>
       <div className="flex flex-wrap gap-1 items-center">
         <EmploymentTypeBadge type={e.employment_type} />
-        {!e.is_active && <InactiveBadge />}
+        <EmploymentStatusBadge employee={e} />
         {e.hire_date && (
           <span className="text-xs text-gray-400 ml-auto">since {formatDate(e.hire_date)}</span>
         )}
       </div>
+    </Link>
+  );
+}
+
+/** One person on a phone. The type of employment is only worth a word where it
+ *  is not the usual one. */
+function EmployeeRow({ e }: { e: Employee }) {
+  return (
+    <Link to={`/staff/${e.id}`} className={ROW}>
+      <Avatar name={`${e.first_name} ${e.last_name}`} className="h-10 w-10 text-sm" />
+      <RowText
+        title={`${e.first_name} ${e.last_name}`}
+        sub={[e.position, EMPLOYMENT_TYPE_LABELS[e.employment_type]].filter(Boolean).join(" · ")}
+        subAside={<EmploymentStatusBadge employee={e} />}
+      />
     </Link>
   );
 }
@@ -89,31 +106,27 @@ function EmployeeTable({ employees, sort, onSort }: {
                     onClick={() => onSort(c.key)}
                     className="font-medium hover:text-gray-900 transition-colors"
                   >
-                    {c.label}{sort.key === c.key ? (sort.dir === 1 ? " ↑" : " ↓") : ""}
+                    {c.label}{sort.key === c.key ? (sort.dir === 1 ? <Icon name="up" inline /> : <Icon name="down" inline />) : ""}
                   </button>
                 </Th>
               ))}
               <Th>Compensation</Th>
-              <Th />
             </tr>
           </thead>
           <tbody>
             {employees.map((e) => (
               <tr key={e.id} className={"hover:bg-card-raised transition-colors"}>
                 <Td>
-                  <Link to={`/staff/${e.id}`} className="font-medium text-accent-500 hover:underline">
+                  <Link to={`/staff/${e.id}`} className="font-medium text-gray-900 hover:text-accent-700">
                     {e.last_name}, {e.first_name}
                   </Link>
-                  {!e.is_active && <span className="ml-2"><InactiveBadge /></span>}
+                  <span className="ml-2"><EmploymentStatusBadge employee={e} /></span>
                 </Td>
                 <Td>{e.position ?? "—"}</Td>
                 <Td><EmploymentTypeBadge type={e.employment_type} /></Td>
                 <Td className="tabular-nums">{formatDate(e.hire_date)}</Td>
                 <Td className="tabular-nums">
                   {money(e.salary_amount, currency) ?? (e.daily_rate ? `${money(e.daily_rate, currency)}/day` : e.hourly_rate ? `${money(e.hourly_rate, currency)}/h` : "—")}
-                </Td>
-                <Td className="text-right">
-                  <Link to={`/staff/${e.id}`} className="text-xs text-accent-500 hover:underline">Open</Link>
                 </Td>
               </tr>
             ))}
@@ -132,7 +145,7 @@ export default function StaffPage() {
   const search = params.get("search") ?? "";
   const employmentType = params.get("type") ?? "";
   const showInactive = params.get("inactive") === "1";
-  const view = params.get("view") === "table" ? "table" : "cards";
+  const view = params.get("view") === "cards" ? "cards" : "table";
   const sortKey = (params.get("sort") as SortKey) ?? "name";
   const sortDir: 1 | -1 = params.get("dir") === "desc" ? -1 : 1;
 
@@ -194,16 +207,10 @@ export default function StaffPage() {
     <StaffShell
       actions={
         <>
-          {/* D160: a once-a-year tax export is exactly what belongs behind the
-              fold on a phone, so below md it moves into the sheet and only the
-              primary action stays in the header. The active-company switcher
-              stays visible either way — it is in `StaffNav`, and on a
-              tenant-bound module knowing which company you are looking at is
-              not a filter, it is the context of everything on the screen. */}
-          {!isMobile && taxRegistrations && <Button onClick={exportSars}>SARS export (CSV)</Button>}
+          {taxRegistrations && <Button onClick={exportSars}>SARS export (CSV)</Button>}
           {can("staff", "manage") && (
             <Link to="/staff/new">
-              <Button variant="primary">+ New employee</Button>
+              <Button variant="primary" icon="plus">New employee</Button>
             </Link>
           )}
         </>
@@ -252,26 +259,18 @@ export default function StaffPage() {
                   {sorted.length} result{sorted.length !== 1 ? "s" : ""}
                 </span>
               )}
-              <Segmented
+              {!isMobile && <Segmented
                 value={view}
                 options={[
+                  { value: "table", label: "List" },
                   { value: "cards", label: "Cards" },
-                  { value: "table", label: "Table" },
                 ]}
-                onChange={(v) => setParam("view", v === "cards" ? null : v)}
+                onChange={(v) => setParam("view", v === "table" ? null : v)}
                 size="sm"
                 ariaLabel="List layout"
-              />
+              />}
             </div>
           </div>
-          {isMobile && taxRegistrations && (
-            <div className="border-t border-border pt-4 space-y-2">
-              <Eyebrow>Export</Eyebrow>
-              <Button className="w-full" onClick={exportSars}>
-                SARS export (CSV)
-              </Button>
-            </div>
-          )}
           </FilterSheet>
         </StickyToolbar>
 
@@ -288,12 +287,16 @@ export default function StaffPage() {
         {!isMobile && <PayrollCard />}
 
         {isLoading ? (
-          <SkeletonList
-            rows={6}
-            variant="card"
-            columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
-            cardClassName="h-24"
-          />
+          isMobile ? (
+            <SkeletonRows rows={6} />
+          ) : (
+            <SkeletonList
+              rows={6}
+              variant={view === "table" ? "row" : "card"}
+              columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
+              cardClassName="h-24"
+            />
+          )
         ) : isError ? (
           <EmptyState title="Could not load employees" hint="Check your connection and try reloading." />
         ) : sorted.length === 0 ? (
@@ -307,6 +310,14 @@ export default function StaffPage() {
               ) : undefined
             }
           />
+        ) : isMobile ? (
+          <RowList label="Employees">
+            {sorted.map((e) => (
+              <li key={e.id}>
+                <EmployeeRow e={e} />
+              </li>
+            ))}
+          </RowList>
         ) : view === "table" ? (
           <EmployeeTable employees={sorted} sort={{ key: sortKey, dir: sortDir }} onSort={onSort} />
         ) : (

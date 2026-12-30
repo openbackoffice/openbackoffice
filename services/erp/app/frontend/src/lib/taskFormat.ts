@@ -1,7 +1,6 @@
 import axios from "axios";
-import { formatDateTime } from "@/lib/datetime";
+import { apiToBusinessLocal, businessLocalToApi, formatDayShort, formatTime } from "@/lib/datetime";
 import type { RecurrenceUnit, Task } from "@/lib/types";
-import { appLocale } from "@/lib/regional";
 
 export type ContactRef = { id: number; type: "person" | "company"; label: string } | null;
 
@@ -94,11 +93,22 @@ export function emptyTaskForm(
   };
 }
 
+/** The stored due time as the clock on the wall here.
+ *
+ *  Until MOB-MAIL it was the stored string cut off after the minutes. That is
+ *  UTC, and saving read the field as local time, so opening a task and saving it
+ *  unchanged moved its due time by the offset, every time. A date without a time
+ *  (midnight UTC) opens with the default. */
+function dueToForm(due: string | null): string {
+  if (!due) return "";
+  return /T00:00/.test(due) ? `${due.slice(0, 10)}T${DEFAULT_DUE_TIME}` : apiToBusinessLocal(due);
+}
+
 export function taskToForm(t: Task): TaskFormState {
   return {
     title: t.title,
     description: t.description ?? "",
-    due_date: t.due_date ? t.due_date.slice(0, 16) : "",
+    due_date: dueToForm(t.due_date),
     visibility: t.visibility,
     tenant_id: t.tenant_id,
     owner_user_id: t.owner_user_id,
@@ -116,7 +126,7 @@ export function taskFormToPayload(f: TaskFormState) {
   return {
     title: f.title.trim(),
     description: f.description.trim() || null,
-    due_date: f.due_date ? new Date(f.due_date).toISOString() : null,
+    due_date: businessLocalToApi(f.due_date) || null,
     visibility: f.visibility,
     // Always SENT, including as null. The backend distinguishes "the client
     // said null" (no company, D138) from "the client said nothing" (default to
@@ -143,19 +153,19 @@ export function describeRecurrence(recurrence: RecurrenceUnit | null, interval: 
   }
 }
 
+/** "24 Dec", with the time only where somebody chose one: 09:00 is what the
+ *  form fills in by itself (and the server, in UTC), and midnight UTC is a date
+ *  without a time. */
 export function formatDue(iso: string | null): string | null {
   if (!iso) return null;
-  // Business time via the shared helper — a due time stored as naive UTC read
-  // two hours early on every card (see lib/datetime.ts).
-  return formatDateTime(iso, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  const time = formatTime(iso);
+  const chosen = time !== DEFAULT_DUE_TIME && !/T0[09]:00/.test(iso);
+  return chosen ? `${formatDayShort(iso)}, ${time}` : formatDayShort(iso);
 }
 
-// Date-only (no time) — for follow-ups, whose date carries no meaningful time.
-// Anchor at local midnight so a plain "YYYY-MM-DD" doesn't shift across timezones.
+/** A follow-up's day, which carries no time. */
 export function formatDay(dateOnly: string | null): string | null {
-  if (!dateOnly) return null;
-  const d = new Date(`${dateOnly}T00:00`);
-  return d.toLocaleDateString(appLocale(), { day: "2-digit", month: "short" });
+  return dateOnly && formatDayShort(dateOnly);
 }
 
 export function contactHref(type: "person" | "company", id: number): string {
@@ -202,5 +212,6 @@ export function taskErrorMessage(err: unknown, permissionMessage: string): strin
   if (axios.isAxiosError(err) && err.response?.status === 403) return permissionMessage;
   if (axios.isAxiosError(err) && err.response?.status === 404) return "This task no longer exists.";
   if (axios.isAxiosError(err) && err.response?.status === 422) return "Please check the task fields and try again.";
-  return "Something went wrong — please try again.";
+  if (axios.isAxiosError(err) && !err.response) return "No connection, so nothing was changed.";
+  return "Something went wrong. Please try again.";
 }

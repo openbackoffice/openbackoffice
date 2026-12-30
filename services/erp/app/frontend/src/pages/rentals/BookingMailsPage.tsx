@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { BookingImport, BookingImportStatus, Property } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import { Badge, Button, Card, CardBody, EmptyState, Segmented, Select } from "@/components/ui";
@@ -189,12 +190,12 @@ export default function BookingMailsPage() {
                   <div className="flex items-center gap-3 flex-wrap">
                     {r.booking_id && (
                       <Link to={`/rentals/bookings/${r.booking_id}`} className="text-xs text-accent-600 hover:underline">
-                        Booking ↗
+                        Booking <Icon name="external" inline />
                       </Link>
                     )}
                     {r.mail_id && (
                       <Link to={`/mail?mail=${r.mail_id}`} className="text-xs text-accent-600 hover:underline">
-                        Mail ↗
+                        Mail <Icon name="external" inline />
                       </Link>
                     )}
                   </div>

@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
+import { formatDate, formatDateTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { MeetingDetail } from "@/lib/types";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, Input, ScrollArea, Select, cx } from "@/components/ui";
 import { AudioPlayers, type MeetingAudio } from "@/components/meetings/MeetingAudio";
 import { formatClock, MAX_SPEAKERS, speakersFromNames } from "@/components/meetings/meetingFormat";
-import { appLocale } from "@/lib/regional";
 import {
   firstWords,
   lineIsOffRecord,
@@ -118,7 +118,7 @@ export default function MeetingTranscriptPanel({
                     </span>
                     <span className="text-xs text-gray-500">
                       {" "}
-                      · marked by {r.by_name}, {new Date(`${r.at}Z`).toLocaleString(appLocale())}
+                      · marked by {r.by_name}, {formatDateTime(r.at)}
                     </span>
                   </span>
                   {canMark && (
@@ -324,7 +324,7 @@ function SeparateAgain({
   const [count, setCount] = useState(suggested);
   const [busy, setBusy] = useState(false);
   const until = meeting.audio_delete_after
-    ? new Date(`${meeting.audio_delete_after}Z`).toLocaleDateString(appLocale())
+    ? formatDate(meeting.audio_delete_after)
     : null;
 
   async function run() {

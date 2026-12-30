@@ -4,20 +4,23 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { useIsMobile } from "@/lib/useIsMobile";
-import { formatDate, formatMoney } from "@/lib/invoiceFormat";
+import { formatDate, formatDayShort } from "@/lib/datetime";
+import { formatMoney } from "@/lib/invoiceFormat";
 import TenantBadge, { useTenantCurrency } from "@/components/TenantBadge";
 import type { ExpenseCategoryOption, ExpenseList } from "@/lib/types";
 import {
   Badge,
   Button,
-  Card,
-  CardBody,
   EmptyState,
   FilterChip,
   FilterSheet,
+  QuietSelect,
+  ROW,
+  RowList,
+  RowText,
   Select,
   SkeletonList,
-  Stat,
+  SkeletonRows,
   StickyToolbar,
   TOOLBAR_CLEARANCE,
   TableWrap,
@@ -140,6 +143,10 @@ export default function ExpensesSection({
     }
   }
 
+  const categoryOptions = [
+    { value: "", label: "Uncategorised" },
+    ...categories.map((c) => ({ value: c.key, label: c.label })),
+  ];
   const years = Array.from({ length: 4 }, (_, i) => thisYear - i);
   const monthTotals = data?.by_month ?? [];
   const maxMonth = monthTotals.reduce((m, t) => Math.max(m, Number(t.amount)), 0);
@@ -228,87 +235,77 @@ export default function ExpensesSection({
       </StickyToolbar>
 
       {/* ── The numbers ─────────────────────────────────────────── */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardBody>
-            <Stat
-              size="sm"
-              label={month ? `${MONTHS[month - 1]} ${year}` : `Total ${year}`}
-              value={
-                mixedCurrencies
-                  ? data!.currencies.join(" + ")
-                  : formatMoney(data?.total ?? "0", currency)
-              }
-              hint={
-                mixedCurrencies
-                  ? "Two currencies in view, so there is no single total. Pick one company."
-                  : `${rows.length} ${rows.length === 1 ? "expense" : "expenses"}`
-              }
-            />
-          </CardBody>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardBody>
-            <p className="mb-2 text-xs font-medium text-gray-500">By month</p>
-            {monthTotals.length === 0 ? (
-              <p className="text-sm text-gray-400">Nothing recorded for {year} yet.</p>
-            ) : (
-              /* A bar per month, as a grid rather than a chart: twelve numbers
-               * with one comparison in them do not need Recharts, and this one
-               * stays readable at 335px where a chart's axis labels do not. */
-              <div className="flex items-end gap-1" style={{ height: 72 }}>
-                {MONTHS_SHORT.map((label, i) => {
-                  const total = Number(
-                    monthTotals.find((t) => t.month === i + 1)?.amount ?? 0,
-                  );
-                  const share = maxMonth > 0 ? total / maxMonth : 0;
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setMonth(month === i + 1 ? null : i + 1)}
-                      className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                      title={`${MONTHS[i]}: ${total ? formatMoney(String(total), currency) : "nothing"}`}
-                      aria-label={`${MONTHS[i]}`}
-                    >
-                      <span
-                        className={cx(
-                          "w-full rounded-t",
-                          month === i + 1 ? "bg-accent-500" : "bg-accent-deep group-hover:bg-accent-500",
-                        )}
-                        style={{ height: `${Math.max(share * 48, total > 0 ? 3 : 1)}px` }}
-                      />
-                      <span className="text-xs text-gray-400">{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </CardBody>
-        </Card>
-      </div>
-
-      {(data?.by_category.length ?? 0) > 0 && (
-        <Card>
-          <CardBody>
-            <p className="mb-2 text-xs font-medium text-gray-500">By category</p>
-            <div className="flex flex-wrap gap-2">
-              {data!.by_category.map((c) => (
-                <FilterChip
-                  key={c.key ?? "none"}
-                  label={`${c.label} · ${mixedCurrencies ? c.amount : formatMoney(c.amount, currency)}`}
-                  active={category === (c.key ?? "none")}
-                  onToggle={() => {
-                    const key = c.key ?? "none";
-                    setCategory(category === key ? null : key);
-                  }}
-                />
-              ))}
-            </div>
-          </CardBody>
-        </Card>
-      )}
+      {/* The sum in one line, and the months under it without a frame. They were
+          three cards, and on a phone the first receipt began below the fold. */}
+      <section aria-label="Totals" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0">
+            <span className="text-2xl font-semibold tabular-nums text-gray-900">
+              {mixedCurrencies ? data!.currencies.join(" + ") : formatMoney(data?.total ?? "0", currency)}
+            </span>{" "}
+            <span className="text-sm text-gray-500">{month ? `${MONTHS[month - 1]} ${year}` : `in ${year}`}</span>
+          </p>
+          <p className="flex-shrink-0 text-sm text-gray-500">
+            {rows.length} {rows.length === 1 ? "expense" : "expenses"}
+          </p>
+        </div>
+        {mixedCurrencies && (
+          <p className="text-sm text-gray-500">
+            Two currencies in view, so there is no single total. Pick one company.
+          </p>
+        )}
+        {monthTotals.length > 0 && (
+          /* A bar per month, as a grid rather than a chart: twelve numbers
+           * with one comparison in them do not need Recharts, and this one
+           * stays readable at 335px where a chart's axis labels do not. */
+          <div className="flex h-[72px] items-end gap-1 md:max-w-2xl">
+            {MONTHS_SHORT.map((label, i) => {
+              const total = Number(monthTotals.find((t) => t.month === i + 1)?.amount ?? 0);
+              const share = maxMonth > 0 ? total / maxMonth : 0;
+              const picked = month === i + 1;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setMonth(picked ? null : i + 1)}
+                  aria-pressed={picked}
+                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                  title={`${MONTHS[i]}: ${total ? formatMoney(String(total), currency) : "nothing"}`}
+                  aria-label={MONTHS[i]}
+                >
+                  <span
+                    className={cx(
+                      "w-full rounded-t",
+                      picked ? "bg-accent-500" : "bg-accent-deep group-hover:bg-accent-500",
+                    )}
+                    style={{ height: `${Math.max(share * 48, total > 0 ? 3 : 1)}px` }}
+                  />
+                  <span className={cx("text-xs", picked ? "font-semibold text-accent-700" : "text-gray-500")}>
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {(data?.by_category.length ?? 0) > 0 && (
+          // One line that moves under the finger. Wrapped, eleven categories
+          // were six rows of chips.
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 no-scrollbar md:mx-0 md:flex-wrap md:px-0">
+            {data!.by_category.map((c) => (
+              <FilterChip
+                key={c.key ?? "none"}
+                label={`${c.label} · ${mixedCurrencies ? c.amount : formatMoney(c.amount, currency)}`}
+                active={category === (c.key ?? "none")}
+                onToggle={() => {
+                  const key = c.key ?? "none";
+                  setCategory(category === key ? null : key);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* ── Where the sheet went ────────────────────────────────── */}
       {/* A failed sheet gets a Retry here, and this is the only place it can
@@ -336,61 +333,38 @@ export default function ExpensesSection({
 
       {/* ── The rows ────────────────────────────────────────────── */}
       {isLoading ? (
-        <SkeletonList rows={4} />
+        isMobile ? <SkeletonRows rows={5} /> : <SkeletonList rows={4} />
       ) : rows.length === 0 ? (
         <EmptyState
           title="No expenses recorded"
           hint="Photograph a till slip, or enter a cash purchase by hand. Both end up in the company's accounting folder and in this year's sheet."
-          action={
-            <Button variant="primary" onClick={onRecord}>
-              Record expense
-            </Button>
-          }
+          action={<Button onClick={onRecord}>Record expense</Button>}
         />
       ) : isMobile ? (
-        <div className="space-y-2">
+        <RowList label="Expenses">
           {rows.map((e) => (
-            <Card key={e.id}>
-              <CardBody className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      to={`/finance/incoming/${e.id}`}
-                      className="block truncate text-sm font-semibold text-gray-900 hover:text-accent-500"
-                    >
-                      {e.paid_to}
-                    </Link>
-                    <p className="text-xs text-gray-400">
-                      {formatDate(e.spent_on)}
-                      {e.paid_with_label ? ` · ${e.paid_with_label}` : ""}
-                      {e.paid_by_person ? ` (${e.paid_by_person})` : ""}
-                    </p>
-                  </div>
-                  <p className="whitespace-nowrap text-sm font-semibold text-gray-900 tabular-nums">
-                    {formatMoney(e.amount, e.currency)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Select
-                    dense
-                    value={e.category ?? ""}
-                    onChange={(ev) => setRowCategory(e.id, ev.target.value)}
-                    aria-label="Category"
-                  >
-                    <option value="">Uncategorised</option>
-                    {categories.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </Select>
-                  {e.has_document && <Badge>Receipt filed</Badge>}
-                  {tenantParam === "all" && <TenantBadge tenantId={e.tenant_id} short />}
-                </div>
-              </CardBody>
-            </Card>
+            // The category is chosen here and not on a page per receipt: the ones
+            // without come in batches. So it stands beside the link, not in it.
+            <li key={e.id} className="flex items-stretch">
+              <Link to={`/finance/incoming/${e.id}`} className={cx(ROW, "min-w-0 !pr-2")}>
+                <RowText
+                  title={e.paid_to}
+                  sub={[formatDayShort(e.spent_on), e.paid_with_label, e.paid_by_person].filter(Boolean).join(" · ")}
+                />
+              </Link>
+              <div className="flex max-w-[45%] flex-shrink-0 flex-col items-end justify-center pr-4">
+                <span className="text-sm tabular-nums text-gray-900">{formatMoney(e.amount, e.currency)}</span>
+                <QuietSelect
+                  ariaLabel={`Category of ${e.paid_to}`}
+                  value={e.category ?? ""}
+                  options={categoryOptions}
+                  onChange={(key) => setRowCategory(e.id, key)}
+                  className={cx("!h-6 max-w-full", !e.category && "!text-accent-700")}
+                />
+              </div>
+            </li>
           ))}
-        </div>
+        </RowList>
       ) : (
         <TableWrap>
           <table className="w-full text-sm">

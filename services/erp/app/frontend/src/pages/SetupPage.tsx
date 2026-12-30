@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { PASSWORD_RULES, passwordMeetsRules } from "@/lib/passwordRules";
 import { BRANDING_QUERY_KEY, PRODUCT_NAME } from "@/lib/useInstanceBranding";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import LogoUpload from "@/components/settings/LogoUpload";
 import { Button, Card, CardBody, CardHeader, Field, Input, Select, Skeleton } from "@/components/ui";
@@ -341,7 +342,7 @@ export default function SetupPage() {
                   <div className="space-y-0.5 -mt-2">
                     {PASSWORD_RULES.map((r) => (
                       <p key={r.label} className={`text-xs ${r.test(password) ? "text-emerald-700" : "text-gray-500"}`}>
-                        {r.test(password) ? "✓" : "○"} {r.label}
+                        <Icon name="check" inline className={r.test(password) ? "" : "opacity-25"} label={r.test(password) ? "Met" : "Not met yet"} /> {r.label}
                       </p>
                     ))}
                   </div>

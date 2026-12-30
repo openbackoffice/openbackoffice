@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Channel, ChannelPost, ChannelResource } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
 import TenantBadge from "@/components/TenantBadge";
+import Icon from "@/components/Icon";
 import ChannelList from "@/components/collaboration/ChannelList";
 import ChannelStream from "@/components/collaboration/ChannelStream";
 import ResourcePanel from "@/components/collaboration/ResourcePanel";
@@ -15,7 +16,9 @@ import MembersModal from "@/components/collaboration/MembersModal";
 import KbFilePreview from "@/components/knowledge/KbFilePreview";
 import { entityHref, entityLabel } from "@/lib/collaborationFormat";
 import { useIsMobile } from "@/lib/useIsMobile";
-import { Badge, Button, EmptyState, OverflowMenu, PageHeader, cx } from "@/components/ui";
+import { useStepBack } from "@/lib/useStepBack";
+import { useVisualViewport } from "@/lib/useVisualViewport";
+import { Badge, Button, EmptyState, ICON_BUTTON, Modal, OverflowMenu, PageHeader, Sheet, cx } from "@/components/ui";
 
 // The collaboration workspace (Session 22-B): channels on the left, the stream
 // in the middle, what the channel has been given on the right. Three columns
@@ -41,6 +44,7 @@ export default function CollaborationPage() {
   const selectedId = searchParams.get("channel") ? Number(searchParams.get("channel")) : null;
   const [showForm, setShowForm] = useState<"create" | "edit" | null>(null);
   const [showMembers, setShowMembers] = useState(false);
+  const [showPinned, setShowPinned] = useState(false);
   // Collapsed by default on a phone, and reset per channel below — an expanded
   // description carried over to the next channel reads as that channel's.
   const [descriptionOpen, setDescriptionOpen] = useState(false);
@@ -125,7 +129,15 @@ export default function CollaborationPage() {
     }
   }, [isMobile, selectedId, liveChannels, setSearchParams]);
 
+  const location = useLocation();
+  const stepBack = useStepBack();
+  const streamBox = useVisualViewport(isMobile && selectedId !== null);
+
+  // On a phone list → channel is a step in the history, so the back gesture
+  // returns to the list instead of leaving Streams (MOB-MAIL, same as Mail).
+  // Between channels, and on a desktop where both are on screen, it is not.
   function select(id: number | null) {
+    const isStep = isMobile && id !== null && selectedId === null;
     setDescriptionOpen(false);
     setSearchParams(
       (prev) => {
@@ -134,8 +146,13 @@ export default function CollaborationPage() {
         else next.set("channel", String(id));
         return next;
       },
-      { replace: true },
+      isStep ? { state: { fromList: true } } : { replace: true, state: location.state },
     );
+  }
+
+  function backToList() {
+    if ((location.state as { fromList?: boolean } | null)?.fromList) stepBack(() => select(null));
+    else select(null);
   }
 
   function refreshChannels() {
@@ -193,6 +210,39 @@ export default function CollaborationPage() {
       ? entityHref(channel.context_type, channel.context_ref)
       : null;
 
+  const channelTitle = channel && (
+    <>
+      <span aria-hidden className="text-gray-400">
+        {channel.is_private ? <Icon name="lock" inline /> : "# "}
+      </span>
+      {channel.name}
+    </>
+  );
+
+  const pinned = channel !== null && (
+    <ResourcePanel
+      channelId={channel.id}
+      resources={resources}
+      loading={resourcesLoading}
+      writable={channel.archived_at === null}
+      canModerate={canModerate}
+      onAdd={() => {
+        setShowPinned(false);
+        setPending({ kind: "note", label: "", body: "", postId: null });
+      }}
+      onPreviewKb={(path) => {
+        setShowPinned(false);
+        setKbPreview(path);
+      }}
+      onRemoved={(id) =>
+        queryClient.setQueryData<ChannelResource[]>(["channel-resources", channel.id], (current) =>
+          (current ?? []).filter((row) => row.id !== id),
+        )
+      }
+      onRescanned={() => queryClient.invalidateQueries({ queryKey: ["channel-resources", channel.id] })}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-4 h-full min-h-0">
       {/* "Streams" since the 22-B feedback round. The sidebar, the widget and
@@ -200,19 +250,20 @@ export default function CollaborationPage() {
           menu entry and the page it opened disagreed. The module KEY stays
           `collaboration` — renaming that would rewrite every stored permission
           row to change a label. */}
-      <PageHeader title="Streams" />
+      <PageHeader
+        title="Streams"
+        // Quiet: channels are made once and written in every day.
+        actions={<Button icon="plus" onClick={() => setShowForm("create")}>New channel</Button>}
+      />
 
-      {/* One column below md (D156), same as Mail: the channel list until you
-          pick one, the stream once you have. Hidden rather than unmounted so
-          the list keeps its scroll position and its unread marks. */}
+      {/* One screen at a time below md, same as Mail: the channel list, and over
+          it the stream once you pick one. The list stays mounted, so it keeps its
+          scroll position and its unread marks. The stream covers the page header
+          too (MOB-MAIL): with it, the channel's own header and the composer, the
+          messages were left with a third of a phone. */}
       <div className="flex gap-4 flex-1 min-h-0">
         {/* LEFT — channels (the whole screen below md) */}
-        <div
-          className={cx(
-            "flex flex-col min-h-0 w-full md:w-[24%] md:min-w-56",
-            selectedId !== null && "max-md:hidden",
-          )}
-        >
+        <div className="flex flex-col min-h-0 w-full md:w-[24%] md:min-w-56">
           <ChannelList
             channels={liveChannels}
             archived={archived}
@@ -226,18 +277,32 @@ export default function CollaborationPage() {
 
         {/* MIDDLE — the stream */}
         <div
-          className={cx(
-            "flex-1 min-w-0 flex flex-col min-h-0 md:border-l md:border-border md:pl-4",
-            selectedId === null && "max-md:hidden",
-          )}
+          role={isMobile ? "dialog" : undefined}
+          aria-modal={isMobile ? true : undefined}
+          aria-label={isMobile ? "Channel" : undefined}
+          className={
+            isMobile
+              ? cx(
+                  "fixed-screen z-30 bg-surface !m-0 px-3 pt-1.5 pb-[max(0.375rem,var(--safe-b))] flex flex-col",
+                  // A surface behind it that stays full size: iOS reports a
+                  // keyboard that closes only when it is gone, and the list
+                  // would show through until then.
+                  "before:content-[''] before:fixed before:inset-0 before:-z-10 before:bg-surface",
+                  selectedId === null && "hidden",
+                )
+              : "flex-1 min-w-0 flex flex-col min-h-0 border-l border-border pl-4"
+          }
+          // The composer sits at the bottom, so this screen has to end where the
+          // keyboard begins.
+          style={
+            isMobile && streamBox
+              ? { top: streamBox.top, height: streamBox.height, bottom: "auto" }
+              : undefined
+          }
         >
-          {selectedId !== null && (
-            <button
-              type="button"
-              onClick={() => select(null)}
-              className="md:hidden self-start mb-2 -ml-1 inline-flex items-center gap-1 min-h-[44px] px-2 text-sm text-gray-500 hover:text-gray-900"
-            >
-              <span aria-hidden>←</span> All channels
+          {isMobile && channel === null && (
+            <button type="button" onClick={backToList} aria-label="Back to all channels" className={ICON_BUTTON}>
+              <Icon name="back" className="h-5 w-5" />
             </button>
           )}
           {channel === null ? (
@@ -268,15 +333,38 @@ export default function CollaborationPage() {
             )
           ) : (
             <>
-              <div className="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-border">
-                <div className="min-w-0">
-                  <h2 className="text-lg font-medium text-gray-900 break-words">
-                    <span aria-hidden className="text-gray-400">
-                      {channel.is_private ? "🔒 " : "# "}
-                    </span>
-                    {channel.name}
+              <div className="flex items-start justify-between gap-1 pb-1.5 md:pb-3 border-b border-border">
+                {isMobile && (
+                  <button
+                    type="button"
+                    onClick={backToList}
+                    aria-label="Back to all channels"
+                    className={ICON_BUTTON}
+                  >
+                    <Icon name="back" className="h-5 w-5" />
+                  </button>
+                )}
+                <div className="min-w-0 max-md:flex-1">
+                  {/* One line on a phone, and everything ABOUT the channel one
+                      tap behind its name (MOB-MAIL): name, badge and purpose
+                      took 105px, and with the keyboard up that was all the room
+                      the messages had. */}
+                  <h2 className="text-base md:text-lg font-medium text-gray-900 md:break-words">
+                    {isMobile ? (
+                      <button
+                        type="button"
+                        onClick={() => setDescriptionOpen((v) => !v)}
+                        aria-expanded={descriptionOpen}
+                        className="w-full min-h-[36px] flex items-center gap-1 text-left"
+                      >
+                        <span className={descriptionOpen ? "min-w-0 break-words" : "truncate"}>{channelTitle}</span>
+                        <Icon name={descriptionOpen ? "up" : "down"} className="h-4 w-4 flex-shrink-0 text-gray-500" />
+                      </button>
+                    ) : (
+                      channelTitle
+                    )}
                   </h2>
-                  <div className="flex items-center gap-2 flex-wrap mt-1">
+                  <div className={cx("flex items-center gap-2 flex-wrap mt-1", isMobile && !descriptionOpen && "hidden")}>
                     {channel.tenant_id === null ? (
                       <Badge>Both companies</Badge>
                     ) : (
@@ -301,78 +389,45 @@ export default function CollaborationPage() {
                       </span>
                     )}
                   </div>
-                  {/* Below md the description collapses to one line behind a
-                      tap (D160's sibling finding). It is genuinely useful —
-                      it says what a channel is FOR — but a three-line purpose
-                      statement above the first message is a paragraph of
-                      chrome on a 375px screen. Clamped, not removed: hiding it
-                      outright would make a channel someone else named
-                      unreadable. */}
-                  {channel.description && (
-                    isMobile ? (
-                      <button
-                        type="button"
-                        onClick={() => setDescriptionOpen((v) => !v)}
-                        aria-expanded={descriptionOpen}
-                        className="mt-1 w-full flex items-start gap-1 text-left text-sm text-gray-500"
-                      >
-                        <span className={cx("break-words", !descriptionOpen && "line-clamp-1")}>
-                          {channel.description}
-                        </span>
-                        <span aria-hidden className="text-gray-400 shrink-0">
-                          {descriptionOpen ? "▴" : "▾"}
-                        </span>
-                      </button>
-                    ) : (
-                      <p className="text-sm text-gray-500 mt-1 break-words">{channel.description}</p>
-                    )
+                  {channel.description && (!isMobile || descriptionOpen) && (
+                    <p className="text-sm text-gray-500 mt-1 break-words">{channel.description}</p>
                   )}
                 </div>
-                {/* Four buttons on the desktop, one "⋯" on a phone. The stream
-                    IS the content here; everything in this row is about the
-                    channel rather than in it. Two branches rather than one
-                    element that changes shape — the menu owns open state, and
-                    rendering both behind display utilities would mount two. */}
-                {isMobile ? (
-                  <OverflowMenu
-                    label="Channel actions"
-                    items={[
-                      { label: "Members", onSelect: () => setShowMembers(true) },
-                      { label: channel.muted ? "Unmute" : "Mute", onSelect: toggleMute },
-                      ...(canModerate
-                        ? [
-                            { label: "Settings", onSelect: () => setShowForm("edit") },
-                            {
-                              label: channel.archived_at === null ? "Archive" : "Re-open",
-                              onSelect: toggleArchive,
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                ) : (
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    <Button size="sm" onClick={() => setShowMembers(true)}>
-                      Members
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={toggleMute}>
-                      {channel.muted ? "Unmute" : "Mute"}
-                    </Button>
-                    {canModerate && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => setShowForm("edit")}>
-                          Settings
-                        </Button>
-                        <Button size="sm" variant="ghost" onClick={toggleArchive}>
-                          {channel.archived_at === null ? "Archive" : "Re-open"}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                )}
+                {/* The stream IS the content here; everything in this row is about
+                    the channel rather than in it. So it is one "⋯" at every width,
+                    and beside it the only part somebody opens while reading. */}
+                {/* ICON_BUTTON and not a word: from 2xl on the panel itself is there. */}
+                <button
+                  type="button"
+                  onClick={() => setShowPinned(true)}
+                  aria-label={`Pinned, ${resources.length}`}
+                  title="Pinned in this channel"
+                  className={cx(ICON_BUTTON, "2xl:hidden gap-1")}
+                >
+                  <Icon name="pin" className="h-5 w-5" />
+                  {resources.length > 0 && <span className="text-xs tabular-nums">{resources.length}</span>}
+                </button>
+                <OverflowMenu
+                  label="Channel actions"
+                  quiet
+                  items={[
+                    { label: "Members", onSelect: () => setShowMembers(true) },
+                    { label: channel.pinned ? "Unpin from the top" : "Pin to the top", onSelect: () => togglePin(channel) },
+                    { label: channel.muted ? "Unmute" : "Mute", onSelect: toggleMute },
+                    ...(canModerate
+                      ? [
+                          { label: "Settings", onSelect: () => setShowForm("edit") },
+                          {
+                            label: channel.archived_at === null ? "Archive" : "Re-open",
+                            onSelect: toggleArchive,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
 
-              <div className="flex-1 min-h-0 pt-2">
+              <div className="flex-1 min-h-0 md:pt-2">
                 <ChannelStream
                   key={channel.id}
                   channel={channel}
@@ -393,30 +448,18 @@ export default function CollaborationPage() {
 
         {/* RIGHT — pinned resources */}
         {channel !== null && (
-          <div className="hidden xl:flex w-[26%] min-w-72 flex-col min-h-0">
-            <ResourcePanel
-              channelId={channel.id}
-              resources={resources}
-              loading={resourcesLoading}
-              writable={channel.archived_at === null}
-              canModerate={canModerate}
-              onAdd={() => setPending({ kind: "note", label: "", body: "", postId: null })}
-              onPreviewKb={setKbPreview}
-              onRemoved={(id) =>
-                queryClient.setQueryData<ChannelResource[]>(
-                  ["channel-resources", channel.id],
-                  (current) => (current ?? []).filter((row) => row.id !== id),
-                )
-              }
-              onRescanned={() =>
-                queryClient.invalidateQueries({
-                  queryKey: ["channel-resources", channel.id],
-                })
-              }
-            />
-          </div>
+          // From 2xl. On a 1366 laptop it took as much room as the messages, which
+          // were left with 160 pixels of text, for a panel that is usually empty.
+          <div className="hidden 2xl:flex w-[26%] min-w-72 flex-col min-h-0">{pinned}</div>
         )}
       </div>
+
+      {showPinned && pinned &&
+        (isMobile ? (
+          <Sheet title="Pinned" onClose={() => setShowPinned(false)}>{pinned}</Sheet>
+        ) : (
+          <Modal title="Pinned" onClose={() => setShowPinned(false)}>{pinned}</Modal>
+        ))}
 
       {showForm && (
         <ChannelFormModal

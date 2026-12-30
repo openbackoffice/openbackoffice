@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, BookingBitcoin, BookingPayStage } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, TOUCH_TARGET } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/invoiceFormat";
@@ -86,7 +87,7 @@ export default function BitcoinPaymentCard({ booking }: { booking: Booking }) {
           aria-expanded={open}
           className={`w-full flex items-center gap-2 text-left rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 ${TOUCH_TARGET}`}
         >
-          <span aria-hidden="true" className="text-xs text-gray-500 w-3">{open ? "▾" : "▸"}</span>
+          <span aria-hidden="true" className="text-xs text-gray-500 w-3">{open ? <Icon name="down" inline /> : <Icon name="next" inline />}</span>
           <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Bitcoin payment</span>
           {!open && (
             <span className="ml-auto text-xs text-gray-400">
@@ -195,7 +196,7 @@ export default function BitcoinPaymentCard({ booking }: { booking: Booking }) {
                   <>
                     {" "}·{" "}
                     <a href={p.invoice_url} target="_blank" rel="noopener noreferrer" className="text-accent-600 hover:underline">
-                      BTCPay ↗
+                      BTCPay <Icon name="external" inline />
                     </a>
                   </>
                 )}

@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
+import { openBlob, saveBlob } from "@/lib/blobFile";
 import { formatDateTime as sharedDateTime } from "@/lib/datetime";
 import type { LeaveRequestStatus } from "@/lib/types";
-import { appLocale } from "@/lib/regional";
 
 // Shared formatting + download helpers for the staff module (Session 4c).
 
@@ -16,7 +16,8 @@ export const EMPLOYMENT_TYPE_LABELS: Record<string, string> = {
 
 export const DOC_TYPES = [
   "contract", "certificate", "UIF", "medical", "SARS", "work_permit",
-  "id_copy", "police_clearance", "leave_request", "staff_data_sheet", "other",
+  "id_copy", "police_clearance", "leave_request", "staff_data_sheet",
+  "termination", "other",
 ] as const;
 
 export const DOC_TYPE_LABELS: Record<string, string> = {
@@ -30,6 +31,23 @@ export const DOC_TYPE_LABELS: Record<string, string> = {
   police_clearance: "Police clearance",
   leave_request: "Leave request",
   staff_data_sheet: "Staff data sheet",
+  termination: "End of employment",
+  other: "Other",
+};
+
+export const TERMINATION_REASONS = [
+  "mutual_agreement", "resignation", "dismissal", "retrenchment",
+  "contract_expired", "retirement", "death", "other",
+] as const;
+
+export const TERMINATION_REASON_LABELS: Record<string, string> = {
+  mutual_agreement: "Mutual agreement",
+  resignation: "Resignation",
+  dismissal: "Dismissal",
+  retrenchment: "Retrenchment",
+  contract_expired: "Contract expired",
+  retirement: "Retirement",
+  death: "Death",
   other: "Other",
 };
 
@@ -83,10 +101,7 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(appLocale(), { year: "numeric", month: "short", day: "numeric" });
-}
+export { formatDate } from "@/lib/datetime";
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -101,20 +116,10 @@ export function formatDateTime(iso: string | null | undefined): string {
 // not carry the Bearer token, so fetch as blob and hand the object URL to the
 // browser. `open` shows inline (PDFs), otherwise a download is triggered.
 export async function fetchBlob(url: string, opts: { filename?: string; open?: boolean } = {}): Promise<void> {
-  const res = await api.get(url, { responseType: "blob" });
-  const objectUrl = URL.createObjectURL(res.data as Blob);
-  if (opts.open) {
-    window.open(objectUrl, "_blank");
-  } else {
-    const a = document.createElement("a");
-    a.href = objectUrl;
-    a.download = opts.filename ?? "download";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-  // Give the browser a moment to consume the URL before revoking it.
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
+  const load = () => api.get<Blob>(url, { responseType: "blob" }).then((r) => r.data);
+  const name = opts.filename ?? "download";
+  if (opts.open) await openBlob(load, name);
+  else saveBlob(await load(), name);
 }
 
 /** Print a generated PDF without the detour through a viewer tab.

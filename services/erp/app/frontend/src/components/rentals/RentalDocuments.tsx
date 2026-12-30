@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/blobFile";
 import type { RentalDocument } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import TenantBadge from "@/components/TenantBadge";
 import {
@@ -79,7 +81,7 @@ function DocumentRow({ doc, onChange }: { doc: RentalDocument; onChange: () => v
         <p className="text-sm text-gray-700 flex flex-wrap gap-x-3">
           {doc.bookings.map((b) => (
             <Link key={b.id} to={`/rentals/bookings/${b.id}#payments`} className="text-accent-600 hover:underline">
-              {b.label} ↗
+              {b.label} <Icon name="external" inline />
             </Link>
           ))}
         </p>
@@ -113,7 +115,7 @@ function DocumentRow({ doc, onChange }: { doc: RentalDocument; onChange: () => v
           <Button size="sm" variant="ghost" onClick={() => patch("reopen", "Reopened.")}>Reopen</Button>
         )}
         {doc.mail_id && (
-          <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${doc.mail_id}`}>Mail ↗</Link>
+          <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${doc.mail_id}`}>Mail <Icon name="external" inline /></Link>
         )}
       </div>
     </li>
@@ -184,12 +186,7 @@ export function RentalExportCard() {
         params: { kind, date_from: range.from, date_to: range.to, format },
         responseType: "blob",
       });
-      const url = URL.createObjectURL(r.data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `rental-${kind}_${range.from}_${range.to}.${format}`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveBlob(r.data, `rental-${kind}_${range.from}_${range.to}.${format}`);
     } catch (err) {
       toast(errorText(err, "Could not export."), "error");
     } finally {

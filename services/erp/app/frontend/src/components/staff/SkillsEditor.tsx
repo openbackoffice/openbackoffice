@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { Button, Input } from "@/components/ui";
 import type { SkillAcquired } from "@/lib/types";
 
@@ -55,17 +56,14 @@ export default function SkillsEditor({
             onClick={() => onChange(skills.filter((_, idx) => idx !== i))}
             aria-label="Remove skill"
           >
-            ✕
+            <Icon name="close" inline />
           </Button>
         </div>
       ))}
-      <button
-        type="button"
-        onClick={() => onChange([...skills, { skill: "", acquired_on: null, note: null }])}
-        className="text-xs text-accent-500 hover:underline"
-      >
-        + Add skill
-      </button>
+      <Button type="button" variant="ghost" size="sm" icon="plus"
+        onClick={() => onChange([...skills, { skill: "", acquired_on: null, note: null }])}>
+        Add skill
+      </Button>
       <p className="text-xs text-gray-400">
         What this person learned while working here. Add it when it happens; this is what
         the Proof of Work Certificate is built from.

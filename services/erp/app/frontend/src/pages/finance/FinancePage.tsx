@@ -15,10 +15,10 @@ import {
   transitionLabel,
   formatMoney,
   formatDate,
-  openInvoicePdf,
   statusLabel,
   isDocumentUrl,
 } from "@/lib/invoiceFormat";
+import { useOpenInvoicePdf } from "@/components/finance/useOpenInvoicePdf";
 import { InvoiceStatusBadge, IncomingStatusBadge, DocumentKindBadge } from "@/components/finance/StatusBadge";
 import ExpensesSection from "@/components/finance/ExpensesSection";
 import ProfitLossSection from "@/components/finance/ProfitLossSection";
@@ -28,6 +28,7 @@ import TenantBadge, { useTenantCurrency, useTenants } from "@/components/TenantB
 import { fetchBlob } from "@/lib/staffFormat";
 import { shortCompanyName } from "@/lib/tenantFormat";
 import { useIsMobile } from "@/lib/useIsMobile";
+import Icon from "@/components/Icon";
 import {
   Badge,
   Button,
@@ -36,6 +37,11 @@ import {
   FilterChip,
   Input,
   PageHeader,
+  QuietSelect,
+  ROW,
+  RowList,
+  RowText,
+  SELECTED,
   Segmented,
   Select,
   Stat,
@@ -129,7 +135,7 @@ function StatusChips({
   // both. What stays here is the only part that was ever Finance-specific: the
   // accessible name.
   return (
-    <div className="flex items-center gap-1 flex-wrap">
+    <div className="flex items-center gap-1.5 max-md:gap-y-2.5 flex-wrap">
       {all.map((s) => {
         const count = counts[s] ?? 0;
         return (
@@ -227,14 +233,22 @@ function CheckFoldersButton() {
   }
 
   return (
-    <Button size="sm" variant="ghost" onClick={check} disabled={busy}>
+    <Button variant="ghost" onClick={check} disabled={busy}>
       {busy ? "Checking folders…" : "Check folders"}
     </Button>
   );
 }
 
+/** On a phone one line of figures, not a stack of tiles: they are read together. */
 function MoneyStrip({ count, children }: { count: number; children: React.ReactNode }) {
-  return <div className={cx("grid gap-3", STRIP_COLS[count] ?? STRIP_COLS[3])}>{children}</div>;
+  const isMobile = useIsMobile();
+  return isMobile ? (
+    <div className="-mx-4 grid auto-cols-fr grid-flow-col divide-x divide-border border-y border-border">
+      {children}
+    </div>
+  ) : (
+    <div className={cx("grid gap-3", STRIP_COLS[count] ?? STRIP_COLS[3])}>{children}</div>
+  );
 }
 
 /** A tile total over rows in more than one currency (NI-2 b2). */
@@ -272,13 +286,33 @@ function MoneyTile({
    *  deliberate show-nothing state the chips own. */
   onFilter: (next: string[] | null) => void;
 }) {
-  const figure = amount.toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const isMobile = useIsMobile();
+  const digits = isMobile ? 0 : 2;
+  const figure = amount.toLocaleString(appLocale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
   // NI-2 b2: two companies may keep different currencies, and "all companies"
   // then sums francs and rand into one number. Said on the tile rather than
   // hidden: the count is still true, the sum is only a rough size.
   const formatted = currency === MIXED ? figure : `${currency} ${figure}`;
   const titleText = currency === MIXED ? `${figure}, summed across currencies without conversion` : formatted;
   const active = sameSet(selected, statuses);
+  if (isMobile) {
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={() => onFilter(active ? null : [...statuses])}
+        className={cx("min-w-0 px-3 py-2.5 text-left", active && SELECTED)}
+      >
+        <span className="block truncate text-xs text-gray-500">{label}</span>
+        <span className={cx("block truncate text-sm font-semibold tabular-nums", tone ?? "text-gray-900")}>
+          {formatted}
+        </span>
+      </button>
+    );
+  }
   return (
     <Card className={cx("transition-colors", active ? "border-accent-500" : "hover:border-border-strong")}>
       <button
@@ -328,6 +362,7 @@ function FilterRow({
   onView: (v: View) => void;
   resultCount: number | null;
 }) {
+  const isMobile = useIsMobile();
   return (
     <div className="flex items-center gap-2 flex-wrap">
       {/* `fluid` because `dense` alone sets w-auto, which Tailwind emits after
@@ -354,16 +389,18 @@ function FilterRow({
           </option>
         ))}
       </Select>
-      <Segmented
-        value={view}
-        options={[
-          { value: "cards", label: "Cards" },
-          { value: "list", label: "List" },
-        ]}
-        onChange={onView}
-        size="sm"
-        ariaLabel="Layout"
-      />
+      {!isMobile && (
+        <Segmented
+          value={view}
+          options={[
+            { value: "list", label: "List" },
+            { value: "cards", label: "Cards" },
+          ]}
+          onChange={onView}
+          size="sm"
+          ariaLabel="Layout"
+        />
+      )}
       {resultCount !== null && (
         <span className="text-xs text-gray-400 tabular-nums">
           {resultCount} result{resultCount !== 1 ? "s" : ""}
@@ -399,7 +436,7 @@ function SortTh({
         className="inline-flex items-center gap-1 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 rounded"
       >
         {label}
-        {active && <span aria-hidden>{idx === 0 ? "↓" : "↑"}</span>}
+        {active && <Icon name={idx === 0 ? "down" : "up"} className="h-3 w-3" />}
       </button>
     </Th>
   );
@@ -469,9 +506,7 @@ function StatusQuickSelect({ invoice, onError }: { invoice: Invoice; onError: (m
         className="inline-flex items-center gap-0.5 rounded disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
       >
         <InvoiceStatusBadge status={invoice.status} />
-        <span className="text-gray-400 text-xs" aria-hidden>
-          ▾
-        </span>
+        <Icon name="down" className="h-3.5 w-3.5 text-gray-400" />
       </button>
       {open && (
         <>
@@ -527,6 +562,7 @@ function InvoiceCard({
 }) {
   const descriptions = invoice.line_items.map((li) => li.description).filter(Boolean);
   const amount = formatMoney(invoice.total_amount, invoice.currency);
+  const openPdf = useOpenInvoicePdf();
   return (
     <Card className="hover:border-border-strong transition-colors">
       <Link to={`/finance/invoices/${invoice.id}`} className="block p-3 space-y-1.5 rounded-xl">
@@ -538,8 +574,8 @@ function InvoiceCard({
                 badge: the row is already carrying a status chip, and this is a
                 footnote, not a state. */}
             {invoice.revision_count > 0 && (
-              <span className="ml-1.5 text-xs text-gray-400" title="Corrected after it was sent">
-                ✎
+              <span className="ml-1.5 inline-block align-[-2px] text-gray-400" title="Corrected after it was sent">
+                <Icon name="edit" className="h-3.5 w-3.5" label="Corrected after it was sent" />
               </span>
             )}
             {invoice.version > 1 && <span className="ml-1.5 text-xs text-gray-400">v{invoice.version}</span>}
@@ -575,7 +611,7 @@ function InvoiceCard({
             variant="ghost"
             onClick={(e) => {
               e.preventDefault();
-              openInvoicePdf(invoice.id);
+              openPdf(invoice.id);
             }}
             className="flex-shrink-0"
           >
@@ -587,9 +623,82 @@ function InvoiceCard({
   );
 }
 
-/* The list alternative to the card grid (the operator 2026-07-26). Cards read well
- * when you are scanning for one invoice; a table reads better when you are
- * comparing amounts down a column, which is also what the amount sort is for. */
+/** A phone's list: who, how much, and below it which one and how it stands. The
+ *  rest, changing the status included, is one tap further on the invoice. */
+function InvoiceRows({ invoices, showTenant }: { invoices: Invoice[]; showTenant: boolean }) {
+  return (
+    <RowList label="Outgoing invoices">
+      {invoices.map((inv) => (
+        <li key={inv.id}>
+          <Link to={`/finance/invoices/${inv.id}`} className={ROW}>
+            <RowText
+              title={inv.recipient_name}
+              aside={formatMoney(inv.total_amount, inv.currency)}
+              sub={
+                <>
+                  {showTenant && (
+                    <>
+                      <TenantBadge tenantId={inv.tenant_id} plain /> ·{" "}
+                    </>
+                  )}
+                  {inv.invoice_number} · due {formatDate(inv.due_date)}
+                </>
+              }
+              subAside={
+                <InvoiceStatusBadge
+                  status={inv.payment_state === "partially_paid" ? "partially_paid" : inv.status}
+                />
+              }
+            />
+          </Link>
+        </li>
+      ))}
+    </RowList>
+  );
+}
+
+function IncomingRows({ invoices, showTenant }: { invoices: IncomingInvoice[]; showTenant: boolean }) {
+  return (
+    <RowList label="Incoming invoices">
+      {invoices.map((inv) => (
+        <li key={inv.id}>
+          <Link to={`/finance/incoming/${inv.id}`} className={ROW}>
+            <RowText
+              title={inv.counterparty_name}
+              aside={formatMoney(inv.amount, inv.currency)}
+              sub={
+                <>
+                  {showTenant && (
+                    <>
+                      <TenantBadge tenantId={inv.tenant_id} plain /> ·{" "}
+                    </>
+                  )}
+                  due {formatDate(inv.due_date)}
+                </>
+              }
+              subAside={
+                inv.needs_review ? (
+                  <Badge tone="warning">Unchecked</Badge>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <DocumentKindBadge kind={inv.document_kind} />
+                    <IncomingStatusBadge
+                      status={inv.payment_state === "partially_paid" ? "partially_paid" : inv.status}
+                    />
+                  </span>
+                )
+              }
+            />
+          </Link>
+        </li>
+      ))}
+    </RowList>
+  );
+}
+
+/* The desktop's list, and since 2026-12-30 what Finance opens with. Cards cut the
+ * invoice number off and fit a dozen on a screen; here an amount stands under an
+ * amount. The cards stay one click away (the operator 2026-07-26). */
 function InvoiceTable({
   invoices,
   showTenant,
@@ -603,6 +712,7 @@ function InvoiceTable({
   onSort: (v: string) => void;
   onError: (msg: string | null) => void;
 }) {
+  const openPdf = useOpenInvoicePdf();
   return (
     <Card className="overflow-hidden">
       <div className="overflow-x-auto">
@@ -633,8 +743,8 @@ function InvoiceTable({
                     {inv.invoice_number}
                   </Link>
                   {inv.revision_count > 0 && (
-                    <span className="ml-1.5 text-xs text-gray-400" title="Corrected after it was sent">
-                      ✎
+                    <span className="ml-1.5 inline-block align-[-2px] text-gray-400" title="Corrected after it was sent">
+                      <Icon name="edit" className="h-3.5 w-3.5" label="Corrected after it was sent" />
                     </span>
                   )}
                   {inv.version > 1 && <span className="ml-1.5 text-xs text-gray-400">v{inv.version}</span>}
@@ -655,7 +765,7 @@ function InvoiceTable({
                 </Td>
                 <Td className="text-right">
                   <PrintPdfButton url={`/invoices/${inv.id}/pdf`} label="" title="Print the invoice" />
-                  <Button size="sm" variant="ghost" onClick={() => openInvoicePdf(inv.id)}>
+                  <Button size="sm" variant="ghost" onClick={() => openPdf(inv.id)}>
                     PDF
                   </Button>
                 </Td>
@@ -683,7 +793,7 @@ function OutgoingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
   const dateTo = params.get("to") ?? "";
   const search = params.get("q") ?? "";
   const sort = params.get("sort") ?? "date_desc";
-  const view: View = params.get("view") === "list" ? "list" : "cards";
+  const view: View = params.get("view") === "cards" ? "cards" : "list";
   const [actionError, setActionError] = useState<string | null>(null);
 
   function setParam(key: string, value: string) {
@@ -825,7 +935,7 @@ function OutgoingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
       sort={sort}
       onSort={setSort}
       view={view}
-      onView={(v) => setParam("view", v === "cards" ? "" : v)}
+      onView={(v) => setParam("view", v === "list" ? "" : v)}
       resultCount={isLoading ? null : filtered.length}
     />
   );
@@ -949,6 +1059,8 @@ function OutgoingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
             ) : undefined
           }
         />
+      ) : isMobile ? (
+        <InvoiceRows invoices={filtered} showTenant={showTenant} />
       ) : view === "list" ? (
         <InvoiceTable
           invoices={filtered}
@@ -981,7 +1093,7 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
   const dateTo = params.get("i_to") ?? "";
   const search = params.get("i_q") ?? "";
   const sort = params.get("i_sort") ?? "date_desc";
-  const view: View = params.get("i_view") === "list" ? "list" : "cards";
+  const view: View = params.get("i_view") === "cards" ? "cards" : "list";
 
   function setParam(key: string, value: string) {
     setParams((p) => {
@@ -1100,7 +1212,7 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
       sort={sort}
       onSort={setSort}
       view={view}
-      onView={(v) => setParam("i_view", v === "cards" ? "" : v)}
+      onView={(v) => setParam("i_view", v === "list" ? "" : v)}
       resultCount={isLoading ? null : filtered.length}
     />
   );
@@ -1137,12 +1249,6 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
         <div className="flex items-center gap-3 flex-wrap">
           {tabs}
           {!isMobile && statusGroup}
-          {/* the operator, 2026-07-30: trigger the folder check where the drafts land,
-              not only in Settings. Rendered only when a folder is actually
-              watched, so it never appears as a button that does nothing.
-              It stays OUT of the sheet on purpose: it is an action, not a
-              filter, and it is the reason someone opens this tab at all. */}
-          <CheckFoldersButton />
           {isMobile && (
             <FilterSheet activeCount={activeFilterCount}>
               {statusGroup}
@@ -1194,6 +1300,8 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
             ) : undefined
           }
         />
+      ) : isMobile ? (
+        <IncomingRows invoices={filtered} showTenant={showTenant} />
       ) : view === "list" ? (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -1321,8 +1429,8 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
                       {amount}
                     </p>
                     {inv.external_ref && (
-                      <span className="text-xs text-gray-400 flex-shrink-0" title="Original document linked">
-                        🔗
+                      <span className="flex-shrink-0 text-gray-400" title="Original document linked">
+                        <Icon name="link" className="h-4 w-4" label="Original document linked" />
                       </span>
                     )}
                   </div>
@@ -1430,6 +1538,7 @@ export default function FinancePage() {
         { value: "profit", label: isPhone ? "P&L" : "Profit and loss" },
       ]}
       onChange={setTab}
+      tabs
       ariaLabel="What to show"
     />
   );
@@ -1457,24 +1566,34 @@ export default function FinancePage() {
     <div className="space-y-4" data-tenant={viewedTenantSlug}>
       <PageHeader
         title="Finance"
+        scope={
+          tenants.length > 0 &&
+          (isPhone ? (
+            <QuietSelect value={tenantParam} options={tenantChoices} onChange={setTenant} ariaLabel="Company" />
+          ) : (
+            <Segmented value={tenantParam} options={tenantChoices} onChange={setTenant} ariaLabel="Company" />
+          ))
+        }
         actions={
           <>
-            {tenants.length > 0 && (
-              <Segmented value={tenantParam} options={tenantChoices} onChange={setTenant} ariaLabel="Company" />
-            )}
+            {/* the operator, 2026-07-30: trigger the folder check where the drafts land,
+                not only in Settings. */}
+            {tab === "incoming" && <CheckFoldersButton />}
             {tab === "expenses" ? (
-              <Button variant="primary" onClick={() => setRecording(true)}>
+              <Button variant="primary" icon="plus" onClick={() => setRecording(true)}>
                 Record expense
               </Button>
             ) : tab === "profit" ? (
               tenantParam !== "all" && (
-                <Button variant="primary" onClick={downloadProfitLoss}>
+                <Button variant="primary" icon="download" onClick={downloadProfitLoss}>
                   Download Excel
                 </Button>
               )
             ) : (
               <Link to={newHref(tab === "outgoing" ? "/finance/invoices/new" : "/finance/incoming/new")}>
-                <Button variant="primary">{tab === "outgoing" ? "New invoice" : "New incoming"}</Button>
+                <Button variant="primary" icon="plus">
+                  {tab === "outgoing" ? "New invoice" : "New incoming"}
+                </Button>
               </Link>
             )}
           </>

@@ -37,7 +37,8 @@ Switch each one on per installation; a user sees only what they hold.
 
 - **Staff (HR)** — Employees, leave and sick leave by the local labour-law
   cycle, reviews, exit certificates, an annual-bonus run and self-service
-  onboarding by one-time link. Strictly per company; an employee login sees only
+  onboarding by one-time link. When somebody leaves, the last working day and the
+  end of the contract carry over to pay, leave balance and certificate. Strictly per company; an employee login sees only
   their own file.
 
 - **Mail** — A shared mailbox the team reads together, with assisted drafts that
@@ -53,8 +54,9 @@ Switch each one on per installation; a user sees only what they hold.
   for your business.
 
 - **Knowledge base** — The company's searchable document store, linked from
-  contacts, channels and mail drafts. *A learning layer is in development:*
-  documents are compiled into a wiki the assistant reads from.
+  contacts, channels and mail drafts. What the assistant was taught stands here
+  too, beside the questions it could not answer. *In development:* documents are
+  compiled into a wiki the assistant reads from.
 
 - **Dashboard & Board** — A start page **each person arranges for themselves**:
   choose from eleven tiles (calendar, mail, tasks, arrivals and departures, open
@@ -78,10 +80,19 @@ Switch each one on per installation; a user sees only what they hold.
 A messenger bot that answers from the whole suite. Ask across any module you
 hold ("who are our next guests?", "which invoices fall due?"), get a
 morning list of what is due, and turn a voice message after a meeting into a CRM
-entry with tasks — saved only after you approve it with a tap. It acts **as the
+entry with tasks — saved only after you approve it with a tap.
+
+**It learns from the team.** Write "remember: ..." or "the right answer is ...",
+and it knows the next time, within the same company and rights. Whatever it was
+taught can be read, changed and deleted in the knowledge base.
+
+It acts **as the
 person it is paired with** and never beyond their rights.
 
 ## Across every module
+
+**On a phone** the menu is a bar at the bottom, a mail is answered right below its
+text, and the app can be put on the home screen, where it opens full screen.
 
 A notifications bell on every screen, global search, shared and personal
 calendars, colour badges per company and optional two-factor sign-in.

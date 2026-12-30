@@ -7,14 +7,15 @@ import { CALENDAR_TYPE_STYLE, entryStyle, isExternalLink, sortEntries } from "@/
 import { CALENDAR_COLOR_STYLE, isCalendarColor } from "@/lib/calendarColors";
 import { HALF_DAYS_PER_WEEK, isSpan, layoutWeek, listDate, type WeekSpan } from "@/lib/calendarSpans";
 import {
-  NUDGE_WEEKS, addDays, addMonths, fromISO, isNeighbourDay, monthWindow, startOfWeek, toISO,
+  NUDGE_WEEKS, addDays, calendarWindow, dayNumber, fromISO, isNeighbourDay, startOfWeek, stepMonth, toISO,
   windowTitle, windowTitleShort, type MonthWindow,
 } from "@/lib/monthWindow";
+import Icon from "@/components/Icon";
 import { CalendarToolbar } from "@/components/calendar/CalendarToolbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/lib/useIsMobile";
 import WidgetCard, { WidgetNote } from "@/components/dashboard/WidgetCard";
-import { ScrollArea, Segmented, TOUCH_TARGET, cx } from "@/components/ui";
+import { QuietSelect, ScrollArea, Segmented, TOUCH_TARGET, cx } from "@/components/ui";
 import { appLocale } from "@/lib/regional";
 
 export type View = "month" | "week" | "list";
@@ -23,7 +24,9 @@ export type View = "month" | "week" | "list";
 // arithmetic the booking and absence grids use (CAL-DENSE-1).
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const TODAY_ISO = toISO(new Date());
+/** Asked for on every render: an app on the home screen stays open for days, and
+ *  a constant from the day it was started would mark that day. */
+const todayISO = () => toISO(new Date());
 
 // ── Entry pill with hover card ────────────────────────────────────────────────
 
@@ -57,7 +60,7 @@ function HoverCard({ entry }: { entry: CalendarEntry }) {
       <p className="text-xs text-gray-400 mt-1">{dateStr}{entry.time ? `, ${entry.time}` : ""}</p>
       {entry.link && (
         <EntryLink entry={entry} className="inline-block mt-2 text-xs text-accent-600 hover:underline">
-          {isExternalLink(entry.link) ? "Open ↗" : "View →"}
+          {isExternalLink(entry.link) ? <>Open <Icon name="external" inline /></> : "View"}
         </EntryLink>
       )}
     </div>
@@ -123,7 +126,7 @@ function SpanBar({ span, tall }: { span: WeekSpan; tall?: boolean }) {
           tall && "min-h-[44px] md:min-h-0 flex items-center",
         )}
       >
-        {span.continuesLeft && <span aria-hidden className="mr-1">‹</span>}
+        {span.continuesLeft && <span aria-hidden className="mr-1"><Icon name="back" inline /></span>}
         {span.entry.title}
       </EntryLink>
       <HoverCard entry={span.entry} />
@@ -225,14 +228,14 @@ function MonthView({ win, data, compact }: { win: MonthWindow; data: GridData; c
           roundBottom={w === win.weeks.length - 1}
           className={cx(w < win.weeks.length - 1 && "border-b border-border", compact ? "min-h-11" : "min-h-20")}
           header={(day) => {
-            const isToday = toISO(day) === TODAY_ISO;
+            const isToday = toISO(day) === todayISO();
             return (
               <div className={cx(
                 "text-xs leading-4 px-1.5 pt-0.5",
                 isToday ? "text-accent-600" : isNeighbourDay(win, day) ? "text-gray-400" : "text-gray-500",
               )}>
                 <span className={cx("tabular-nums", isToday && "inline-block px-1 rounded-full bg-accent-fill text-accent-fg font-semibold")}>
-                  {day.getDate()}
+                  {dayNumber(win, day, appLocale())}
                 </span>
               </div>
             );
@@ -267,7 +270,7 @@ function WeekView({ anchor, data, compact }: { anchor: Date; data: GridData; com
             <div className="relative">
               <div className="grid grid-cols-7">
                 {days.map((day) => {
-                  const isToday = toISO(day) === TODAY_ISO;
+                  const isToday = toISO(day) === todayISO();
                   return (
                     <div key={toISO(day)} className={cx("text-xs text-center pt-1.5", isToday ? "font-bold text-accent-600" : "text-gray-500")}>
                       {day.toLocaleDateString(appLocale(), { weekday: "narrow" })} {day.getDate()}
@@ -281,7 +284,7 @@ function WeekView({ anchor, data, compact }: { anchor: Date; data: GridData; com
         )}
         {days.map((day, i) => {
           const iso = toISO(day);
-          const isToday = iso === TODAY_ISO;
+          const isToday = iso === todayISO();
           const entries = sortEntries(data.singles.get(iso) ?? []);
           return (
             <div key={iso} className="flex gap-3 p-2">
@@ -314,7 +317,7 @@ function WeekView({ anchor, data, compact }: { anchor: Date; data: GridData; com
         className="min-h-40"
         roundBottom
         header={(day) => {
-          const isToday = toISO(day) === TODAY_ISO;
+          const isToday = toISO(day) === todayISO();
           return (
             <div className={cx("text-xs pt-2 pb-1 text-center", isToday ? "font-bold text-accent-600" : "text-gray-500")}>
               <div>{day.toLocaleDateString(appLocale(), { weekday: "short" })}</div>
@@ -336,7 +339,7 @@ function ListView({ byDate }: { byDate: Map<string, CalendarEntry[]> }) {
     <ScrollArea max="xl" className="bg-card border border-border rounded-xl divide-y divide-border">
       {dates.map((iso) => {
         const d = fromISO(iso);
-        const isToday = iso === TODAY_ISO;
+        const isToday = iso === todayISO();
         return (
           <div key={iso} className="p-3">
             <p className={cx("text-xs font-semibold mb-1.5", isToday ? "text-accent-600" : "text-gray-400")}>
@@ -386,7 +389,8 @@ export default function CalendarPage({ defaultView = "month", span = 2 }: { defa
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
   const view = (params.get("view") as View) ?? defaultView;
-  const anchor = params.get("date") ? fromISO(params.get("date")!) : new Date();
+  const picked = params.get("date") ? fromISO(params.get("date")!) : null;
+  const anchor = picked ?? new Date();
   const shift = Number(params.get("shift") ?? 0) || 0;
   // §7b's rule is "seven columns need roughly 100px each"; this used to encode
   // it as `span === 1`, which was a fine PROXY on a desktop — a half-width tile
@@ -397,7 +401,7 @@ export default function CalendarPage({ defaultView = "month", span = 2 }: { defa
   const isMobile = useIsMobile();
   const compact = span === 1 || isMobile;
 
-  const win = useMemo(() => monthWindow(anchor, shift), [anchor, shift]);
+  const win = useMemo(() => calendarWindow(picked, shift), [picked, shift]);
 
   const [rangeStart, rangeEnd] = useMemo(() => {
     if (view === "week") {
@@ -457,12 +461,12 @@ export default function CalendarPage({ defaultView = "month", span = 2 }: { defa
   function setView(v: View) {
     setParams((p) => { p.set("view", v); return p; });
   }
-  // A month step or "Today" puts the window back on its month (CAL-DENSE-1).
+  // A month step puts the window on a month, "Today" back to the weeks ahead.
   function navigate(dir: -1 | 0 | 1) {
     setParams((p) => {
       p.delete("shift");
       if (dir === 0) { p.delete("date"); return p; }
-      const next = view === "week" ? addDays(anchor, dir * 7) : addMonths(anchor, dir);
+      const next = view === "week" ? addDays(anchor, dir * 7) : stepMonth(win, dir);
       p.set("date", toISO(next));
       return p;
     });
@@ -488,7 +492,11 @@ export default function CalendarPage({ defaultView = "month", span = 2 }: { defa
     <WidgetCard
       title="Calendar"
       actions={
-        <Segmented value={view} options={VIEWS} onChange={setView} size="sm" ariaLabel="Calendar view" />
+        compact ? (
+          <QuietSelect value={view} options={VIEWS} onChange={(v) => setView(v as View)} ariaLabel="Calendar view" />
+        ) : (
+          <Segmented value={view} options={VIEWS} onChange={setView} size="sm" ariaLabel="Calendar view" />
+        )
       }
     >
       <div className="space-y-3">

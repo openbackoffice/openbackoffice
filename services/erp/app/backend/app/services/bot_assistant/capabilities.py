@@ -114,6 +114,11 @@ class Evidence:
     text: str
     #: Set by the pipeline: the short id the model cites ("E3").
     sid: str = ""
+    #: Whole text of a document or mail. ALWAYS condensed on this machine before
+    #: it is used, however short: the cloud never sees a document (E102).
+    long: bool = False
+    #: The learning it was recalled by (LEARN-1), for the count of its uses.
+    learning: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +149,8 @@ class Capability:
 class Ctx:
     get: Reader
     today: date
+    #: The whole question, for a read that ranks by relevance.
+    question: str = ""
 
 
 def clip(value: Any, limit: int = LINE_CHARS) -> str:
@@ -333,6 +340,12 @@ async def _contacts(ctx: Ctx, a: dict) -> list[Evidence]:
     the CRM about X?" got only an e-mail address, although the card held a
     note, a company and an invoice."""
     people = await _people(ctx, a["text"])
+    if not people:
+        # "Who is our contact at <firm>?" is planned as a contact with the
+        # firm's name about every other time (measured 2026-12-26, eight runs);
+        # the company lists its people.
+        rows = await ctx.get(f"/api/v1/companies?search={quote(a['text'])}")
+        return [company_evidence(c) for c in rows[:MAX_ROWS]]
     out = [Evidence(f"person:{p['id']}", f"Contact {clip(_name(p), 40)}", _person_line(p)) for p in people]
     for p in people[:PROFILE_PEOPLE]:
         out += await _history(ctx, p, 5)
@@ -354,13 +367,14 @@ async def _companies(ctx: Ctx, a: dict) -> list[Evidence]:
         # letter missing and the search found none.
         rows = [{**c, "_closest_to": a["text"]} for c in sounds_like(
             a["text"], await ctx.get("/api/v1/companies"), lambda c: str(c.get("name") or ""))]
-    out = []
-    for c in rows:
-        bits = [x for x in (c.get("industry"), c.get("phone"), c.get("primary_email")) if x]
-        out.append(Evidence(f"company:{c['id']}", f"Company {clip(c.get('name'), 40)}",
-                            f"Company {clip(c.get('name'), 80)}{_closest(c)}"
-                            + (f": {', '.join(bits)}" if bits else "") + _company_people(c)))
-    return out
+    return [company_evidence(c) for c in rows]
+
+
+def company_evidence(c: dict) -> Evidence:
+    bits = [x for x in (c.get("industry"), c.get("phone"), c.get("primary_email")) if x]
+    return Evidence(f"company:{c['id']}", f"Company {clip(c.get('name'), 40)}",
+                    f"Company {clip(c.get('name'), 80)}{_closest(c)}"
+                    + (f": {', '.join(bits)}" if bits else "") + _company_people(c))
 
 
 def _company_people(c: dict) -> str:
@@ -403,10 +417,17 @@ async def _absences(ctx: Ctx, a: dict) -> list[Evidence]:
     return out
 
 
+def passage(r: dict) -> Evidence:
+    return Evidence(f"kb:{r.get('path')}", f"Knowledge: {clip(r.get('title'), 50)}",
+                    f"Document \"{clip(r.get('title'), 120)}\": {r.get('text') or ''}", long=True)
+
+
 async def _knowledge(ctx: Ctx, a: dict) -> list[Evidence]:
-    rows = (await ctx.get(f"/api/v1/kb/search?q={quote(a['text'])}"))[:MAX_ROWS]
-    return [Evidence(f"kb:{r.get('path')}", f"Knowledge: {clip(r.get('title'), 50)}",
-                     f"Document \"{clip(r.get('title'), 120)}\": {clip(r.get('snippet'))}") for r in rows]
+    """The passages that answer, not the first lines of every file that holds a
+    word (LEARN-1): the search route shows a reader 180 characters to decide
+    what to open, and the assistant never opened anything."""
+    return [passage(r) for r in await ctx.get(
+        f"/api/v1/kb/passages?q={quote(a['text'])}&about={quote(ctx.question[:500])}")]
 
 
 async def _search(ctx: Ctx, a: dict) -> list[Evidence]:
@@ -452,7 +473,7 @@ CAPABILITIES: tuple[Capability, ...] = (
                "staff leave and sick days of the active company in the last `days`; `text` narrows to one employee's name",
                uses_days=True, uses_text=True, default_days=365, keywords=("leave", "urlaub", "ferien", "sick", "krank", "absence", "absenz", "abwesen"), fetch=_absences),
     Capability("knowledge", "knowledge", "the knowledge base",
-               "documents filed in the knowledge base (contracts, notes, papers) matching the words in `text`: title and excerpt",
+               "documents filed in the knowledge base (contracts, manuals, notes, papers): the passages that match the words in `text`",
                uses_text=True, text_required=True, keywords=("document", "dokument", "contract", "vertrag", "verträg", "knowledge", "wissen"), fetch=_knowledge),
     Capability("search", ANY_MODULE, "a search across the ERP",
                "titles only, across every module the user holds, for a word or name in `text`; use when unsure which module holds it",

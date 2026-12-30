@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { openBlob, saveBlob } from "@/lib/blobFile";
 
 import type { ComponentProps } from "react";
 import type { Badge } from "@/components/ui";
@@ -107,29 +108,21 @@ export function formatMoney(amount: string, currency: string) {
   return `${currency} ${Number(amount).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(appLocale(), { day: "2-digit", month: "short", year: "numeric" });
+export { formatDate } from "@/lib/datetime";
+
+async function fetchInvoicePdf(invoiceId: number): Promise<Blob> {
+  const res = await api.get(`/invoices/${invoiceId}/pdf`, { responseType: "blob" });
+  return new Blob([res.data], { type: "application/pdf" });
 }
 
-export async function openInvoicePdf(invoiceId: number) {
-  const res = await api.get(`/invoices/${invoiceId}/pdf`, { responseType: "blob" });
-  const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
-  window.open(url, "_blank");
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+export function openInvoicePdf(invoiceId: number) {
+  return openBlob(() => fetchInvoicePdf(invoiceId), `invoice-${invoiceId}.pdf`);
 }
 
 // Saves the PDF as a file (used by the Send flow so it can be attached to the
 // prepared email) instead of opening a viewer tab.
 export async function downloadInvoicePdf(invoiceId: number, invoiceNumber: string) {
-  const res = await api.get(`/invoices/${invoiceId}/pdf`, { responseType: "blob" });
-  const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${invoiceNumber}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  saveBlob(await fetchInvoicePdf(invoiceId), `${invoiceNumber}.pdf`);
 }
 
 /** Whether `external_ref` holds something a browser can open.

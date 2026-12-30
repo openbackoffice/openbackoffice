@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { appLocale } from "@/lib/regional";
 import { bedsLine, stayTimeLabel } from "@/lib/rentalsFormat";
 import type { BedSetup } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Button } from "@/components/ui";
 
 /** What the two Monday sheets share (HK-2): the office's (`WeekSheetPage`, with
@@ -96,7 +97,7 @@ export function WeekSheetFrame({
 
       <div className="print:hidden max-w-[297mm] mx-auto px-4 mb-4 flex items-center justify-between gap-3 flex-wrap">
         <Link to={backTo} className="text-sm text-accent-600 hover:underline">
-          ← Back to the calendar
+          <Icon name="back" inline /> Back to the calendar
         </Link>
         <div className="flex items-center gap-2">
           {week && (

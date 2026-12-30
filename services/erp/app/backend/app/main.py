@@ -32,7 +32,7 @@ from app.services.newsletter import run_newsletter_tick
 from app.services.pos_bitcoin import run_reconcile_tick as run_pos_bitcoin_reconcile_tick
 from app.services.booking_bitcoin import run_reconcile_tick as run_booking_bitcoin_reconcile_tick
 from app.services.invoice_bitcoin import run_reconcile_tick as run_invoice_bitcoin_reconcile_tick
-from app.services import profit_loss_sheet
+from app.services import employment_end, profit_loss_sheet
 from app.services.notification_digest import DIGEST_HOUR, run_weekly_digest_tick
 from app.services.content_assets import CONTENT_DIR
 from app.services.uploads import AVATARS_DIR, PRODUCTS_DIR
@@ -321,6 +321,15 @@ def register_jobs(scheduler: AsyncIOScheduler) -> None:
         instance_arming.gated_job("profit_loss_sheets", profit_loss_sheet.run_tick),
         minutes=profit_loss_sheet.TICK_MINUTES,
         id="profit_loss_sheets",
+        next_run_time=datetime.now(timezone.utc),
+    )
+    # END-EMP-1: a personnel record turns inactive the day after the employment
+    # ends. Compares dates, so the boot run catches up on days the box was off.
+    add_interval_job(
+        scheduler,
+        instance_arming.gated_job("employment_end", employment_end.run_tick),
+        minutes=employment_end.TICK_MINUTES,
+        id="employment_end",
         next_run_time=datetime.now(timezone.utc),
     )
 

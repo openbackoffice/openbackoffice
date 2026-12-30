@@ -25,7 +25,11 @@
 (function () {
   try {
     var pref = JSON.parse(localStorage.getItem("bf2.appearance") || "{}");
-    if (pref.theme === "light") document.documentElement.dataset.theme = "light";
+    if (pref.theme === "light") {
+      document.documentElement.dataset.theme = "light";
+      // The strip with the clock, once the app is on a phone's home screen.
+      document.querySelector('meta[name="theme-color"]').content = "#f2f5f8";
+    }
     if (pref.text_scale) {
       document.documentElement.style.setProperty("--ui-scale", pref.text_scale / 100);
     }

@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
@@ -154,7 +155,7 @@ export default function PublicPreferencesPage() {
     const isMissing = state === "missing";
     return (
       <Shell>
-        <div className="text-4xl text-center">✉️</div>
+        <Icon name="mail" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>{(isMissing ? COPY.invalidTitle : COPY.errorTitle).en}</Title>
         <Bilingual text={isMissing ? COPY.invalidBody : COPY.errorBody} />
       </Shell>
@@ -164,7 +165,7 @@ export default function PublicPreferencesPage() {
   if (state === "test") {
     return (
       <Shell>
-        <div className="text-4xl text-center">🧪</div>
+        <Icon name="info" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>{COPY.testTitle.en}</Title>
         <Bilingual text={COPY.testBody} />
       </Shell>
@@ -174,7 +175,7 @@ export default function PublicPreferencesPage() {
   if (state === "unsubscribed") {
     return (
       <Shell>
-        <div className="text-4xl text-center">👋</div>
+        <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>{COPY.goneTitle.en}</Title>
         <Bilingual text={COPY.goneBody} />
         <Bilingual text={COPY.goneBack} />
@@ -185,7 +186,7 @@ export default function PublicPreferencesPage() {
   // state === "ready"
   return (
     <Shell>
-      <div className="text-4xl text-center">✉️</div>
+      <Icon name="mail" className="mx-auto h-10 w-10 text-accent-700" />
       <Title>{COPY.title.en}</Title>
       <p className="text-sm text-gray-400">{COPY.title.de}</p>
       {masked && (

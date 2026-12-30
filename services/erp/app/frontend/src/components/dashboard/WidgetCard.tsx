@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Card, Eyebrow, cx } from "@/components/ui";
+import Icon from "@/components/Icon";
+import { cx } from "@/components/ui";
 
 // Shared card shell for dashboard widgets (Session 10, rebuilt on the design
 // primitives in 14-B).
@@ -31,39 +32,50 @@ export default function WidgetCard({
   minBody?: boolean;
 }) {
   return (
-    <Card className="flex flex-col min-w-0 h-full">
-      {/* Three-column header: the title sits in the MIDDLE column and is
-          centred over the card (the operator 2026-07-26, the small uppercase label
-          left-aligned above left-aligned content was too easy to skim past).
-          The outer columns are equal width so the centre stays the centre of
-          the card and not the centre of the leftover space. */}
-      <div className="flex items-center gap-3 px-4 pt-3.5 pb-2.5">
-        <div className="flex-1 min-w-0" />
-        <Eyebrow className="truncate text-sm text-gray-600 text-center">{title}</Eyebrow>
-        <div className="flex-1 min-w-0 flex items-center justify-end gap-2">
-          {actions}
-          {linkTo && (
+    <section
+      className={cx(
+        "flex h-full min-w-0 flex-col",
+        // A frame on the desktop, where widgets stand side by side. On a phone
+        // they follow each other, and the heading already says where one ends.
+        "md:rounded-xl md:border md:border-border md:bg-card",
+      )}
+    >
+      {/* The heading is the way in: the module's name with an arrow, instead of
+          a title in the middle and "Open mail", "Finance" or "Calendar" as a
+          coloured link in the corner. the operator had it centred on 2026-07-26
+          because the small grey capitals on the left were too easy to skim past;
+          it is text of the size of a heading now, and stands above its list. */}
+      <div className="flex min-h-11 items-center gap-2 md:px-4 md:pt-2">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-gray-900">
+          {linkTo ? (
             <Link
               to={linkTo}
-              className="text-xs font-medium text-accent-600 hover:text-accent-700 hover:underline whitespace-nowrap"
+              title={linkLabel}
+              className="inline-flex min-h-11 max-w-full items-center gap-0.5 rounded hover:text-accent-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
             >
-              {linkLabel ?? "Open"}
+              <span className="truncate">{title}</span>
+              <Icon name="next" className="h-4 w-4 flex-shrink-0 text-gray-500" />
             </Link>
+          ) : (
+            title
           )}
-        </div>
+        </h2>
+        {actions && <div className="flex flex-shrink-0 items-center gap-2">{actions}</div>}
       </div>
       <div
         className={cx(
-          "flex-1 min-w-0 px-4 pb-4",
-          minBody && "min-h-32",
+          // 4px on a phone too: a button in the heading and a tab right below it
+          // each reach for 44px, and without them they meet and both lose some.
+          "flex-1 min-w-0 pt-1 md:px-4 md:pb-4",
+          minBody && "md:min-h-32",
           // No `overscroll-contain`: the wheel must fall through to the page
           // once this list is at its end, instead of stopping dead.
-          scroll && "overflow-y-auto",
+          scroll && "md:overflow-y-auto",
         )}
       >
         {children}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -72,8 +84,8 @@ export default function WidgetCard({
  *  than as content that failed to arrive. */
 export function WidgetNote({ children }: { children: ReactNode }) {
   return (
-    <div className="h-full flex items-center justify-center text-center">
-      <p className="text-sm text-gray-400">{children}</p>
+    <div className="flex h-full items-center md:justify-center md:text-center">
+      <p className="py-1 text-sm text-gray-500">{children}</p>
     </div>
   );
 }

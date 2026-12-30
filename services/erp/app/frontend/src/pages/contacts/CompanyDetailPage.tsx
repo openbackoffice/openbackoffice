@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link, useSearchParams, useLocation } from "reac
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Company, Person, Tag, PersonRelationship } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { FieldGrid } from "@/components/DetailPrimitives";
 import TenantBadge, { useTenants } from "@/components/TenantBadge";
@@ -31,7 +32,9 @@ import {
   Input,
   PageHeader,
   PageState,
+  REVEAL_ON_HOVER,
   Select,
+  cx,
 } from "@/components/ui";
 import { useFormDraft } from "@/lib/useFormDraft";
 
@@ -336,7 +339,7 @@ function PeopleSection({ companyId }: { companyId: number }) {
                     {r.notes && <p className="text-xs text-gray-400 truncate">{r.notes}</p>}
                   </div>
                 </div>
-                <div className="flex gap-1 items-center flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                <div className={cx("flex gap-1 items-center flex-shrink-0", REVEAL_ON_HOVER)}>
                   <Button size="sm" variant="ghost" onClick={() => setEditingId(r.id)}>
                     Edit
                   </Button>
@@ -347,7 +350,7 @@ function PeopleSection({ companyId }: { companyId: number }) {
                     aria-label={`Remove ${r.person_first_name} ${r.person_last_name}`}
                     title="Remove"
                   >
-                    ✕
+                    <Icon name="close" inline />
                   </Button>
                 </div>
               </div>
@@ -775,29 +778,30 @@ export default function CompanyDetailPage() {
             : c?.industry ?? undefined
         }
         meta={c && <TenantBadge tenantId={c.tenant_id} short />}
+        // A fragment, not a div: PageHeader counts DOM children for its "⋯", and
+        // a wrapper makes four buttons one (MOB-MAIL). Edit comes first because
+        // the first one stays painted on a phone.
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {!editing && !isNew && c && (
-              <>
-                <ContactQuickActions
-                  kind="company"
-                  id={c.id}
-                  name={companyName}
-                  email={c.primary_email}
-                />
-                {/* MEET-1 feedback A: on a phone the History card is far down the
-                    page, so the recorder is reachable from the header too. */}
-                <RecordMeetingButton type="company" id={c.id} label={companyName} />
-                <Button variant="primary" onClick={startEdit}>
-                  Edit
-                </Button>
-              </>
-            )}
-          </div>
+          !editing && !isNew && c && (
+            <>
+              <Button variant="primary" className="md:order-last" onClick={startEdit}>
+                Edit
+              </Button>
+              <ContactQuickActions
+                kind="company"
+                id={c.id}
+                name={companyName}
+                email={c.primary_email}
+              />
+              {/* MEET-1 feedback A: on a phone the History card is far down the
+                  page, so the recorder is reachable from the header too. */}
+              <RecordMeetingButton type="company" id={c.id} label={companyName} />
+            </>
+          )
         }
       />
 
-      <nav className="flex items-center gap-2 text-sm text-gray-400">
+      <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
         <Link to={backUrl} className="hover:text-gray-700 hover:underline">
           Contacts
         </Link>

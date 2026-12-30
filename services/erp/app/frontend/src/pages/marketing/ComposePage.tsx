@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Icon from "@/components/Icon";
 import AssetThumb from "@/components/marketing/AssetThumb";
 import { api } from "@/lib/api";
 import {
@@ -10,6 +11,7 @@ import {
   formatDateTime,
 } from "@/lib/datetime";
 import { useToast } from "@/components/Toast";
+import ActiveCompanySwitcher from "@/components/ActiveCompanySwitcher";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import ArticleDraftPanel from "@/components/marketing/ArticleDraftPanel";
 import NewsletterPanel from "@/components/marketing/NewsletterPanel";
@@ -650,6 +652,7 @@ export default function ComposePage() {
     <div className="space-y-4">
       <PageHeader
         title="Marketing"
+        scope={<ActiveCompanySwitcher />}
         subtitle={editingId ? "Edit draft" : "New draft"}
         actions={
           <Button
@@ -867,7 +870,7 @@ export default function ComposePage() {
                                       disabled={removeTag.isPending}
                                       className="ml-0.5 rounded px-1 text-xs text-gray-400 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-accent-500"
                                     >
-                                      ×
+                                      <Icon name="close" inline />
                                     </button>
                                   )}
                                 </span>
@@ -1096,7 +1099,7 @@ export default function ComposePage() {
                           onClick={() => move(index, -1)}
                           disabled={locked || index === 0}
                         >
-                          ←
+                          <Icon name="back" inline />
                         </Button>
                         <Button
                           variant="ghost"
@@ -1105,7 +1108,7 @@ export default function ComposePage() {
                           onClick={() => move(index, 1)}
                           disabled={locked || index === attached.length - 1}
                         >
-                          →
+                          <Icon name="next" inline />
                         </Button>
                         {/* ⚠️ **The featured image, and it is a move rather
                             than a new column** (BLOG-3 scope sync). Position 0

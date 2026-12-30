@@ -6,7 +6,8 @@ import type { Person, Company, Tag } from "@/lib/types";
 import TagBadge from "@/components/TagBadge";
 import TenantBadge from "@/components/TenantBadge";
 import ContactTypeIcon from "@/components/contact/ContactTypeIcon";
-import { formatDay } from "@/lib/taskFormat";
+import { formatDayShort } from "@/lib/datetime";
+import { useIsMobile } from "@/lib/useIsMobile";
 import {
   Badge,
   Button,
@@ -19,11 +20,15 @@ import {
   MENU_ITEM,
   MENU_Z,
   PageHeader,
+  ROW,
+  RowList,
+  RowText,
   Segmented,
   Select,
   StickyToolbar,
   TOOLBAR_CLEARANCE,
   SkeletonList,
+  SkeletonRows,
   Td,
   Th,
   cx,
@@ -52,6 +57,16 @@ const DEFAULT_KINDS: readonly Kind[] = ALL_KINDS;
 const GUEST_TAG = "Guest";
 
 type View = "cards" | "list";
+
+/** On a phone one tab at a time, not three boxes to tick. Several at once (from
+ *  a link, or set on the desktop) leaves no tab marked, and the filter icon
+ *  says that something is being left out. */
+const TABS: { value: string; label: string; kinds: readonly Kind[] }[] = [
+  { value: "all", label: "All", kinds: ALL_KINDS },
+  { value: "people", label: "People", kinds: ["people"] },
+  { value: "companies", label: "Companies", kinds: ["companies"] },
+  { value: "guests", label: "Guests", kinds: ["guests"] },
+];
 
 const SORT_OPTIONS = [
   { value: "recent", label: "Recently active" },
@@ -341,11 +356,39 @@ function CompanyCard({ c }: { c: Company }) {
   );
 }
 
-/* The alternative to the card grid, matching finance (the operator 2026-07-26).
- * Cards read well when you are scanning for one contact; a table reads better
- * when you are working down a column, checking who has no phone number or
- * which contacts belong to which company. Both kinds share the columns, so the
- * list stays one list. */
+/** One contact on a phone: who, and the last thing that happened. Without any
+ *  history the address or the number, whichever there is. */
+function ContactRow({ e }: { e: Entry }) {
+  const row = e.kind === "person" ? e.person : e.company;
+  const archived = e.kind === "person" ? e.person.is_archived : e.company.status === "archived";
+  const facts =
+    e.kind === "person"
+      ? e.person.companies.map((c) => c.name).join(", ")
+      : e.company.people.map((p) => `${p.first_name} ${p.last_name}`).join(", ");
+  return (
+    <Link to={e.kind === "person" ? `/contacts/persons/${e.id}` : `/contacts/companies/${e.id}`} className={ROW}>
+      <ContactTypeIcon kind={e.kind} />
+      <RowText
+        title={e.label}
+        aside={
+          row.last_activity_at && (
+            <span className="text-xs text-gray-500">{formatDayShort(row.last_activity_at)}</span>
+          )
+        }
+        sub={
+          activityText(row.last_activity_kind, row.last_activity_label, row.last_activity_at) ||
+          facts || row.primary_email || row.phone || (e.kind === "person" ? "Person" : "Company")
+        }
+        subAside={archived && "Deactivated"}
+      />
+    </Link>
+  );
+}
+
+/* What a desktop shows unless somebody prefers the cards (the operator 2026-07-26,
+ * the default since MOB-MAIL). A table is quick to read down a column: who has
+ * no phone number, who belongs to which company. Both kinds share the columns,
+ * so the list stays one list. */
 function ContactTable({ entries }: { entries: Entry[] }) {
   return (
     <Card className="overflow-hidden">
@@ -356,9 +399,8 @@ function ContactTable({ entries }: { entries: Entry[] }) {
               <Th>Name</Th>
               <Th>Email</Th>
               <Th>Phone</Th>
-              <Th>Belongs to</Th>
-              <Th>Company</Th>
-              <Th>Tags</Th>
+              <Th className="hidden 2xl:table-cell">Company</Th>
+              <Th className="hidden 2xl:table-cell">Tags</Th>
               {/* FB8: without this the table would sort by something that
                   appears nowhere in it — the reader would see rows move and
                   have no way to tell why. */}
@@ -383,16 +425,19 @@ function ContactTable({ entries }: { entries: Entry[] }) {
                   <Td className="max-w-56">
                     <span className="flex items-center gap-2 min-w-0">
                       <ContactTypeIcon kind={e.kind} size="sm" />
-                      <Link
-                        to={
-                          e.kind === "person"
-                            ? `/contacts/persons/${e.id}`
-                            : `/contacts/companies/${e.id}`
-                        }
-                        className="font-medium text-gray-900 hover:text-accent-500 truncate"
-                      >
-                        {e.label}
-                      </Link>
+                      <span className="min-w-0">
+                        <Link
+                          to={
+                            e.kind === "person"
+                              ? `/contacts/persons/${e.id}`
+                              : `/contacts/companies/${e.id}`
+                          }
+                          className="block font-medium text-gray-900 hover:text-accent-700 truncate"
+                        >
+                          {e.label}
+                        </Link>
+                        {belongsTo && <span className="block truncate text-xs text-gray-500">{belongsTo}</span>}
+                      </span>
                       {archived && (
                         <span className="text-xs text-gray-400 flex-shrink-0">deactivated</span>
                       )}
@@ -400,11 +445,10 @@ function ContactTable({ entries }: { entries: Entry[] }) {
                   </Td>
                   <Td className="max-w-56 truncate text-gray-500">{row.primary_email}</Td>
                   <Td className="whitespace-nowrap text-gray-500">{row.phone}</Td>
-                  <Td className="max-w-56 truncate text-gray-500">{belongsTo}</Td>
-                  <Td>
+                  <Td className="hidden 2xl:table-cell">
                     <TenantBadge tenantId={row.tenant_id} short />
                   </Td>
-                  <Td>
+                  <Td className="hidden 2xl:table-cell">
                     <span className="flex flex-wrap gap-1">
                       {row.tags.map((t) => (
                         <TagBadge key={t.id} tag={t} />
@@ -413,9 +457,7 @@ function ContactTable({ entries }: { entries: Entry[] }) {
                   </Td>
                   <Td className="max-w-56 truncate whitespace-nowrap text-gray-500">
                     {row.last_activity_at
-                      ? `${ACTIVITY_LABELS[row.last_activity_kind ?? ""] ?? "Activity"} · ${formatDay(
-                          row.last_activity_at.slice(0, 10),
-                        )}`
+                      ? `${ACTIVITY_LABELS[row.last_activity_kind ?? ""] ?? "Activity"} · ${formatDayShort(row.last_activity_at)}`
                       : ""}
                   </Td>
                 </tr>
@@ -440,9 +482,9 @@ function ContactTable({ entries }: { entries: Entry[] }) {
 function NewButton() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="relative">
-      <Button variant="primary" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        New <span aria-hidden>▾</span>
+    <div className="relative" data-action-menu>
+      <Button variant="primary" icon="plus" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        New contact
       </Button>
       {open && (
         <>
@@ -454,7 +496,9 @@ function NewButton() {
             role="menu"
             aria-label="New contact"
             className={cx(
-              "absolute right-0 mt-1 w-40 bg-card-raised border border-border rounded-lg shadow-overlay overflow-hidden py-1",
+              "absolute right-0 mt-1 w-44 bg-card-raised border border-border rounded-lg shadow-overlay overflow-hidden py-1",
+              // Above the button that hangs over the bar on a phone.
+              "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--bar-h)+4rem)] max-md:visible",
               MENU_Z,
             )}
           >
@@ -496,7 +540,8 @@ export default function ContactsPage() {
   const search = params.get("search") ?? "";
   const showDeactivated = params.get("deactivated") === "1";
   const sort = params.get("sort") ?? DEFAULT_SORT;
-  const view: View = params.get("view") === "list" ? "list" : "cards";
+  const view: View = params.get("view") === "cards" ? "cards" : "list";
+  const isMobile = useIsMobile();
 
   function setParam(key: string, value: string) {
     setParams((p) => {
@@ -591,11 +636,13 @@ export default function ContactsPage() {
 
   const isDefaultShow = sameSet(selected, DEFAULT_KINDS);
   const hasFilters = Boolean(search || showDeactivated || !isDefaultShow);
-  // The kind selection counts as ONE when it is not the default (any box off),
+  const tab = TABS.find((t) => sameSet(t.kinds, selected))?.value ?? "";
+  // What is visible outside the sheet on a phone (the tab, the search field) is
+  // not counted there. The kind selection counts as ONE when it is not the default (any box off),
   // not as three — the badge answers "how much am I hiding", and three would
   // read as alarming for a single untick.
   const activeFilterCount =
-    (isDefaultShow ? 0 : 1) + (showDeactivated ? 1 : 0) + (search ? 1 : 0);
+    (isDefaultShow || (isMobile && tab) ? 0 : 1) + (showDeactivated ? 1 : 0) + (search && !isMobile ? 1 : 0);
 
   return (
     // No `space-y-4` here (the operator 2026-08-02, comparing this screen with
@@ -608,8 +655,26 @@ export default function ContactsPage() {
     <div>
       <PageHeader title="Contacts" actions={<NewButton />} />
 
-      <div className={cx("space-y-4", TOOLBAR_CLEARANCE)}>
+      <div className={cx("space-y-4 max-md:mt-4", TOOLBAR_CLEARANCE)}>
         <StickyToolbar>
+          {isMobile && (
+            <div className="space-y-2">
+              <Input
+                type="search"
+                placeholder="Search name, email or phone"
+                aria-label="Search contacts"
+                value={search}
+                onChange={(e) => setParam("search", e.target.value)}
+              />
+              <Segmented
+                tabs
+                ariaLabel="Kind of contact"
+                value={tab}
+                options={TABS}
+                onChange={(v) => setKinds([...(TABS.find((t) => t.value === v)?.kinds ?? ALL_KINDS)])}
+              />
+            </div>
+          )}
           {/* D160. The contiguous case the primitive was written for: every
               control in this toolbar is a filter, they are already siblings,
               and "New" lives in the PageHeader — so ONE wrapper does it and the
@@ -626,7 +691,7 @@ export default function ContactsPage() {
               guests, deactivated}". "Show default" is gone: with `all` as the
               default, "reset" is one right-click on each ticked box away. */}
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-4 flex-wrap">
+            {!isMobile && <div className="flex items-center gap-4 flex-wrap">
               <KindCheckbox
                 label="People"
                 count={counts.people}
@@ -647,11 +712,11 @@ export default function ContactsPage() {
                 onChange={() => toggleKind("guests")}
                 title="People tagged as rental guests"
               />
-            </div>
+            </div>}
             {/* `fluid` because `dense` alone sets w-auto, which Tailwind emits
                 after w-64 — the box would shrink to the input's default
                 character count and clip the placeholder. */}
-            <Input
+            {!isMobile && <Input
               dense
               fluid
               type="search"
@@ -659,7 +724,7 @@ export default function ContactsPage() {
               value={search}
               onChange={(e) => setParam("search", e.target.value)}
               className="w-64"
-            />
+            />}
             <Select
               dense
               value={sort}
@@ -674,16 +739,16 @@ export default function ContactsPage() {
                 </option>
               ))}
             </Select>
-            <Segmented
+            {!isMobile && <Segmented
               value={view}
               options={[
-                { value: "cards", label: "Cards" },
                 { value: "list", label: "List" },
+                { value: "cards", label: "Cards" },
               ]}
-              onChange={(v) => setParam("view", v === "cards" ? "" : v)}
+              onChange={(v) => setParam("view", v === "list" ? "" : v)}
               size="sm"
               ariaLabel="Layout"
-            />
+            />}
             <FilterChip
               label="Deactivated"
               active={showDeactivated}
@@ -706,9 +771,8 @@ export default function ContactsPage() {
 
         {isLoading ? (
           // In the shape the rows will take, so the page settles instead of
-          // jumping from one centred line to eight tiles (23-C, the operator’s choice:
-          // skeletons for lists, plain "Loading…" for detail pages).
-          <SkeletonList rows={8} variant={view === "list" ? "row" : "card"} />
+          // jumping from one centred line to a list (23-C).
+          isMobile ? <SkeletonRows /> : <SkeletonList rows={8} variant={view === "list" ? "row" : "card"} />
         ) : isError ? (
           <EmptyState title="Could not load contacts." hint="Check your connection and try reloading." />
         ) : entries.length === 0 ? (
@@ -740,6 +804,14 @@ export default function ContactsPage() {
               )
             }
           />
+        ) : isMobile ? (
+          <RowList label="Contacts">
+            {entries.map((e) => (
+              <li key={entryKey(e)}>
+                <ContactRow e={e} />
+              </li>
+            ))}
+          </RowList>
         ) : view === "list" ? (
           <ContactTable entries={entries} />
         ) : (

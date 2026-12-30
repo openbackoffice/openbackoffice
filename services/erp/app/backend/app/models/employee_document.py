@@ -11,7 +11,8 @@ from sqlmodel import Field, SQLModel
 # inclusive: an unused value costs nothing, a missing one would need a migration.
 EMPLOYEE_DOCUMENT_TYPES = [
     "contract", "certificate", "UIF", "medical", "SARS", "work_permit",
-    "id_copy", "police_clearance", "leave_request", "staff_data_sheet", "other",
+    "id_copy", "police_clearance", "leave_request", "staff_data_sheet",
+    "termination", "other",
 ]
 
 

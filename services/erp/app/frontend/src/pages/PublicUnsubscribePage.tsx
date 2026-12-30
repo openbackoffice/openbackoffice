@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
@@ -107,7 +108,7 @@ export default function PublicUnsubscribePage() {
   if (state === "missing") {
     return (
       <Shell>
-        <div className="text-4xl">✉️</div>
+        <Icon name="mail" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>This link is not valid</Title>
         <Body>
           It may have been mistyped or shortened on the way. You can reply to any
@@ -120,7 +121,7 @@ export default function PublicUnsubscribePage() {
   if (state === "error") {
     return (
       <Shell>
-        <div className="text-4xl">✉️</div>
+        <Icon name="mail" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>Something went wrong</Title>
         <Body>Please try again in a moment.</Body>
       </Shell>
@@ -130,7 +131,7 @@ export default function PublicUnsubscribePage() {
   if (state === "test") {
     return (
       <Shell>
-        <div className="text-4xl">🧪</div>
+        <Icon name="info" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>This is a test link</Title>
         <Body>
           The mail you opened was a test send, so there is no subscriber behind
@@ -144,7 +145,7 @@ export default function PublicUnsubscribePage() {
   if (state === "done" || state === "already") {
     return (
       <Shell>
-        <div className="text-4xl">👋</div>
+        <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
         <Title>
           {state === "done" ? "You are unsubscribed" : "You were already unsubscribed"}
         </Title>
@@ -162,7 +163,7 @@ export default function PublicUnsubscribePage() {
   // state === "ready"
   return (
     <Shell>
-      <div className="text-4xl">✉️</div>
+      <Icon name="mail" className="mx-auto h-10 w-10 text-accent-700" />
       <Title>Unsubscribe from our newsletter</Title>
       <Body>
         {masked

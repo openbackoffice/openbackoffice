@@ -3,7 +3,7 @@ import { useTenants } from "@/components/TenantBadge";
 import { useSelectableUsers } from "@/lib/useSelectableUsers";
 import { useProjects } from "@/lib/useProjects";
 import ContactPicker from "@/components/tasks/ContactPicker";
-import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import {
   RECURRENCE_OPTIONS,
   splitDue,
@@ -66,9 +66,7 @@ export default function TaskForm({ initial, onSave, onCancel, saving, lockedCont
   }
 
   return (
-    // max-w-3xl keeps a readable line length (D51: lists run full width,
-    // forms do not). Inside a task card being edited the cap never binds.
-    <Card className="p-4 space-y-4 max-w-3xl">
+    <div className="space-y-4">
       <Field label="Title *" htmlFor="task-title">
         <Input
           id="task-title"
@@ -254,7 +252,7 @@ export default function TaskForm({ initial, onSave, onCancel, saving, lockedCont
               </Button>
             </div>
           ))}
-          <Button variant="ghost" size="sm" onClick={addLink}>+ Add link</Button>
+          <Button variant="ghost" size="sm" icon="plus" onClick={addLink}>Add link</Button>
         </div>
       </Field>
 
@@ -294,6 +292,6 @@ export default function TaskForm({ initial, onSave, onCancel, saving, lockedCont
           </Button>
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

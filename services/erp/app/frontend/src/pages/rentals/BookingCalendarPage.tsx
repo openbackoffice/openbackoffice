@@ -20,7 +20,7 @@ import { calendarEnd, stayInsets } from "@/lib/stayGeometry";
 import { MonthGrid, type MonthBar } from "@/components/calendar/MonthGrid";
 import { CalendarLegend, CalendarToolbar } from "@/components/calendar/CalendarToolbar";
 import {
-  NUDGE_WEEKS, addMonths, fromISO, monthWindow, toISO, windowTitle, windowTitleShort,
+  NUDGE_WEEKS, calendarWindow, fromISO, stepMonth, toISO, windowTitle, windowTitleShort,
 } from "@/lib/monthWindow";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { appLocale } from "@/lib/regional";
@@ -198,7 +198,8 @@ export default function BookingCalendarPage() {
   const statusFilter = params.get("status") ?? "";
   const view = (params.get("view") as PageView) ?? "month";
   const shift = Number(params.get("shift") ?? 0) || 0;
-  const anchor = params.get("date") ? localDate(params.get("date")!) : new Date();
+  const picked = params.get("date") ? localDate(params.get("date")!) : null;
+  const anchor = picked ?? new Date();
   const [selected, setSelected] = useState<Booking | null>(null);
   const isMobile = useIsMobile();
 
@@ -206,7 +207,7 @@ export default function BookingCalendarPage() {
     setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p; });
   }
 
-  /** A month move or "Today" puts the window back ON its month. */
+  /** A month move puts the window on a month, "Today" back to the weeks ahead. */
   function goTo(date: Date | null) {
     setParams((p) => {
       p.delete("shift");
@@ -215,7 +216,7 @@ export default function BookingCalendarPage() {
     });
   }
 
-  const win = useMemo(() => monthWindow(anchor, shift), [anchor, shift]);
+  const win = useMemo(() => calendarWindow(picked, shift), [picked, shift]);
   const weekStart = useMemo(() => startOfWeek(anchor, { weekStartsOn: 1 }), [anchor]);
 
   // The data window follows what is on screen — including a nudged month,
@@ -341,7 +342,7 @@ export default function BookingCalendarPage() {
   }
 
   function step(direction: -1 | 1) {
-    if (view === "month") return goTo(addMonths(anchor, direction));
+    if (view === "month") return goTo(stepMonth(win, direction));
     const days = view === "week" ? 7 : AGENDA_DAYS;
     goTo(addDays(view === "week" ? weekStart : anchor, direction * days));
   }
@@ -349,7 +350,7 @@ export default function BookingCalendarPage() {
   return (
     <RentalsShell
       actions={
-        <div className="flex items-center gap-2">
+        <>
           {/* HK-1: the Monday sheet, with a QR per stay. CAL-DENSE-1: the
               month plan, one row per unit, for the wall. */}
           <Link to="/print/rentals-week" className={buttonClass("secondary")}>Week sheet</Link>
@@ -359,7 +360,7 @@ export default function BookingCalendarPage() {
           >
             Month sheet
           </Link>
-        </div>
+        </>
       }
     >
       {/* Filters (in URL) */}

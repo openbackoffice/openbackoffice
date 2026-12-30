@@ -294,10 +294,28 @@
 		}
 	}
 
+	# The built files (MOB-MAIL, 2026-12-30). Their names carry a hash of their
+	# content, so one that was fetched never has to be asked for again. Without
+	# this header a phone asked the server about every one of them on every visit.
+	#
+	# Only for a file that EXISTS, and with no fallback to index.html: a tab from
+	# before an update asks for names that are gone, and the answer has to be a
+	# 404. The page instead of a script, kept for a year, would stay broken.
+	handle /assets/* {
+		root * /srv
+		@built file
+		header @built Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	# React Router owns the URL space: unknown paths must return index.html, not
 	# a 404, or a reload on /staff/7 breaks.
+	#
+	# `no-cache` means "ask before using it", not "do not keep it": the page names
+	# the current files, so an old copy of it is the old app.
 	handle {
 		root * /srv
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

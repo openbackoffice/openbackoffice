@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type React from "react";
 import { Input } from "@/components/ui";
 
@@ -170,10 +171,12 @@ export function EditField({ label, name, value, onChange, type = "text", placeho
   onChange: (n: string, v: string) => void; type?: string;
   placeholder?: string; labelSuffix?: React.ReactNode;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-500 mb-1.5">{label}{labelSuffix}</label>
+      <label htmlFor={id} className="block text-xs font-medium text-gray-500 mb-1.5">{label}{labelSuffix}</label>
       <Input
+        id={id}
         type={type}
         value={value}
         placeholder={placeholder}

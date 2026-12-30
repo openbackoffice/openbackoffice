@@ -5,12 +5,14 @@ import { api } from "@/lib/api";
 import type { Employee, EmployeeCandidate, IdentityDiff } from "@/lib/types";
 import { GENDERS, MARITAL_STATUSES } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
 import { Field, EditField, SectionHeading } from "@/components/DetailPrimitives";
 import { useTenants } from "@/components/TenantBadge";
-import { EmploymentTypeBadge, InactiveBadge } from "@/components/staff/StaffBadges";
+import { EmploymentStatusBadge, EmploymentTypeBadge } from "@/components/staff/StaffBadges";
 import ContractsSection from "@/components/staff/ContractsSection";
+import { EmploymentEndCard, EndEmploymentButton } from "@/components/staff/EmploymentEndSection";
 import ExitDocumentsSection from "@/components/staff/ExitDocumentsSection";
 import DocumentsTab from "@/components/staff/DocumentsTab";
 import HrFormsSection from "@/components/staff/HrFormsSection";
@@ -27,12 +29,13 @@ import ChangeLogList from "@/components/ChangeLogList";
 import {
   Button,
   Card,
+  FLAT_ON_PHONE,
   Field as FormField,
+  Segmented,
   Input,
   PageHeader,
   PageState,
   Select,
-  TOUCH_TARGET,
   cx,
 } from "@/components/ui";
 import { EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_LABELS, fetchBlob, formatDate } from "@/lib/staffFormat";
@@ -147,7 +150,7 @@ function InformationFormButton({ employee }: { employee: Employee }) {
         }}
         className="text-xs text-accent-500 hover:underline"
       >
-        Employee Information Form (PDF) ↗
+        Employee Information Form (PDF) <Icon name="external" inline />
       </button>
       <PrintPdfButton
         url={`/staff/employees/${employee.id}/information-form/pdf`}
@@ -196,7 +199,7 @@ function CrmPersonSection({ employee }: { employee: Employee }) {
             to={`/contacts/persons/${employee.crm_person_id}`}
             className="text-xs text-accent-500 hover:underline"
           >
-            Open CRM contact card ↗
+            Open CRM contact card <Icon name="external" inline />
           </Link>
           <p className="text-xs text-gray-400 mt-0.5">
             Contact data only — the personnel file stays here in Staff.
@@ -601,6 +604,8 @@ function MasterDataView({ e, onPhotoChanged }: { e: Employee; onPhotoChanged: ()
           the record, not to the chrome, and the personnel file is the one place
           it may be shown at all. */}
       <EmployeePhoto employee={e} onChanged={onPhotoChanged} />
+
+      <EmploymentEndCard employee={e} />
 
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
         <Field label="Position" value={e.position} />
@@ -1048,7 +1053,7 @@ export default function EmployeeDetailPage() {
             {!editing && e && (
               <>
                 <EmploymentTypeBadge type={e.employment_type} />
-                {!e.is_active && <InactiveBadge />}
+                <EmploymentStatusBadge employee={e} />
               </>
             )}
           </span>
@@ -1061,40 +1066,23 @@ export default function EmployeeDetailPage() {
       />
 
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm text-gray-400">
+      <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
         <Link to="/staff" className="hover:text-gray-700 hover:underline">Staff</Link>
         <span>/</span>
         <span className="text-gray-700">{name}</span>
       </nav>
 
-      <Card className="p-6 space-y-5">
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
 
-        {/* Tabs (hidden while creating). No overflow-x-auto here: the buttons'
-            -mb-px border-overlay trick makes them 1px taller than the row, and
-            any overflow:auto axis turns the other axis into auto too — the row
-            became a 1px-scrollable box, rendering as a stray ▲▼ scrollbar next
-            to Edit (the operator’s find, 2026-07-19). flex-wrap covers narrow screens
-            until the Session-15 mobile pass. */}
+        {/* Hidden while creating. */}
         {!isNew && !editing && (
-          <div className="flex flex-wrap border-b border-border gap-1 -mb-1">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={cx(
-                  // Same 38px strip as the rental detail page, same fix (23-D).
-                  "px-3.5 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors",
-                  TOUCH_TARGET,
-                  "inline-flex items-center",
-                  tab === t.id
-                    ? "border-accent-500 text-accent-700 font-medium"
-                    : "border-transparent text-gray-500 hover:text-gray-800",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            tabs
+            ariaLabel="Sections"
+            value={tab}
+            options={TABS.map((t) => ({ value: t.id, label: t.label }))}
+            onChange={setTab}
+          />
         )}
 
         {/* Content */}
@@ -1129,7 +1117,7 @@ export default function EmployeeDetailPage() {
                   <div className="pt-4 border-t border-border">
                     <SectionHeading title="Change history" flush />
                     <p className="text-xs text-gray-500 mt-1 mb-2">
-                      Bank details, ID number, pay and contract terms. Each entry
+                      Bank details, ID number, pay, contract terms and the end of employment. Each entry
                       shows the value before the change; account numbers are kept
                       as their last digits only.
                     </p>
@@ -1137,7 +1125,7 @@ export default function EmployeeDetailPage() {
                       url={`/staff/employees/${e.id}/change-log`}
                       queryKey={["employee", String(e.id), "change-log"]}
                       emptyTitle="No changes recorded yet."
-                      emptyHint="Entries appear from the next edit to bank details, ID number, pay or contract terms."
+                      emptyHint="Entries appear from the next edit to bank details, ID number, pay, contract terms or the end of employment."
                     />
                   </div>
                 )}
@@ -1149,9 +1137,16 @@ export default function EmployeeDetailPage() {
                 <div className="pt-4 border-t border-border">
                   <SectionHeading title="Other actions" flush />
                   <div className="mt-3 flex items-center gap-2 flex-wrap">
-                    <Button size="sm" onClick={toggleActive}>
-                      {e.is_active ? "Deactivate employee" : "Reactivate employee"}
-                    </Button>
+                    {/* With an end on file the record follows its date: the way
+                        back is Undo on the card above, not this switch. */}
+                    {!e.employment_end_date && (
+                      <>
+                        {canManageStaff && <EndEmploymentButton employee={e} />}
+                        <Button size="sm" onClick={toggleActive}>
+                          {e.is_active ? "Deactivate employee" : "Reactivate employee"}
+                        </Button>
+                      </>
+                    )}
                     {isAdmin && (
                       confirmDelete ? (
                         <span className="ml-auto flex items-center gap-2 text-xs">

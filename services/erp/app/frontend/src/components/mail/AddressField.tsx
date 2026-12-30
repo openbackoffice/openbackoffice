@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import type { AddressSuggestion } from "@/lib/types";
-import { Input } from "@/components/ui";
+import { Input, cx } from "@/components/ui";
 import TenantBadge from "@/components/TenantBadge";
 
 // A recipient field that knows the CRM (the operator’s extra round, 2026-07-29: "bei
@@ -20,6 +20,12 @@ import TenantBadge from "@/components/TenantBadge";
 
 const MIN_QUERY = 2;
 
+/** A field without a box, for a line of the composer's letterhead: the line
+ *  around it shows where it is and that it has the focus. */
+export const BARE_FIELD =
+  "h-11 w-full min-w-0 flex-1 bg-transparent text-sm text-gray-900 placeholder:text-fg-subtle " +
+  "focus:outline-none md:h-8 md:text-xs";
+
 function lastSegment(value: string): string {
   return value.split(",").pop()?.trim() ?? "";
 }
@@ -35,13 +41,20 @@ export default function AddressField({
   value,
   onChange,
   placeholder,
+  label,
   dense = true,
+  bare = false,
+  autoFocus,
   id,
 }: {
   value: string;
   onChange: (value: string) => void;
-  placeholder: string;
+  placeholder?: string;
+  label?: string;
   dense?: boolean;
+  /** Only the text, without the box. See `BARE_FIELD`. */
+  bare?: boolean;
+  autoFocus?: boolean;
   id?: string;
 }) {
   const { can } = useAuth();
@@ -95,26 +108,36 @@ export default function AddressField({
       // Enter belongs to the form.
       event.preventDefault();
       choose(visible[highlight]);
-    } else if (event.key === "Escape") {
+    } else if (event.key === "Escape" && open) {
+      // Used up here: it closes the list, not the composer around it.
+      event.preventDefault();
       setOpen(false);
     }
   }
 
+  const field = {
+    id,
+    type: "text",
+    // The right keyboard, and no capital at the start of an address.
+    inputMode: "email" as const,
+    autoCapitalize: "none",
+    autoCorrect: "off",
+    autoFocus,
+    autoComplete: "off",
+    value,
+    placeholder,
+    "aria-label": label ?? placeholder,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      onChange(e.target.value);
+      setOpen(true);
+    },
+    onFocus: () => setOpen(true),
+    onKeyDown,
+  };
+
   return (
-    <div className="relative" ref={wrapper}>
-      <Input
-        id={id}
-        type="text"
-        dense={dense}
-        fluid
-        value={value}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        className="w-full"
-        autoComplete="off"
-      />
+    <div className={cx("relative", bare && "min-w-0 flex-1")} ref={wrapper}>
+      {bare ? <input {...field} className={BARE_FIELD} /> : <Input {...field} dense={dense} fluid className="w-full" />}
       {open && visible.length > 0 && (
         <div className="absolute z-30 mt-1 w-full bg-card-raised border border-border rounded-lg shadow-overlay max-h-56 overflow-y-auto divide-y divide-border">
           {visible.map((s, idx) => (
@@ -129,7 +152,7 @@ export default function AddressField({
             >
               <span className="min-w-0">
                 <span className="block text-gray-900 truncate">
-                  {s.kind === "company" ? "🏢 " : ""}{s.name}
+                  {s.name}
                 </span>
                 <span className="block text-xs text-gray-400 truncate">{s.email}</span>
               </span>

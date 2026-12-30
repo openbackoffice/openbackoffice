@@ -65,6 +65,7 @@ from app.models.invoice_bitcoin import InvoiceBitcoinPayment, InvoicePayLink  # 
 from app.models.receipt_link import ReceiptLink
 from app.models.api_token import ApiToken
 from app.models.messenger import MessengerBinding, MessengerPairingCode
+from app.models.assistant_learning import AssistantLearning  # LEARN-1
 from app.models.bot_ask import BotAsk
 from app.models.bot_draft import BotDraft
 from app.models.document_intake import DocumentIntakeFile, DocumentIntakeFolder

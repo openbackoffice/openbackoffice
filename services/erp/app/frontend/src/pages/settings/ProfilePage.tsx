@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, FormEvent } from "react";
+import Avatar from "@/components/Avatar";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import type { Person } from "@/lib/types";
 import { PASSWORD_RULES, passwordMeetsRules } from "@/lib/passwordRules";
+import Icon from "@/components/Icon";
 import { useTenants } from "@/components/TenantBadge";
 import BlockedSendersCard from "@/components/settings/BlockedSendersCard";
 import CalendarsSection from "@/components/settings/CalendarsSection";
@@ -20,33 +22,6 @@ import {
   applyAppearance,
 } from "@/lib/useAppearance";
 import type { TextScale, Theme } from "@/lib/useAppearance";
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const chars = parts.length >= 2 ? [parts[0][0], parts[parts.length - 1][0]] : [parts[0]?.[0] ?? "?"];
-  return chars.join("").toUpperCase();
-}
-
-function Avatar({ name, avatarUrl, size = 64 }: { name: string; avatarUrl: string | null; size?: number }) {
-  if (avatarUrl) {
-    return (
-      <img
-        src={avatarUrl}
-        alt={name}
-        style={{ width: size, height: size }}
-        className="rounded-full object-cover flex-shrink-0"
-      />
-    );
-  }
-  return (
-    <div
-      style={{ width: size, height: size }}
-      className="rounded-full bg-accent-fill flex items-center justify-center text-accent-fg font-semibold flex-shrink-0"
-    >
-      <span style={{ fontSize: size * 0.36 }}>{initials(name)}</span>
-    </div>
-  );
-}
 
 export default function ProfilePage() {
   const { user, logout, refreshUser, switchTenant, can } = useAuth();
@@ -299,10 +274,10 @@ export default function ProfilePage() {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(24rem,100%),1fr))] gap-4 items-start">
         <div className="space-y-4 min-w-0">
           {/* Profile card */}
-          <Card className="p-6">
+          <Card className="p-4 md:p-6">
             <div className="flex items-center gap-4">
               <div className="relative group">
-                <Avatar name={user.name} avatarUrl={user.avatar_url} />
+                <Avatar name={user.name} url={user.avatar_url} className="h-16 w-16 text-xl" />
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -322,6 +297,16 @@ export default function ProfilePage() {
               <div>
                 <h2 className="text-xl font-semibold text-gray-900">{user.name}</h2>
                 <p className="text-sm text-gray-500 capitalize">{user.role}</p>
+                {/* The picture's own "Change" appears under the mouse. Without
+                    one there was nothing to say it can be changed (MOB-MAIL). */}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={avatarUploading}
+                  className={cx("[@media(hover:hover)]:hidden text-sm text-accent-600", TOUCH_TARGET)}
+                >
+                  {avatarUploading ? "Uploading…" : "Change picture"}
+                </button>
               </div>
             </div>
             {avatarError && (
@@ -375,7 +360,7 @@ export default function ProfilePage() {
                       {tenantSwitching ? "Saving…" : "Save"}
                     </Button>
                   ) : (
-                    tenantSaved && <span className="text-xs text-emerald-600">✓ Saved</span>
+                    tenantSaved && <span className="text-xs text-emerald-600"><Icon name="check" inline /> Saved</span>
                   )}
                 </dd>
               </div>
@@ -388,7 +373,7 @@ export default function ProfilePage() {
           {/* Appearance (14-D). Placed second, above the contact details: it is the
               setting a new user is most likely to be looking for, and the one a
               user who cannot read the screen needs FIRST. */}
-          <Card className="p-6">
+          <Card className="p-4 md:p-6">
             <h3 className="text-base font-medium text-gray-900 mb-1">Appearance</h3>
             <p className="text-xs text-gray-400 mb-4">
               Saved to your account, so it follows you to any browser you sign in from. It changes
@@ -461,7 +446,7 @@ export default function ProfilePage() {
               mailbox und security"). It belongs here by D128's own grouping
               too — the job title and phone below are literally what goes out in
               the signature of every mail, which is what this column is for. */}
-          <Card className="p-6">
+          <Card className="p-4 md:p-6">
             <h3 className="text-base font-medium text-gray-900 mb-1">Your details</h3>
             <p className="text-xs text-gray-400 mb-4">
               These go into the shared contact list, so the rest of the team can look you up the same way
@@ -542,7 +527,7 @@ export default function ProfilePage() {
             </div>
             {sigError && <p className="text-xs text-red-600 bg-red-50 rounded px-3 py-2 mt-3">{sigError}</p>}
             <div className="flex items-center justify-end gap-2 mt-3">
-              {sigSaved && !sigDirty && <span className="text-xs text-emerald-600">✓ Saved</span>}
+              {sigSaved && !sigDirty && <span className="text-xs text-emerald-600"><Icon name="check" inline /> Saved</span>}
               {sigDirty && (
                 <Button variant="primary" onClick={handleSignatureSave} disabled={sigSaving}>
                   {sigSaving ? "Saving…" : "Save details"}
@@ -555,7 +540,7 @@ export default function ProfilePage() {
               for anything mail-related. Only with write access to Mail: the
               server refuses the rest, so offering it would be a dead end. */}
           {can("mail", "manage") && (
-            <Card className="p-6">
+            <Card className="p-4 md:p-6">
               <MailAccountsSection scope="personal" tenants={tenants} />
             </Card>
           )}
@@ -563,13 +548,13 @@ export default function ProfilePage() {
           <BlockedSendersCard />
 
           {can("dashboard") && (
-            <Card className="p-6">
+            <Card className="p-4 md:p-6">
               <CalendarsSection scope="personal" />
             </Card>
           )}
 
           {/* Change password */}
-          <Card className="p-6">
+          <Card className="p-4 md:p-6">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-base font-medium text-gray-900">Security</h3>
               {!showPasswordForm && (
@@ -608,7 +593,7 @@ export default function ProfilePage() {
                     <div className="mt-1.5 space-y-0.5">
                       {PASSWORD_RULES.map((r) => (
                         <p key={r.label} className={`text-xs ${r.test(newPassword) ? "text-emerald-600" : "text-gray-400"}`}>
-                          {r.test(newPassword) ? "✓" : "○"} {r.label}
+                          <Icon name="check" inline className={r.test(newPassword) ? "" : "opacity-25"} label={r.test(newPassword) ? "Met" : "Not met yet"} /> {r.label}
                         </p>
                       ))}
                     </div>

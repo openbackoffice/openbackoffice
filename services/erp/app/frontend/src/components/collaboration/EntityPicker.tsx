@@ -16,7 +16,7 @@ import type {
   Task,
 } from "@/lib/types";
 import KbFilePreview from "@/components/knowledge/KbFilePreview";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDateTime, formatDate } from "@/lib/datetime";
 import { invoiceNumberMatches } from "@/lib/invoiceNumber";
 import { Button, Input, Modal, Select } from "@/components/ui";
 
@@ -124,7 +124,7 @@ async function loadRows(type: ResourceEntityType, search: string): Promise<Row[]
         .map((b) => ({
           id: b.id,
           label: `${b.guest_name ?? "(no guest name)"} · ${b.property_name ?? "property"}`,
-          hint: `${b.check_in} to ${b.check_out}`,
+          hint: `${formatDate(b.check_in)} to ${formatDate(b.check_out)}`,
         }));
     }
     case "task": {

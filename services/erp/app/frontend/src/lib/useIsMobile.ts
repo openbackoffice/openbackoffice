@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
+import { PHONE_QUERY } from "@/lib/breakpoint";
 
-/** Tailwind's `md` breakpoint, as a media query the code can ask about.
- *
- *  Kept in sync with `screens.md` by hand, deliberately: importing the Tailwind
- *  config into the bundle to read one number costs more than this comment. If
- *  the breakpoint ever moves, both belong in the same commit. */
-export const MOBILE_QUERY = "(max-width: 767px)";
+/** Below Tailwind's `md` breakpoint, as a media query the code can ask about. */
+export const MOBILE_QUERY = PHONE_QUERY;
 
-/** True while the viewport is below `md`.
+/** True while the viewport is below `md`: on a phone, upright or on its side.
  *
  *  Session 23-A needs it for one thing that CSS alone cannot express: the
  *  sidebar is a permanent landmark from md up and a modal drawer below it, and

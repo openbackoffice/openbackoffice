@@ -1,7 +1,9 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenants } from "@/components/TenantBadge";
 import { useToast } from "@/components/Toast";
-import { Select } from "@/components/ui";
+import { QuietSelect, Select } from "@/components/ui";
+import { shortCompanyName } from "@/lib/tenantFormat";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 /**
  * The active-company switcher shared by POS and Staff.
@@ -26,6 +28,7 @@ export default function ActiveCompanySwitcher() {
   const { user, switchTenant } = useAuth();
   const tenants = useTenants();
   const toast = useToast();
+  const isMobile = useIsMobile();
   if (tenants.length === 0) return null;
 
   async function change(nextId: number) {
@@ -42,6 +45,18 @@ export default function ActiveCompanySwitcher() {
     );
   }
 
+  // On a phone it stands beside the page title and reads as part of it.
+  if (isMobile) {
+    return (
+      <QuietSelect
+        ariaLabel="Active company"
+        value={String(user?.default_tenant_id ?? "")}
+        options={tenants.map((t) => ({ value: String(t.id), label: shortCompanyName(t.display_name) }))}
+        onChange={(id) => void change(Number(id))}
+      />
+    );
+  }
+
   return (
     <label className="flex items-center gap-2 text-xs text-gray-500 whitespace-nowrap">
       Active company
@@ -51,7 +66,7 @@ export default function ActiveCompanySwitcher() {
         onChange={(e) => void change(Number(e.target.value))}
       >
         {tenants.map((t) => (
-          <option key={t.id} value={t.id}>{t.display_name}</option>
+          <option key={t.id} value={t.id}>{shortCompanyName(t.display_name)}</option>
         ))}
       </Select>
     </label>

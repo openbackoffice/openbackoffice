@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type {
   IncomingInvoice,
@@ -269,13 +270,10 @@ function CounterpartyPicker({ type, label, suggestedName, prefill, tenantId, onC
         />
       ) : (
         nameToCreate.length > 0 && !type && (
-          <button
-            type="button"
-            onClick={() => { setCreating(true); setOpen(false); }}
-            className="text-xs text-accent-500 hover:underline mt-1"
-          >
-            + Add “{nameToCreate}” to the CRM
-          </button>
+          <Button type="button" variant="ghost" size="sm" icon="plus"
+            onClick={() => { setCreating(true); setOpen(false); }}>
+            Add “{nameToCreate}” to the CRM
+          </Button>
         )
       )}
       {notice && (
@@ -905,7 +903,7 @@ export default function IncomingInvoiceDetailPage() {
       <span className="inline-flex items-center gap-1.5 flex-wrap">
         <Badge tone="warning">Incoming</Badge>
         <span>
-          {inv.counterparty_name || "unknown supplier"} <span aria-hidden>→</span>{" "}
+          {inv.counterparty_name || "unknown supplier"} →{" "}
           <span className="sr-only">to</span>
           {shortCompanyName(ourName)}
         </span>
@@ -1331,7 +1329,7 @@ export default function IncomingInvoiceDetailPage() {
                       aria-label="Remove line"
                       className="flex-shrink-0"
                     >
-                      ✕
+                      <Icon name="close" inline />
                     </Button>
                   </div>
                 ))
@@ -1623,7 +1621,7 @@ export default function IncomingInvoiceDetailPage() {
 
 function Breadcrumb({ current }: { current: string }) {
   return (
-    <nav className="flex items-center gap-2 text-sm text-gray-400">
+    <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
       <Link to="/finance?tab=incoming" className="hover:text-gray-700 hover:underline">Finance</Link>
       <span aria-hidden>/</span>
       <span className="text-gray-700">{current}</span>

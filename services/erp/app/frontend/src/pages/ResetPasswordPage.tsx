@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useState, FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/lib/api";
@@ -92,7 +93,7 @@ export default function ResetPasswordPage() {
                       key={r.label}
                       className={`text-xs ${r.test(newPassword) ? "text-emerald-600" : "text-gray-400"}`}
                     >
-                      {r.test(newPassword) ? "✓" : "○"} {r.label}
+                      <Icon name="check" inline className={r.test(newPassword) ? "" : "opacity-25"} label={r.test(newPassword) ? "Met" : "Not met yet"} /> {r.label}
                     </p>
                   ))}
                 </div>

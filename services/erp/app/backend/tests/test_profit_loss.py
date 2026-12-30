@@ -562,6 +562,24 @@ async def test_wages_stop_at_the_current_month_and_gaps_are_named(client, admin_
     assert _rows(r, "expenses") == {}
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("active", [True, False])
+async def test_wages_run_to_the_recorded_end_of_employment(client, admin_user, books, active):
+    """END-EMP-1. An open-ended contract counts up to the end date, whether or
+    not the record has turned inactive, and the months before it stay."""
+    t = await books.company()
+    emp = await books.employee(
+        t, {"start_date": date(YEAR - 1, 1, 1), "salary_amount": D(1000)}, active=active)
+    emp.employment_end_date = date(YEAR, 9, 15)
+    books.s.add(emp)
+    await books.s.commit()
+    await books.work_in(admin_user, t)
+    r = await _get(client, auth_headers(admin_user), t)
+    [row] = r["currencies"][0]["expenses"]
+    assert [D(m) for m in row["months"]] == [D(1000)] * 8 + [D(500)] + [D(0)] * 3
+    assert "wages_without_end" not in _codes(r)
+
+
 # ── Companies and rights ─────────────────────────────────────────────────────
 
 async def _someone(client, admin_user, t, **modules) -> dict:

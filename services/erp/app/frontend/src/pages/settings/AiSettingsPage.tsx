@@ -67,7 +67,7 @@ export default function AiSettingsPage() {
     general: <AssistantCard />,
     meetings: <MeetingVocabularyCard />,
     assistant: (
-      <Card className="p-6">
+      <Card className="p-4 md:p-6">
         <AssistantRouteSection />
       </Card>
     ),
@@ -88,7 +88,7 @@ export default function AiSettingsPage() {
         open={isOpen(MACHINE)}
         onToggle={toggle}
       >
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <AiInstanceSection />
         </Card>
       </SettingsSection>
@@ -111,7 +111,7 @@ export default function AiSettingsPage() {
             onToggle={toggle}
           >
             {extras[group.key]}
-            <Card className="p-6">
+            <Card className="p-4 md:p-6">
               <AiTaskList tasks={tasks} presets={data.presets} />
             </Card>
           </SettingsSection>
@@ -125,7 +125,7 @@ export default function AiSettingsPage() {
         open={isOpen(COSTS)}
         onToggle={toggle}
       >
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <AiUsageSection />
         </Card>
       </SettingsSection>

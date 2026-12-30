@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { HolidayDay, Tenant, TimeOffCredit, TimeOffCreditList } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Button, Eyebrow, Field, Input, Modal, TableWrap, Td, Th } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
@@ -178,7 +179,7 @@ function RecordCreditDialog({
           ) : (
             <div className="space-y-1">
               <p className="text-xs text-emerald-700">
-                {occasion === "public_holiday" ? <>✓ Public holiday: {holidayName}</> : <>✓ Sunday</>}
+                {occasion === "public_holiday" ? <><Icon name="check" inline /> Public holiday: {holidayName}</> : <><Icon name="check" inline /> Sunday</>}
               </p>
               {sundayIsWorkingDay && (
                 <p className="text-xs text-amber-700">
@@ -297,12 +298,10 @@ export default function TimeOffCredits({ employeeId, employeeActive }: { employe
       <div className="flex items-center justify-between">
         <Eyebrow>Time-off credits</Eyebrow>
         {employeeActive && (
-          <button
-            onClick={() => setDialog("create")}
-            className="text-xs text-accent-600 font-medium hover:underline"
-          >
-            + Record holiday / Sunday work
-          </button>
+          <Button type="button" variant="ghost" size="sm" icon="plus"
+            onClick={() => setDialog("create")}>
+            Record holiday / Sunday work
+          </Button>
         )}
       </div>
 
@@ -346,7 +345,7 @@ export default function TimeOffCredits({ employeeId, employeeActive }: { employe
                     <Td className="text-right text-gray-900">{c.days}</Td>
                     <Td className="text-right">
                       {c.expired ? (
-                        <span className="text-red-600" title="Expired with days unused">{c.remaining_days} ✕</span>
+                        <span className="text-red-600" title="Expired with days unused">{c.remaining_days} <Icon name="close" inline /></span>
                       ) : (
                         <span className={Number(c.remaining_days) === 0 ? "text-gray-400" : "text-emerald-700 font-medium"}>
                           {c.remaining_days}

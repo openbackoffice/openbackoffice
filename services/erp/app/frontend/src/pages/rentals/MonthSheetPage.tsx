@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { Booking, Property } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Button, cx } from "@/components/ui";
 import { appLocale } from "@/lib/regional";
 import { shortName } from "@/lib/rentalsFormat";
@@ -136,7 +138,7 @@ export default function MonthSheetPage() {
 
       <div className="print:hidden max-w-[297mm] mx-auto px-4 mb-4 flex items-center justify-between gap-3 flex-wrap">
         <Link to="/rentals/calendar" className="text-sm text-accent-600 hover:underline">
-          ← Back to the calendar
+          <Icon name="back" inline /> Back to the calendar
         </Link>
         <div className="flex items-center gap-2">
           <Button onClick={() => move(-1)}>Earlier</Button>
@@ -241,11 +243,11 @@ export default function MonthSheetPage() {
                               s.cutRight ? "rounded-r-none border-r-0" : "rounded-r",
                             )}
                             style={{ gridColumn: `${s.from + 1} / ${s.to + 1}`, gridRow: s.lane + 1 }}
-                            title={`${b.guest_name ?? ""} ${b.check_in} → ${b.check_out}`}
+                            title={`${b.guest_name ?? ""} ${formatDate(b.check_in)} to ${formatDate(b.check_out)}`}
                           >
-                            {s.cutLeft ? "‹ " : ""}{who}
+                            {s.cutLeft ? <Icon name="back" inline /> : ""}{who}
                             {b.guests_count ? ` (${b.guests_count})` : ""}
-                            {s.cutRight ? " ›" : ""}
+                            {s.cutRight ? <Icon name="next" inline /> : ""}
                           </div>
                         );
                       })}

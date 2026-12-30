@@ -15,9 +15,6 @@
  * receipt states when it was printed at the till, and it has to keep saying
  * that when it is read from Switzerland.
  *
- * Date-only values ("2026-07-28") are not this module's business — a date has
- * no timezone to get wrong. Use the existing formatDate helpers for those.
- *
  * Since NI-2 b2 WHICH zone and which number format are the installation's
  * (lib/regional.ts, the bot: Africa/Johannesburg and en-ZA). Both are read on
  * every call rather than captured in a constant, because a module constant is
@@ -52,6 +49,36 @@ export function formatDateTime(
     ...options,
     timeZone: businessTimeZone(),
   });
+}
+
+/** "29 Dec 2026": how this app writes a day, everywhere (2026-12-30).
+ *
+ *  There were four spellings on screen: "14. Okt. 2026" from the browser's own
+ *  language, "01 Aug 2026", "2026/12/29" from a bare `toLocaleDateString` in
+ *  en-ZA, and "1982-03-21" straight from the API. The month is a word because
+ *  03/04 is two different days to the three people using this.
+ *
+ *  Takes both things the API sends: a date ("2026-12-29"), which has no zone to
+ *  get wrong, and an instant, which is shown on the day it fell on here. */
+export function formatDate(iso: string | null | undefined, missing = "–"): string {
+  return iso ? asDay(iso, { day: "2-digit", month: "short", year: "numeric" }) : missing;
+}
+
+/** "29 Dec" this year, "29 Dec 2025" for any other: for a list, where the year
+ *  repeats itself on every line. */
+export function formatDayShort(iso: string | null | undefined, missing = "–"): string {
+  if (!iso) return missing;
+  const thisYear = businessDay(new Date().toISOString()).slice(0, 4);
+  const itsYear = isDay(iso) ? iso.slice(0, 4) : businessDay(iso).slice(0, 4);
+  return itsYear === thisYear ? asDay(iso, { day: "2-digit", month: "short" }) : formatDate(iso);
+}
+
+const isDay = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso);
+
+function asDay(iso: string, options: Intl.DateTimeFormatOptions): string {
+  return isDay(iso)
+    ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(appLocale(), { ...options, timeZone: "UTC" })
+    : parseApi(iso).toLocaleDateString(appLocale(), { ...options, timeZone: businessTimeZone() });
 }
 
 /** "14:05" — business time. */

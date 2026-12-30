@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, buttonClass } from "@/components/ui";
@@ -56,10 +57,6 @@ function detail(err: unknown, fallback: string): string {
     if (typeof d === "string") return d;
   }
   return fallback;
-}
-
-function day(iso: string): string {
-  return new Date(iso.endsWith("Z") ? iso : `${iso}Z`).toLocaleDateString();
 }
 
 function statusLine(s: MessengerStatus, linked: boolean): string {
@@ -192,8 +189,8 @@ export default function MessengerSection() {
                 <span className="text-gray-900 capitalize">{b.messenger}</span>
                 {b.display && <span className="text-gray-500"> {b.display}</span>}
                 <span className="block text-xs text-gray-400">
-                  Linked {day(b.created_at)}
-                  {b.last_used_at ? `, last used ${day(b.last_used_at)}` : ", not used yet"}
+                  Linked {formatDate(b.created_at)}
+                  {b.last_used_at ? `, last used ${formatDate(b.last_used_at)}` : ", not used yet"}
                 </span>
               </div>
               <Button size="sm" variant="ghost" onClick={() => unlink(b)}>

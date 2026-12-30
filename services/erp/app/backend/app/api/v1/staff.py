@@ -54,6 +54,7 @@ from app.models.user_permission import UserTenantPermission
 from app.services import (
     change_log,
     employee_updates,
+    employment_end,
     identity_sync,
     leave_balance,
     onboarding_files,
@@ -219,6 +220,9 @@ class EmployeeOut(BaseModel):
     onedrive_folder_url: Optional[str]
     skills_acquired: list[SkillAcquired]
     is_active: bool
+    last_working_day: Optional[date]
+    employment_end_date: Optional[date]
+    termination_reason: Optional[str]
     crm_person_id: Optional[int]
     user_account_id: Optional[int]
     #: Whether a photo is on file (D67). The stored PATH is deliberately not
@@ -622,6 +626,13 @@ async def update_employee(
         updates.get("employment_type", emp.employment_type),
         updates.get("hire_date", emp.hire_date),
     )
+    if updates.get("is_active") and employment_end.has_ended(emp):
+        # The next tick would switch the record off again without a word.
+        raise HTTPException(
+            409,
+            f"The employment ended on {emp.employment_end_date.isoformat()}. "
+            "Undo the end of employment to reactivate this record.",
+        )
     if "user_account_id" in updates and updates["user_account_id"] != emp.user_account_id:
         # Admin-only, unlike the rest of this endpoint (FB6). Linking a login to
         # a personnel record hands THAT login the /me area of THIS file — own
@@ -1680,7 +1691,8 @@ async def export_sars_csv(
     """CSV of the active tenant's employees for the accountant's SARS filing
     (strictly class-4 tenant-bound — no ?tenant= escape). `year` filters out
     employees hired only after that year; employees without a hire_date are
-    always included (no termination-date field exists yet to filter leavers)."""
+    always included. Leavers stay in, marked by `is_active`: they were paid for part
+    of the tax year, and the accountant decides which return they belong on."""
     require_jurisdiction(
         await session.get(Tenant, user.default_tenant_id), "The SARS export"
     )

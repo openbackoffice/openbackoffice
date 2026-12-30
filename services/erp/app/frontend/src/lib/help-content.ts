@@ -316,6 +316,16 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "What the assistant learned",
+        points: [
+          'In the messenger, write "remember: the bins go out on Tuesday", or after a wrong answer "the right answer is: ...".',
+          'If it found nothing but you know where it is, write "it\'s in the lease": a document, a contact, a company or a mail. It answers from there at once, and next time without being told.',
+          '"Remember: the shed is also called the barn" teaches another name. "Forget that" takes back the last thing you taught.',
+          "It counts at once, for everyone who may see it. A sentence about pay reaches only people with Staff, and a document is opened with the rights of whoever asks.",
+          "Learned lists all of it, to correct or delete. Gaps lists the questions it could not answer.",
+        ],
+      },
+      {
         heading: "On a contact",
         body:
           "A contact page shows the documents that mention it, matched on name " +
@@ -481,6 +491,15 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Work on a public holiday or a Sunday earns credit at one to one, in " +
           "quarter units. Credits expire after twelve months and are spent " +
           "oldest-expiry first.",
+      },
+      {
+        heading: "When somebody leaves",
+        points: [
+          "End employment on the personnel file takes the last working day, the day the employment ends, the reason and a link to the signed paper.",
+          "Pay in Profit and loss runs up to the day the employment ends, and the certificate of service prints that day.",
+          "The record turns inactive by itself the day after. Undo brings it back.",
+          "The leave shown is what was earned and not taken by then. Confirm the payout with your accountant.",
+        ],
       },
       {
         heading: "Documents",

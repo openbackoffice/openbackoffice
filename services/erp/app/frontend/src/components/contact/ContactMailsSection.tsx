@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import type { InboxResponse } from "@/lib/types";
 import { formatMailDate, senderLabel } from "@/lib/mailFormat";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { Card, CardBody, CardHeader, ScrollArea } from "@/components/ui";
 
 // Session 18 / D95, the contact side of "attach mails to CRM contacts": the
@@ -85,7 +86,7 @@ export default function ContactMailsSection({ apiBase, targetId }: Props) {
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-gray-900 truncate">
                         {m.imap_folder === "Sent" && (
-                          <span className="text-gray-400 mr-1" title="Sent by us">↗</span>
+                          <span className="text-gray-400 mr-1" title="Sent by us"><Icon name="external" inline /></span>
                         )}
                         {m.subject || "(no subject)"}
                       </span>
@@ -95,7 +96,7 @@ export default function ContactMailsSection({ apiBase, targetId }: Props) {
                     </span>
                     <span className="block text-xs text-gray-400 truncate mt-0.5">
                       {senderLabel(m)}
-                      {m.attachment_count > 0 && <span className="ml-1">📎</span>}
+                      {m.attachment_count > 0 && <span className="ml-1"><Icon name="paperclip" inline /></span>}
                     </span>
                   </Link>
                 </li>

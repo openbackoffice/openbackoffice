@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { MeetingDetail } from "@/lib/types";
 import { Button } from "@/components/ui";
-import { appLocale } from "@/lib/regional";
 import { partFor } from "@/components/meetings/meetingTranscript";
 
 /** The recording's audio for the meeting dialog, shared by its tabs (MEET-1, MEET-2).
@@ -103,7 +103,7 @@ export function AudioPlayers({ meeting, audio, compact = false }: { meeting: Mee
     return (
       <p className="text-sm text-gray-500">
         {meeting.audio_deleted_at
-          ? `The audio was deleted on ${new Date(meeting.audio_deleted_at).toLocaleDateString(appLocale())} (kept 30 days).`
+          ? `The audio was deleted on ${formatDate(meeting.audio_deleted_at)} (kept 30 days).`
           : "The audio is not on the server yet."}
       </p>
     );
@@ -137,7 +137,7 @@ export function AudioPlayers({ meeting, audio, compact = false }: { meeting: Mee
       )}
       {!compact && meeting.audio_delete_after && (
         <p className="text-xs text-gray-500">
-          Deleted automatically after {new Date(meeting.audio_delete_after).toLocaleDateString(appLocale())}. Not in
+          Deleted automatically after {formatDate(meeting.audio_delete_after)}. Not in
           the backup.
         </p>
       )}

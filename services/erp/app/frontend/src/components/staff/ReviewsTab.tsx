@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { AnnualReview, Employee, SkillAcquired } from "@/lib/types";
 import { RATING_SCALE, RATING_LABELS } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Badge, Button, EmptyState, Eyebrow, Field, Input, Select, Textarea } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
@@ -283,12 +284,12 @@ function ReviewDocLink({ review, onSave }: {
   }
   return review.document_url ? (
     <>
-      <a href={review.document_url} target="_blank" rel="noreferrer" className="text-xs text-accent-500 hover:underline">Signed copy ↗</a>
+      <a href={review.document_url} target="_blank" rel="noreferrer" className="text-xs text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a>
       {" · "}
       <button onClick={() => setEditing(true)} className="text-xs text-accent-500 hover:underline">edit link</button>
     </>
   ) : (
-    <button onClick={() => setEditing(true)} className="text-xs text-accent-500 hover:underline">+ link signed copy</button>
+    <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setEditing(true)}>Link signed copy</Button>
   );
 }
 
@@ -336,7 +337,7 @@ function ReviewCard({ review, employeeId }: { review: AnnualReview; employeeId: 
           <Badge tone={review.status === "completed" ? "success" : "warning"}>
             {review.status === "completed" ? "Completed" : "Open"}
           </Badge>
-          <span className="text-gray-400 text-xs">{expanded ? "▲" : "▼"}</span>
+          <span className="text-gray-400 text-xs">{expanded ? <Icon name="up" inline /> : <Icon name="down" inline />}</span>
         </span>
       </button>
 
@@ -354,7 +355,7 @@ function ReviewCard({ review, employeeId }: { review: AnnualReview; employeeId: 
             }}
             className="text-xs text-accent-500 hover:underline"
           >
-            Review PDF ↗
+            Review PDF <Icon name="external" inline />
           </button>
           <PrintPdfButton url={`/staff/reviews/${review.id}/pdf`} label="" title="Print the review sheet" />
           <span className="text-gray-400"> · </span>
@@ -512,8 +513,8 @@ export default function ReviewsTab({ employeeId }: { employeeId: number }) {
           onChange={(e) => setNewYear(e.target.value)}
           aria-label="Review year"
         />
-        <Button variant="primary" size="sm" onClick={createReview} disabled={creating}>
-          + New review
+        <Button icon="plus" variant="primary" size="sm" onClick={createReview} disabled={creating}>
+          New review
         </Button>
       </div>
 

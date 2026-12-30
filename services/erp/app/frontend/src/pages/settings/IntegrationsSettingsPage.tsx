@@ -19,7 +19,7 @@ function SharedCalendarsCard() {
     staleTime: 5 * 60_000,
   });
   return (
-    <Card className="p-6">
+    <Card className="p-4 md:p-6">
       <CalendarsSection scope="shared" tenants={tenants} />
     </Card>
   );
@@ -35,7 +35,7 @@ function CompanyMailboxesCard() {
     staleTime: 5 * 60_000,
   });
   return (
-    <Card className="p-6">
+    <Card className="p-4 md:p-6">
       <MailAccountsSection scope="company" tenants={tenants} />
     </Card>
   );
@@ -47,7 +47,7 @@ function DocumentIntakeCard() {
     queryFn: () => api.get("/tenants/basic").then((r) => r.data),
   });
   return (
-    <Card className="p-6">
+    <Card className="p-4 md:p-6">
       <DocumentIntakeSection tenants={tenants} />
     </Card>
   );
@@ -88,26 +88,26 @@ export default function IntegrationsSettingsPage() {
         {/* The AI provider and usage cards moved to Settings → AI on
             2026-08-01. This page had become "everything with a credential",
             and the AI settings are not one integration among those. */}
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <ApiTokensSection />
         </Card>
         <SharedCalendarsCard />
         {/* Left column: this is machinery, not correspondence. It is also the
             only card on the page that reports rather than configures, which is
             why it sits last — nothing here needs saving. */}
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <BackupStatusSection />
         </Card>
       </div>
       <div className="space-y-4 min-w-0">
         <CompanyMailboxesCard />
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <SystemEmailSection />
         </Card>
         {/* Directly under the account that sends it: the invitation is the one
             piece of correspondence this system writes on its own behalf, and
             when it fails the two cards are read together. */}
-        <Card className="p-6">
+        <Card className="p-4 md:p-6">
           <InvitationEmailSection />
         </Card>
       </div>

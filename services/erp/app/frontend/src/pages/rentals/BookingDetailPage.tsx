@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, ChecklistTemplate, Property, RentalChecklistItem } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Field, EditField, SectionHeading } from "@/components/DetailPrimitives";
 import { BookingStatusBadge } from "@/components/rentals/BookingsTab";
@@ -18,7 +19,7 @@ import PaymentsCard from "@/components/rentals/PaymentsCard";
 import BalanceReminderCard from "@/components/rentals/BalanceReminderCard";
 import StayFollowupsCard from "@/components/rentals/StayFollowupsCard";
 import HousekeepingLink from "@/components/rentals/HousekeepingLink";
-import { Button, Card, Input, PageHeader, PageState, Select, Textarea, buttonClass } from "@/components/ui";
+import { Button, Card, FLAT_ON_PHONE, Input, PageHeader, PageState, Select, Textarea, buttonClass, cx } from "@/components/ui";
 import { useHashScroll } from "@/lib/useHashScroll";
 import { useTenantCurrency } from "@/components/TenantBadge";
 import { currencySymbol, formatWithSign } from "@/lib/regional";
@@ -361,7 +362,7 @@ export default function BookingDetailPage() {
           platforms is exactly what must be seen (Session-5 semantics). */}
       {b.overlap_warning && !isCancelled && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800">
-          ⚠ This booking overlaps{" "}
+          <Icon name="warning" inline /> This booking overlaps{" "}
           {b.overlapping_booking_ids.map((oid, i) => (
             <span key={oid}>
               {i > 0 && ", "}
@@ -384,13 +385,13 @@ export default function BookingDetailPage() {
       {nameMatch && !isCancelled && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-start gap-2 flex-wrap">
           <span className="min-w-0 flex-1">
-            ⚠ This guest was matched to an existing contact by NAME only (no email or phone to confirm it).
+            <Icon name="warning" inline /> This guest was matched to an existing contact by NAME only (no email or phone to confirm it).
             If this is a different person with the same name, give one of them an email or phone number.
           </span>
           <span className="flex items-center gap-3 flex-shrink-0">
             {nameMatch.personId !== null && (
               <Link to={`/contacts/persons/${nameMatch.personId}`} className="underline font-medium">
-                Check the contact ↗
+                Check the contact <Icon name="external" inline />
               </Link>
             )}
             <button
@@ -398,13 +399,13 @@ export default function BookingDetailPage() {
               aria-label="Dismiss this warning"
               className="text-amber-800 hover:text-amber-900"
             >
-              ✕
+              <Icon name="close" inline />
             </button>
           </span>
         </div>
       )}
 
-      <Card className="p-6 space-y-5">
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
 
         {editing ? (
           <div className="space-y-5">
@@ -516,12 +517,12 @@ export default function BookingDetailPage() {
                         className={buttonClass("primary")}
                         title={b.guest_whatsapp_url ? `WhatsApp ${b.guest_phone ?? ""}` : "The booking platform's message thread"}
                       >
-                        💬 {b.guest_whatsapp_url ? "Open WhatsApp chat" : "Open guest chat"} ↗
+                        <Icon name="mail" inline /> {b.guest_whatsapp_url ? "Open WhatsApp chat" : "Open guest chat"} <Icon name="external" inline />
                       </a>
                     )}
                     {b.crm_person_id !== null && (
                       <Link to={`/contacts/persons/${b.crm_person_id}`} className={buttonClass("secondary")}>
-                        Open CRM contact card ↗
+                        Open CRM contact card <Icon name="external" inline />
                       </Link>
                     )}
                   </div>
@@ -589,7 +590,7 @@ export default function BookingDetailPage() {
                   rel="noopener"
                   className="text-sm text-accent-600 hover:underline inline-block"
                 >
-                  Print the inventory sheet for this stay ↗
+                  Print the inventory sheet for this stay <Icon name="external" inline />
                 </Link>
                 {!isCancelled && <HousekeepingLink bookingId={b.id} />}
                 {!isCancelled && (

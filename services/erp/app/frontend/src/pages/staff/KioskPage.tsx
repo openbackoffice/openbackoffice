@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import Icon from "@/components/Icon";
 import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 
 // Public, UNAUTHENTICATED kiosk form (Session 4b QR idea). Reached via a QR code
@@ -62,7 +63,7 @@ export default function KioskPage() {
 
         {sent ? (
           <div className="text-center space-y-4 py-6">
-            <div className="text-4xl">✓</div>
+            <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
             <p className="text-sm text-gray-700">Thanks, your message has been received. The office will get back to you.</p>
             <button onClick={reset} className="text-sm text-accent-500 hover:underline">Send another</button>
           </div>

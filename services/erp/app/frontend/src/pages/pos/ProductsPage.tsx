@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { FormEvent, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,22 +9,29 @@ import { useToast } from "@/components/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 import TenantBadge, { useTenantCurrency, useTenants } from "@/components/TenantBadge";
 import { formatMoney } from "@/lib/invoiceFormat";
+import { useIsMobile } from "@/lib/useIsMobile";
 import {
   Badge,
   Button,
   Card,
   CardBody,
-  CardHeader,
   EmptyState,
+  FLAT_ON_PHONE,
   Field,
   FilePicker,
+  FilterSheet,
   Input,
   Modal,
+  OverflowMenu,
+  ROW,
+  RowList,
+  RowText,
   Segmented,
   Select,
   Td,
   TableWrap,
   SkeletonList,
+  TOUCH_TARGET,
   Th,
   cx,
 } from "@/components/ui";
@@ -210,6 +218,7 @@ function ProductForm({
 
 export default function ProductsPage() {
   const toast = useToast();
+  const isMobile = useIsMobile();
   const currencyOf = useTenantCurrency();
   const queryClient = useQueryClient();
   const tenants = useTenants();
@@ -311,11 +320,62 @@ export default function ProductsPage() {
     }
   }
 
+  function open(product: PosProduct) {
+    setEditing(product);
+    setFormOpen(true);
+  }
+
+  const starButton = (p: PosProduct) => (
+    <button
+      type="button"
+      onClick={() => toggleFavourite(p)}
+      aria-pressed={p.is_favourite}
+      title={
+        p.is_favourite
+          ? "Remove from the dashboard till widget"
+          : "Show on the dashboard till widget"
+      }
+      className={cx(
+        "text-base leading-none rounded px-0.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
+        p.is_favourite
+          ? "text-accent-500"
+          : "text-gray-400 hover:text-gray-700",
+        TOUCH_TARGET,
+      )}
+    >
+      <Icon name="star" filled={p.is_favourite} className="h-5 w-5" />
+      <span className="sr-only">
+        {p.is_favourite ? "Starred" : "Not starred"}
+      </span>
+    </button>
+  );
+
+  const rowActions = (p: PosProduct) => (
+    <span className="inline-flex gap-1.5">
+      <Button size="sm" onClick={() => open(p)}>
+        Edit
+      </Button>
+      <Button size="sm" onClick={() => toggleActive(p)}>
+        {p.active ? "Deactivate" : "Activate"}
+      </Button>
+      {/* Only ever offered where it can succeed. A sold
+          product's receipts point at it, so the backend
+          refuses — showing the button anyway would train the
+          seller to expect an error. */}
+      {!p.was_sold && (
+        <Button size="sm" variant="danger-ghost" onClick={() => remove(p)}>
+          Delete
+        </Button>
+      )}
+    </span>
+  );
+
   return (
     <PosShell
       actions={
         <Button
           variant="primary"
+          icon="plus"
           onClick={() => {
             setEditing(null);
             setFormOpen(true);
@@ -325,50 +385,46 @@ export default function ProductsPage() {
         </Button>
       }
     >
-      <Card as="section">
-        <CardHeader
-          title="Price list"
-          subtitle="What the till can sell for the active company"
-          actions={
-            <div className="flex items-center gap-2 flex-wrap justify-end">
-              {tenants.length > 1 && (
-                <Select
-                  dense
-                  value={tenantParam}
-                  onChange={(e) => setTenantParam(e.target.value)}
-                  aria-label="Company"
-                >
-                  <option value="active">Active company</option>
-                  {tenants.map((t) => (
-                    <option key={t.id} value={String(t.id)}>{t.display_name}</option>
-                  ))}
-                  <option value="all">All companies</option>
-                </Select>
-              )}
-              <Input
-                dense
-                fluid
-                className="w-40"
-                type="search"
-                placeholder="Search…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search products"
-              />
-              <Segmented
-                size="sm"
-                ariaLabel="Show"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: "active", label: "Active" },
-                  { value: "inactive", label: "Inactive" },
-                  { value: "all", label: "All" },
-                ]}
-              />
-            </div>
-          }
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          dense
+          fluid
+          className="max-md:flex-1 md:w-56"
+          type="search"
+          placeholder="Search products"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search products"
         />
+        <FilterSheet activeCount={(filter !== "active" ? 1 : 0) + (tenantParam !== "active" ? 1 : 0)}>
+          <Segmented
+            size="sm"
+            ariaLabel="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "active", label: "Active" },
+              { value: "inactive", label: "Inactive" },
+              { value: "all", label: "All" },
+            ]}
+          />
+          {tenants.length > 1 && (
+            <Select
+              dense
+              value={tenantParam}
+              onChange={(e) => setTenantParam(e.target.value)}
+              aria-label="Company"
+            >
+              <option value="active">Active company</option>
+              {tenants.map((t) => (
+                <option key={t.id} value={String(t.id)}>{t.display_name}</option>
+              ))}
+              <option value="all">All companies</option>
+            </Select>
+          )}
+        </FilterSheet>
+      </div>
+      <Card as="section" className={FLAT_ON_PHONE}>
         <CardBody className="p-0">
           {isLoading ? (
             <SkeletonList rows={6} className="p-3" />
@@ -381,6 +437,36 @@ export default function ProductsPage() {
                   : "Try another search or filter."
               }
             />
+          ) : isMobile ? (
+            // A phone gets the product as a row (MOB-MAIL): the table needs 601px
+            // and has 326, and what fell off the edge was the price. A tap opens
+            // it, everything rarer is behind the three dots.
+            <RowList label="Products" >
+              {visible.map((p) => (
+                <li key={p.id} className="flex items-center pl-1 pr-1">
+                  {starButton(p)}
+                  <button type="button" onClick={() => open(p)} className={cx(ROW, "min-w-0 flex-1 !px-2")}>
+                    {p.image_url && (
+                      <img src={p.image_url} alt="" className="w-9 h-9 rounded object-cover flex-shrink-0" />
+                    )}
+                    <RowText
+                      title={p.name}
+                      aside={formatMoney(p.price, currencyOf(p.tenant_id))}
+                      sub={[p.category, !p.active && "Inactive"].filter(Boolean).join(" · ")}
+                      subAside={tenantParam === "all" ? <TenantBadge tenantId={p.tenant_id} short /> : undefined}
+                    />
+                  </button>
+                  <OverflowMenu
+                    quiet
+                    label={`More for ${p.name}`}
+                    items={[
+                      { label: p.active ? "Deactivate" : "Activate", onSelect: () => toggleActive(p) },
+                      ...(p.was_sold ? [] : [{ label: "Delete", onSelect: () => remove(p) }]),
+                    ]}
+                  />
+                </li>
+              ))}
+            </RowList>
           ) : (
             <TableWrap>
               <thead>
@@ -399,27 +485,7 @@ export default function ProductsPage() {
                 {visible.map((p) => (
                   <tr key={p.id}>
                     <Td>
-                      <button
-                        type="button"
-                        onClick={() => toggleFavourite(p)}
-                        aria-pressed={p.is_favourite}
-                        title={
-                          p.is_favourite
-                            ? "Remove from the dashboard till widget"
-                            : "Show on the dashboard till widget"
-                        }
-                        className={cx(
-                          "text-base leading-none rounded px-0.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
-                          p.is_favourite
-                            ? "text-accent-500"
-                            : "text-gray-400 hover:text-gray-700",
-                        )}
-                      >
-                        {p.is_favourite ? "★" : "☆"}
-                        <span className="sr-only">
-                          {p.is_favourite ? "Starred" : "Not starred"}
-                        </span>
-                      </button>
+                      {starButton(p)}
                     </Td>
                     <Td>
                       <span className="flex items-center gap-2 min-w-0">
@@ -444,29 +510,7 @@ export default function ProductsPage() {
                       )}
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <span className="inline-flex gap-1.5">
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            setEditing(p);
-                            setFormOpen(true);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button size="sm" onClick={() => toggleActive(p)}>
-                          {p.active ? "Deactivate" : "Activate"}
-                        </Button>
-                        {/* Only ever offered where it can succeed. A sold
-                            product's receipts point at it, so the backend
-                            refuses — showing the button anyway would train the
-                            seller to expect an error. */}
-                        {!p.was_sold && (
-                          <Button size="sm" variant="danger-ghost" onClick={() => remove(p)}>
-                            Delete
-                          </Button>
-                        )}
-                      </span>
+                      {rowActions(p)}
                     </Td>
                   </tr>
                 ))}

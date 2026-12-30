@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatDateTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { AiInstance, AiKeyFileState } from "@/lib/types";
 import { Badge, TableWrap, Td, Th } from "@/components/ui";
-import { appLocale } from "@/lib/regional";
 
 /** What this machine can do with AI, and whether it may use the cloud (AI-1b).
  *
@@ -29,10 +29,7 @@ const PLACEMENT_TEXT: Record<string, string> = {
 };
 
 function formatMeasured(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString(appLocale(), { dateStyle: "medium", timeStyle: "short" });
+  return Number.isNaN(Date.parse(iso)) ? iso : formatDateTime(iso);
 }
 
 export default function AiInstanceSection() {

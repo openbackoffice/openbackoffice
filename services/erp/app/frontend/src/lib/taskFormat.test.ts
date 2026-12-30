@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_DUE_TIME, splitDue, withDueDate, withDueTime } from "@/lib/taskFormat";
+import {
+  DEFAULT_DUE_TIME, emptyTaskForm, formatDue, splitDue, taskFormToPayload, taskToForm, withDueDate, withDueTime,
+} from "@/lib/taskFormat";
+import type { Task } from "@/lib/types";
 
 /** FB10 Teil 2b — the due-date default, after the measurement.
  *
@@ -60,5 +63,28 @@ describe("the measured regression", () => {
     const picked = withDueDate("", "2026-08-12");
     expect(picked).toBe("2026-08-12T09:00");
     expect(splitDue(picked).time).not.toBe("10:04");
+  });
+});
+
+describe("opening a task and saving it unchanged (MOB-MAIL)", () => {
+  const roundTrip = (due_date: string | null) =>
+    taskFormToPayload(taskToForm({ ...emptyTaskForm(1), links: [], due_date } as unknown as Task)).due_date;
+
+  it("does not move the due time", () => {
+    expect(roundTrip("2026-12-30T12:30:00")).toBe("2026-12-30T12:30:00");
+    expect(roundTrip(null)).toBeNull();
+  });
+
+  it("keeps the day of a date that never had a time", () => {
+    expect(roundTrip("2027-04-01T00:00:00")).toMatch(/^2027-04-01T/);
+  });
+});
+
+describe("a due date in a list", () => {
+  it("names the time only where somebody chose one", () => {
+    expect(formatDue("2024-12-24T00:00:00")).not.toMatch(/:/);
+    expect(formatDue("2024-12-24T09:00:00")).not.toMatch(/:/);
+    expect(formatDue("2024-12-24T12:30:00")).toMatch(/:30/);
+    expect(formatDue(null)).toBeNull();
   });
 });

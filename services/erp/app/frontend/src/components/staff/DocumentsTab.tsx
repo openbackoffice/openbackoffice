@@ -1,3 +1,5 @@
+import { formatDate } from "@/lib/datetime";
+import Icon, { type IconName } from "@/components/Icon";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -23,11 +25,11 @@ import OneDriveLinkField, { OneDriveDocumentOpener } from "@/components/OneDrive
 // is deliberate: the existing uploaded files have to keep downloading, and the
 // backend contract is not what changed. What is gone is the way to make new ones.
 
-function typeIcon(d: EmployeeDocument): string {
-  if (d.external_url) return "🔗";
-  if (d.mime_type === "application/pdf") return "📄";
-  if (d.mime_type?.startsWith("image/")) return "🖼";
-  return "📎";
+function typeIcon(d: EmployeeDocument): IconName {
+  if (d.external_url) return "link";
+  if (d.mime_type === "application/pdf") return "file";
+  if (d.mime_type?.startsWith("image/")) return "image";
+  return "paperclip";
 }
 
 export default function DocumentsTab({ employeeId }: { employeeId: number }) {
@@ -142,8 +144,8 @@ export default function DocumentsTab({ employeeId }: { employeeId: number }) {
               <option value="">Not tied to a specific request</option>
               {attachable.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.leave_type_name} · {r.start_date}
-                  {r.start_date !== r.end_date ? ` → ${r.end_date}` : ""} · {r.status}
+                  {r.leave_type_name} · {formatDate(r.start_date)}
+                  {r.start_date !== r.end_date ? ` to ${formatDate(r.end_date)}` : ""} · {r.status}
                 </option>
               ))}
             </Select>
@@ -215,7 +217,7 @@ export default function DocumentsTab({ employeeId }: { employeeId: number }) {
             // clean — an element squeezed to nothing is invisible, not
             // overflowing, which is a gap no amount of overflow checking sees.
             <li key={d.id} className="flex items-center gap-3 px-4 py-3 flex-wrap">
-              <span className="text-lg flex-shrink-0">{typeIcon(d)}</span>
+              <Icon name={typeIcon(d)} className="h-5 w-5 text-gray-500" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-900 truncate">{d.filename}</p>
                 <p className="text-xs text-gray-400">

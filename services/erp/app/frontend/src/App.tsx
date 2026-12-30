@@ -1,72 +1,79 @@
+import { Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import PagePending from "@/components/PagePending";
+import { apart, page } from "@/lib/pages";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/Toast";
 import Layout from "@/components/Layout";
 import { MeetingRecorderProvider } from "@/components/meetings/MeetingRecorderProvider";
 import LoginPage from "@/pages/LoginPage";
-import SetupPage from "@/pages/SetupPage";
-import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
-import ResetPasswordPage from "@/pages/ResetPasswordPage";
-import CockpitPage from "@/pages/CockpitPage";
 import NotFoundPage from "@/pages/NotFoundPage";
-import ContactsPage from "@/pages/contacts/ContactsPage";
-import MeetingProbePage from "@/pages/MeetingProbePage";
-import PersonDetailPage from "@/pages/contacts/PersonDetailPage";
-import CompanyDetailPage from "@/pages/contacts/CompanyDetailPage";
-import FinancePage from "@/pages/finance/FinancePage";
-import MailPage from "@/pages/mail/MailPage";
-import KnowledgePage from "@/pages/knowledge/KnowledgePage";
-import CollaborationPage from "@/pages/collaboration/CollaborationPage";
-import BoardPage from "@/pages/board/BoardPage";
-import InvoiceDetailPage from "@/pages/finance/InvoiceDetailPage";
-import IncomingInvoiceDetailPage from "@/pages/finance/IncomingInvoiceDetailPage";
-import RentalsPage from "@/pages/rentals/RentalsPage";
-import RentalDetailPage from "@/pages/rentals/RentalDetailPage";
-import BookingFormPage from "@/pages/rentals/BookingFormPage";
-import BookingDetailPage from "@/pages/rentals/BookingDetailPage";
-import BookingCalendarPage from "@/pages/rentals/BookingCalendarPage";
-import TemplatesPage from "@/pages/rentals/TemplatesPage";
-import GuestTemplatesPage from "@/pages/rentals/GuestTemplatesPage";
-import IndemnityReviewPage from "@/pages/rentals/IndemnityReviewPage";
-import BookingMailsPage from "@/pages/rentals/BookingMailsPage";
-import PaymentReviewPage from "@/pages/rentals/PaymentReviewPage";
-import InventoryPrintPage from "@/pages/rentals/InventoryPrintPage";
-import SellPage from "@/pages/pos/SellPage";
-import PosProductsPage from "@/pages/pos/ProductsPage";
-import PosJournalPage from "@/pages/pos/JournalPage";
-import MarketingPage from "@/pages/marketing/MarketingPage";
-import ContentPage from "@/pages/marketing/ContentPage";
-import ComposePage from "@/pages/marketing/ComposePage";
-import StaffPage from "@/pages/staff/StaffPage";
-import EmployeeDetailPage from "@/pages/staff/EmployeeDetailPage";
-import LeaveRequestFormPage from "@/pages/staff/LeaveRequestFormPage";
-import AbsencesPage from "@/pages/staff/AbsencesPage";
-import InboxPage from "@/pages/staff/InboxPage";
-import RemindersPage from "@/pages/staff/RemindersPage";
-import ThirteenthChequePage from "@/pages/staff/ThirteenthChequePage";
-import KioskPage from "@/pages/staff/KioskPage";
-import SelfServicePage from "@/pages/SelfServicePage";
-import PublicReceiptPage from "@/pages/PublicReceiptPage";
-import PublicPayPage from "@/pages/PublicPayPage";
-import PublicInvoicePayPage from "@/pages/PublicInvoicePayPage";
-import PublicHousekeepingPage from "@/pages/PublicHousekeepingPage";
-import HousekeepingPage from "@/pages/housekeeping/HousekeepingPage";
-import HousekeepingWeekPage from "@/pages/housekeeping/HousekeepingWeekPage";
-import WeekSheetPage from "@/pages/rentals/WeekSheetPage";
-import MonthSheetPage from "@/pages/rentals/MonthSheetPage";
-import PublicUnsubscribePage from "@/pages/PublicUnsubscribePage";
-import PublicPreferencesPage from "@/pages/PublicPreferencesPage";
-import MyPage from "@/pages/MyPage";
-import HelpPage from "@/pages/HelpPage";
 import RequireModule from "@/components/RequireModule";
-import SettingsPage from "@/pages/settings/SettingsPage";
-import ProfilePage from "@/pages/settings/ProfilePage";
-import TrashPage from "@/pages/settings/TrashPage";
-import UsersSettingsPage from "@/pages/settings/UsersSettingsPage";
-import CompanySettingsPage from "@/pages/settings/CompanySettingsPage";
-import IntegrationsSettingsPage from "@/pages/settings/IntegrationsSettingsPage";
-import AiSettingsPage from "@/pages/settings/AiSettingsPage";
-import InstanceSettingsPage from "@/pages/settings/InstanceSettingsPage";
+
+/* The order is the order they are fetched in once somebody is signed in. */
+const CockpitPage = page("/", () => import("@/pages/CockpitPage"));
+const BoardPage = page("/board", () => import("@/pages/board/BoardPage"));
+const CollaborationPage = page("/collaboration", () => import("@/pages/collaboration/CollaborationPage"));
+const MailPage = page("/mail", () => import("@/pages/mail/MailPage"));
+const ContactsPage = page("/contacts", () => import("@/pages/contacts/ContactsPage"));
+const PersonDetailPage = page("/contacts/persons/:id", () => import("@/pages/contacts/PersonDetailPage"));
+const CompanyDetailPage = page("/contacts/companies/:id", () => import("@/pages/contacts/CompanyDetailPage"));
+const FinancePage = page("/finance", () => import("@/pages/finance/FinancePage"));
+const KnowledgePage = page("/knowledge", () => import("@/pages/knowledge/KnowledgePage"));
+const InvoiceDetailPage = page("/finance/invoices/:id", () => import("@/pages/finance/InvoiceDetailPage"));
+const IncomingInvoiceDetailPage = page("/finance/incoming/:id", () => import("@/pages/finance/IncomingInvoiceDetailPage"));
+const RentalsPage = page("/rentals", () => import("@/pages/rentals/RentalsPage"));
+const RentalDetailPage = page("/rentals/:id", () => import("@/pages/rentals/RentalDetailPage"));
+const BookingFormPage = page("/rentals/:id/bookings/new", () => import("@/pages/rentals/BookingFormPage"));
+const BookingDetailPage = page("/rentals/bookings/:id", () => import("@/pages/rentals/BookingDetailPage"));
+const BookingCalendarPage = page("/rentals/calendar", () => import("@/pages/rentals/BookingCalendarPage"));
+const TemplatesPage = page("/rentals/templates", () => import("@/pages/rentals/TemplatesPage"));
+const GuestTemplatesPage = page("/rentals/guest-templates", () => import("@/pages/rentals/GuestTemplatesPage"));
+const IndemnityReviewPage = page("/rentals/indemnities", () => import("@/pages/rentals/IndemnityReviewPage"));
+const BookingMailsPage = page("/rentals/booking-mails", () => import("@/pages/rentals/BookingMailsPage"));
+const PaymentReviewPage = page("/rentals/payments", () => import("@/pages/rentals/PaymentReviewPage"));
+const SellPage = page("/pos", () => import("@/pages/pos/SellPage"));
+const PosProductsPage = page("/pos/products", () => import("@/pages/pos/ProductsPage"));
+const PosJournalPage = page("/pos/journal", () => import("@/pages/pos/JournalPage"));
+const MarketingPage = page("/marketing", () => import("@/pages/marketing/MarketingPage"));
+const ContentPage = page("/marketing/content", () => import("@/pages/marketing/ContentPage"));
+const ComposePage = page("/marketing/content/compose", () => import("@/pages/marketing/ComposePage"));
+const StaffPage = page("/staff", () => import("@/pages/staff/StaffPage"));
+const EmployeeDetailPage = page("/staff/:id", () => import("@/pages/staff/EmployeeDetailPage"));
+const LeaveRequestFormPage = page("/staff/:id/leave-request", () => import("@/pages/staff/LeaveRequestFormPage"));
+const AbsencesPage = page("/staff/absences", () => import("@/pages/staff/AbsencesPage"));
+const InboxPage = page("/staff/inbox", () => import("@/pages/staff/InboxPage"));
+const RemindersPage = page("/staff/reminders", () => import("@/pages/staff/RemindersPage"));
+const ThirteenthChequePage = page("/staff/thirteenth-cheque", () => import("@/pages/staff/ThirteenthChequePage"));
+const HousekeepingPage = page("/housekeeping", () => import("@/pages/housekeeping/HousekeepingPage"));
+const MyPage = page("/me", () => import("@/pages/MyPage"));
+const HelpPage = page("/help", () => import("@/pages/HelpPage"));
+const SettingsPage = page("/settings", () => import("@/pages/settings/SettingsPage"));
+const ProfilePage = page("/settings/profile", () => import("@/pages/settings/ProfilePage"));
+const TrashPage = page("/settings/trash", () => import("@/pages/settings/TrashPage"));
+const UsersSettingsPage = page("/settings/users", () => import("@/pages/settings/UsersSettingsPage"));
+const CompanySettingsPage = page("/settings/company", () => import("@/pages/settings/CompanySettingsPage"));
+const IntegrationsSettingsPage = page("/settings/integrations", () => import("@/pages/settings/IntegrationsSettingsPage"));
+const AiSettingsPage = page("/settings/ai", () => import("@/pages/settings/AiSettingsPage"));
+const InstanceSettingsPage = page("/settings/instance", () => import("@/pages/settings/InstanceSettingsPage"));
+
+/* Opened by a link of their own, by people who never see the rest, or once. */
+const SetupPage = apart("/setup", () => import("@/pages/SetupPage"));
+const ForgotPasswordPage = apart("/forgot-password", () => import("@/pages/ForgotPasswordPage"));
+const ResetPasswordPage = apart("/reset-password", () => import("@/pages/ResetPasswordPage"));
+const MeetingProbePage = apart("/contacts/recorder-probe", () => import("@/pages/MeetingProbePage"));
+const InventoryPrintPage = apart("/print/inventory/:id", () => import("@/pages/rentals/InventoryPrintPage"));
+const KioskPage = apart("/kiosk/:tenantName", () => import("@/pages/staff/KioskPage"));
+const SelfServicePage = apart("/self/:token", () => import("@/pages/SelfServicePage"));
+const PublicReceiptPage = apart("/r/:token", () => import("@/pages/PublicReceiptPage"));
+const PublicPayPage = apart("/pay/:token", () => import("@/pages/PublicPayPage"));
+const PublicInvoicePayPage = apart("/pay/invoice/:token", () => import("@/pages/PublicInvoicePayPage"));
+const PublicHousekeepingPage = apart("/hk/:token", () => import("@/pages/PublicHousekeepingPage"));
+const HousekeepingWeekPage = apart("/print/housekeeping-week", () => import("@/pages/housekeeping/HousekeepingWeekPage"));
+const WeekSheetPage = apart("/print/rentals-week", () => import("@/pages/rentals/WeekSheetPage"));
+const MonthSheetPage = apart("/print/rentals-month", () => import("@/pages/rentals/MonthSheetPage"));
+const PublicUnsubscribePage = apart("/unsubscribe/:token", () => import("@/pages/PublicUnsubscribePage"));
+const PublicPreferencesPage = apart("/preferences/:token", () => import("@/pages/PublicPreferencesPage"));
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -161,6 +168,7 @@ const MK = ({ children }: { children: JSX.Element }) => (
 
 function AppRoutes() {
   return (
+    <Suspense fallback={<PagePending />}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       {/* First run (NI-2 b): only while the installation has no account; the
@@ -307,6 +315,7 @@ function AppRoutes() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

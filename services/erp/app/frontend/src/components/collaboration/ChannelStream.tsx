@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -6,12 +6,17 @@ import type { Channel, ChannelPost, ChannelResource, PostCreated } from "@/lib/t
 import { useAuth } from "@/contexts/AuthContext";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 import { useToast } from "@/components/Toast";
+import Icon from "@/components/Icon";
+import { KIND_ICONS } from "@/components/collaboration/kindIcons";
 import Markdown from "@/components/Markdown";
 import PostImages from "@/components/collaboration/PostImages";
 import { entityHref, kbHref, newestCursor, relativeTime } from "@/lib/collaborationFormat";
 import { firstUnreadPostId, unreadCountInWindow } from "@/lib/firstUnread";
 import { formatDateTime } from "@/lib/datetime";
-import { Button, EmptyState, TOUCH_TARGET, Textarea, cx } from "@/components/ui";
+import { useIsMobile, useIsTouchDevice } from "@/lib/useIsMobile";
+import {
+  Button, EmptyState, OverflowMenu, REVEAL_ON_HOVER, TOUCH_TARGET, Textarea, cx,
+} from "@/components/ui";
 
 // The middle column: the post stream, its composer, and the assistant (22-B).
 //
@@ -51,17 +56,6 @@ function NewDivider() {
     </div>
   );
 }
-
-/** Same marks the resources panel uses, so a chip and its panel row are
- *  recognisably the same thing. */
-const KIND_MARKS: Record<string, string> = {
-  note: "📝",
-  link: "🔗",
-  entity: "📇",
-  mail: "✉",
-  kb: "📚",
-  kb_branch: "🗂",
-};
 
 /** Where a pinned reference takes you, or null when it has no destination.
  *
@@ -133,7 +127,7 @@ function PostRefs({ refs, channelId, writable, onDetached }: {
           const href = refHref(r);
           const inner = (
             <>
-              <span aria-hidden className="flex-shrink-0">{KIND_MARKS[r.kind] ?? "📎"}</span>
+              <Icon name={KIND_ICONS[r.kind] ?? "paperclip"} />
               <span className="truncate">{r.label}</span>
             </>
           );
@@ -149,7 +143,7 @@ function PostRefs({ refs, channelId, writable, onDetached }: {
                 TOUCH_TARGET,
               )}
             >
-              ×
+              <Icon name="close" inline />
             </button>
           ) : null;
           // The pill is a WRAPPER, and the target sits inside it: the detach
@@ -311,6 +305,7 @@ function PostItem({
 }) {
   const { user } = useAuth();
   const toast = useToast();
+  const isTouch = useIsTouchDevice();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(post.body_md ?? "");
   const [busy, setBusy] = useState(false);
@@ -383,17 +378,53 @@ function PostItem({
     }
   }
 
+  // What can be done with this post, once, for both ways of offering it: a row
+  // under the mouse, and on a device without one "Reply" and a "⋯" beside the
+  // name (MOB-MAIL, 2026-12-29). The row was invisible on a phone, took 44px
+  // under every message all the same, and still answered a tap.
+  //
+  // Threading stays one level deep, so replies carry no Reply button — EXCEPT
+  // the assistant's, and that exception is the whole point. the bot's answer is
+  // itself a reply (it hangs under the question that summoned her), so this
+  // button was hidden on exactly the post people most want to answer. the operator hit
+  // it on 2026-09-03: he replied to her, got silence, and concluded she had lost
+  // the thread. She had not — a reply simply never reached her. The nesting does
+  // not get deeper: `threadPosts` walks `parent_id` up to the root, so an answer
+  // to her answer renders flat in the same thread.
+  const replyButton = !editing && !post.deleted && writable && (!isReply || isAssistant) && (
+    <Button size="sm" variant="ghost" onClick={() => onReply(post)}>
+      Reply
+    </Button>
+  );
+  const actions: { label: string; onSelect: () => void; danger?: boolean }[] = [];
+  if (!editing && !post.deleted) {
+    // "Attach", not "Pin" (Durchspiel 2026-08-15). Both gestures were called Pin,
+    // nothing said which was which, and the operator reached for the panel one while
+    // looking for this. They are now different words for different things: attach
+    // binds a reference to THIS message, pin gives the whole channel — and the
+    // assistant — something to work with.
+    if (writable) actions.push({ label: "Attach", onSelect: () => onPin(post) });
+    if (canEdit) actions.push({ label: "Edit", onSelect: () => setEditing(true) });
+    if (canDelete) actions.push({ label: "Delete", onSelect: () => void remove(), danger: true });
+  }
+  // Also on a tombstone, the other natural place to offer it: someone deleted a
+  // screenshot, then realised the bytes are still on the disk.
+  if (!editing && canPurge) {
+    actions.push({ label: "Delete permanently…", onSelect: () => void purge(), danger: true });
+  }
+
   return (
     <article className={`group ${isReply ? "ml-6 pl-3 border-l border-border" : ""}`}>
       <div className="flex items-baseline gap-2 flex-wrap">
         <span
           className={`text-sm font-medium ${isAssistant ? "text-accent-700" : "text-gray-900"}`}
         >
-          {isAssistant && <span aria-hidden>✨ </span>}
+          {isAssistant && <span aria-hidden><Icon name="sparkles" inline /> </span>}
           {post.author_name ?? "(removed user)"}
         </span>
         {isAssistant && (
-          <span className="text-xs text-gray-500 border border-border rounded px-1 py-0.5">
+          // The ✨ says it on a phone, where the badge pushed Reply off the line.
+          <span className="text-xs text-gray-500 border border-border rounded px-1 py-0.5 max-md:sr-only">
             assistant
           </span>
         )}
@@ -407,6 +438,12 @@ function PostItem({
         {post.edited_at && !post.deleted && (
           <span className="text-xs text-gray-400" title={formatDateTime(post.edited_at)}>
             edited
+          </span>
+        )}
+        {isTouch && (
+          <span className="ml-auto flex items-center max-md:-my-1.5 max-md:-mr-1">
+            {replyButton}
+            <OverflowMenu quiet label="Message actions" items={actions} />
           </span>
         )}
       </div>
@@ -448,66 +485,26 @@ function PostItem({
         </div>
       )}
 
-      {!editing && !post.deleted && (
-        // Revealed on hover and on keyboard focus (22-B feedback round, d5:
-        // "schon ein bisschen, geht's ev doch?"). The first cut kept them
-        // always visible so the audit could measure them; `opacity` rather than
-        // `hidden` keeps that true — the controls stay in the DOM and in the tab
-        // order, so 14-D trap 6 reads them as alpha≈0 (hidden, skipped) instead
-        // of as illegible text, and `focus-within` means they are reachable
-        // without a pointer at all.
-        <div className="mt-1 flex items-center gap-1 flex-wrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          {/* Threading stays one level deep, so replies carry no Reply button —
-              EXCEPT the assistant's, and that exception is the whole point.
-              the bot's answer is itself a reply (it hangs under the question
-              that summoned her), so this button was hidden on exactly the post
-              people most want to answer. the operator hit it on 2026-09-03: he
-              replied to her, got silence, and concluded she had lost the
-              thread. She had not — a reply simply never reached her. The
-              nesting does not get deeper: `threadPosts` walks `parent_id` up to
-              the root, so an answer to her answer renders flat in the same
-              thread. */}
-          {writable && (!isReply || isAssistant) && (
-            <Button size="sm" variant="ghost" onClick={() => onReply(post)}>
-              Reply
+      {/* Revealed on hover and on keyboard focus (22-B feedback round, d5: "schon
+          ein bisschen, geht's ev doch?"). `opacity` rather than `hidden`: the
+          controls stay in the DOM and in the tab order, so 14-D trap 6 reads
+          them as alpha≈0 (hidden, skipped) instead of as illegible text, and
+          `focus-within` means they are reachable without a pointer at all.
+          A device with no hover gets them in the line above instead. */}
+      {!isTouch && (replyButton || actions.length > 0) && (
+        <div className={cx("mt-1 flex items-center gap-1 flex-wrap group-focus-within:opacity-100", REVEAL_ON_HOVER)}>
+          {replyButton}
+          {actions.map((action) => (
+            <Button
+              key={action.label}
+              size="sm"
+              variant={action.danger ? "danger-ghost" : "ghost"}
+              onClick={action.onSelect}
+              disabled={action.danger && busy}
+            >
+              {action.label}
             </Button>
-          )}
-          {writable && (
-            /* "Attach", not "Pin" (Durchspiel 2026-08-15). Both gestures were
-               called Pin, nothing said which was which, and the operator reached for
-               the panel one while looking for this. They are now different
-               words for different things: attach binds a reference to THIS
-               message, pin gives the whole channel — and the assistant —
-               something to work with. */
-            <Button size="sm" variant="ghost" onClick={() => onPin(post)}>
-              Attach
-            </Button>
-          )}
-          {canEdit && (
-            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-          )}
-          {canDelete && (
-            <Button size="sm" variant="danger-ghost" onClick={remove} disabled={busy}>
-              Delete
-            </Button>
-          )}
-          {canPurge && (
-            <Button size="sm" variant="danger-ghost" onClick={purge} disabled={busy}>
-              Delete permanently…
-            </Button>
-          )}
-        </div>
-      )}
-
-      {/* A tombstone is the other natural place to offer it: someone deleted a
-          screenshot, then realised the bytes are still on the disk. */}
-      {post.deleted && canPurge && (
-        <div className="mt-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          <Button size="sm" variant="danger-ghost" onClick={purge} disabled={busy}>
-            Delete permanently…
-          </Button>
+          ))}
         </div>
       )}
     </article>
@@ -532,6 +529,8 @@ export default function ChannelStream({
   const [posts, setPosts] = useState<ChannelPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState("");
+  const isTouch = useIsTouchDevice();
+  const isMobile = useIsMobile();
   const [replyTo, setReplyTo] = useState<ChannelPost | null>(null);
   const [sending, setSending] = useState(false);
   const [assistantBusy, setAssistantBusy] = useState(false);
@@ -541,6 +540,22 @@ export default function ChannelStream({
    *  leaks the whole image for the life of the tab. */
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  // One line on a phone, growing with the text up to five. The fixed two-line
+  // field with its buttons underneath took 150px, and with the keyboard up the
+  // messages kept 12 (MOB-MAIL).
+  useLayoutEffect(() => {
+    const field = composerRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(field.scrollHeight + 2, 142)}px`;
+  }, [body]);
+  /** Reply means writing: straight into the field, which on a phone is also what
+   *  opens the keyboard. */
+  const startReply = useCallback((post: ChannelPost) => {
+    setReplyTo(post);
+    composerRef.current?.focus();
+  }, []);
 
   /* ── The unread anchor (Session RS, B.4) ────────────────────────────────
    *
@@ -723,6 +738,24 @@ export default function ChannelStream({
     if (box) box.scrollTop = box.scrollHeight;
   }, [posts.length]);
 
+  // And when the box itself gets smaller: on a phone the keyboard takes half of
+  // it, and the message being answered was the part that went (MOB-MAIL). Only
+  // for a reader who was at the end; someone reading further up stays there.
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    let height = box.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const lost = height - box.clientHeight;
+      height = box.clientHeight;
+      if (lost > 0 && box.scrollHeight - box.scrollTop - height - lost < 24) {
+        box.scrollTop = box.scrollHeight;
+      }
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   /* Jump to the first unread message — exactly once per channel (B.4 (d)).
    *
    * ⚠️ THE ORDER OF THESE TWO EFFECTS IS PART OF THE FEATURE. The initial load
@@ -893,6 +926,84 @@ export default function ChannelStream({
 
   const threads = threadPosts(posts);
 
+  // The three parts of the composer, in one row like in every messenger. The
+  // field grows with what is written.
+  const field = (
+    <Textarea
+      ref={composerRef}
+      rows={1}
+      className="!min-h-[44px] !w-auto flex-1 min-w-0 !py-2.5 resize-none"
+      title={isTouch ? undefined : "Enter sends, Shift and Enter makes a new line. An image can be pasted."}
+      value={body}
+      onChange={(e) => setBody(e.target.value)}
+      onKeyDown={(e) => {
+        // Not on a touch keyboard: it has no Shift+Enter, so its return key is the
+        // only way to a new line, and it used to send half a message.
+        if (e.key === "Enter" && !e.shiftKey && !isTouch) {
+          e.preventDefault();
+          void send();
+        }
+      }}
+      // Paste an image straight into the composer. Only intercepts when the
+      // clipboard actually holds one, so pasting text is untouched.
+      onPaste={(e) => {
+        const item = Array.from(e.clipboardData?.items ?? []).find((i) =>
+          i.type.startsWith("image/"),
+        );
+        const file = item?.getAsFile();
+        if (file) {
+          e.preventDefault();
+          stageImage(file);
+        }
+      }}
+      aria-label="Write a message"
+      placeholder={
+        isMobile
+          ? `Write, or ask ${assistantMention}`
+          : `Write a message. Mention ${assistantMention} to ask the channel assistant.`
+      }
+    />
+  );
+
+  const imageControl = (
+    <label
+      className={cx(
+        TOUCH_TARGET,
+        "inline-flex h-11 w-11 flex-shrink-0 cursor-pointer items-center justify-center rounded-lg",
+        "text-gray-600 transition-colors hover:bg-card-raised hover:text-gray-900",
+        "focus-within:outline focus-within:outline-2 focus-within:outline-accent-500",
+      )}
+      title="Attach an image"
+    >
+      <Icon name="image" className="h-5 w-5" />
+      <span className="sr-only">Attach an image</span>
+      {/* Hidden native input behind our own label (the FilePicker pattern from
+          14-C): the browser's own button carries the operating system's
+          language. */}
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) stageImage(file);
+          e.target.value = "";  // same file twice in a row still fires
+        }}
+      />
+    </label>
+  );
+
+  const sendButton = (
+    <Button
+      variant="primary"
+      className="md:h-11"
+      onClick={send}
+      disabled={sending || (body.trim() === "" && image === null)}
+    >
+      Send
+    </Button>
+  );
+
   return (
     <div className="flex flex-col h-full min-h-0">
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto pr-1">
@@ -927,7 +1038,7 @@ export default function ChannelStream({
                   writable={writable}
                   images={imagesByPost.get(thread.root.id) ?? EMPTY_IMAGES}
                   refs={refsByPost.get(thread.root.id) ?? EMPTY_IMAGES}
-                  onReply={setReplyTo}
+                  onReply={startReply}
                   onEdited={absorb}
                   onDeleted={absorb}
                   onPurged={forget}
@@ -945,7 +1056,7 @@ export default function ChannelStream({
                     writable={writable}
                     images={imagesByPost.get(reply.id) ?? EMPTY_IMAGES}
                     refs={refsByPost.get(reply.id) ?? EMPTY_IMAGES}
-                    onReply={setReplyTo}
+                    onReply={startReply}
                     onEdited={absorb}
                     onDeleted={absorb}
                     onPurged={forget}
@@ -960,7 +1071,7 @@ export default function ChannelStream({
         )}
         {assistantBusy && (
           <p className="text-sm text-accent-700 py-2" role="status">
-            <span aria-hidden>✨ </span>{assistantName} is thinking…
+            <span aria-hidden><Icon name="sparkles" inline /> </span>{assistantName} is thinking…
           </p>
         )}
       </div>
@@ -976,13 +1087,13 @@ export default function ChannelStream({
       )}
 
       {writable ? (
-        <div className="pt-3 mt-2 border-t border-border space-y-2">
+        <div className="pt-2 md:pt-3 md:mt-2 border-t border-border space-y-2 max-md:space-y-1">
           {replyTo && (
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <span className="truncate">
                 Replying to {replyTo.author_name ?? "(removed user)"}
               </span>
-              <Button size="sm" variant="ghost" onClick={() => setReplyTo(null)}>
+              <Button size="sm" variant="ghost" className="max-md:-my-2" onClick={() => setReplyTo(null)}>
                 Cancel
               </Button>
             </div>
@@ -1005,66 +1116,10 @@ export default function ChannelStream({
               </Button>
             </div>
           )}
-          <Textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            // Paste an image straight into the composer. Only intercepts when
-            // the clipboard actually holds one, so pasting text is untouched.
-            onPaste={(e) => {
-              const item = Array.from(e.clipboardData?.items ?? []).find((i) =>
-                i.type.startsWith("image/"),
-              );
-              const file = item?.getAsFile();
-              if (file) {
-                e.preventDefault();
-                stageImage(file);
-              }
-            }}
-            aria-label="Write a message"
-            placeholder={`Write a message. Mention ${assistantMention} to ask the channel assistant.`}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-gray-400">
-              Enter sends, Shift and Enter makes a new line. Paste or attach an image.
-            </p>
-            <div className="flex items-center gap-2">
-              <label
-                className={cx(
-                  TOUCH_TARGET,
-                  "inline-flex items-center px-3 py-1.5 rounded-lg text-sm border border-border",
-                  "text-gray-700 hover:bg-gray-100 cursor-pointer transition-colors",
-                )}
-                title="Attach an image"
-              >
-                Image…
-                {/* Hidden native input behind our own label (the FilePicker
-                    pattern from 14-C): the browser's own button carries the
-                    operating system's language. */}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) stageImage(file);
-                    e.target.value = "";  // same file twice in a row still fires
-                  }}
-                />
-              </label>
-              <Button
-                variant="primary"
-                onClick={send}
-                disabled={sending || (body.trim() === "" && image === null)}
-              >
-                Send
-              </Button>
-            </div>
+          <div className="flex items-end gap-1.5">
+            {imageControl}
+            {field}
+            {sendButton}
           </div>
         </div>
       ) : (

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { BalanceReminder, Booking, GuestAutomationPreview, RentalFollowup } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { Badge, Button, Field, Input, Modal, Textarea } from "@/components/ui";
@@ -140,7 +141,7 @@ export default function BalanceReminderCard({ booking }: { booking: Booking }) {
         {sent && (
           <p className="flex items-center gap-2 flex-wrap">
             <Badge tone="success">
-              ✓ {data.sent_channel === "manual" ? "marked as sent" : "sent"} {formatDate(data.sent_at)}
+              <Icon name="check" inline /> {data.sent_channel === "manual" ? "marked as sent" : "sent"} {formatDate(data.sent_at)}
             </Badge>
             <span className="text-xs text-gray-400">One reminder per stay. After it, contact the guest personally.</span>
           </p>

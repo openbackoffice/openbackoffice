@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDateTime } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import type { AiModelRate, AiRateCandidates, AiUsage, AiUsageBucket } from "@/lib/types";
 import { Badge, Button, EmptyState, Input, Segmented, Select, TableWrap, Td, Th } from "@/components/ui";
@@ -119,9 +120,9 @@ function BucketTable({
                   </Badge>
                 )}
               </Td>
-              <Td className="text-right tabular-nums">{b.calls.toLocaleString()}</Td>
-              <Td className="text-right tabular-nums">{b.prompt_tokens.toLocaleString()}</Td>
-              <Td className="text-right tabular-nums">{b.completion_tokens.toLocaleString()}</Td>
+              <Td className="text-right tabular-nums">{b.calls.toLocaleString(appLocale())}</Td>
+              <Td className="text-right tabular-nums">{b.prompt_tokens.toLocaleString(appLocale())}</Td>
+              <Td className="text-right tabular-nums">{b.completion_tokens.toLocaleString(appLocale())}</Td>
               <Td
                 className="text-right tabular-nums"
                 title={
@@ -158,7 +159,7 @@ function RecentCalls({ rows }: { rows: AiUsage["recent"] }) {
         {rows.map((row) => (
           <tr key={row.id}>
             <Td className="whitespace-nowrap">
-              {new Date(row.at).toLocaleString(appLocale(), {
+              {formatDateTime(row.at, {
                 day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
               })}
             </Td>
@@ -184,7 +185,7 @@ function RecentCalls({ rows }: { rows: AiUsage["recent"] }) {
               )}
             </Td>
             <Td className="text-right tabular-nums whitespace-nowrap">
-              {row.prompt_tokens.toLocaleString()} / {row.completion_tokens.toLocaleString()}
+              {row.prompt_tokens.toLocaleString(appLocale())} / {row.completion_tokens.toLocaleString(appLocale())}
             </Td>
             <Td className="text-right tabular-nums whitespace-nowrap">
               {(row.duration_ms / 1000).toFixed(1)}s

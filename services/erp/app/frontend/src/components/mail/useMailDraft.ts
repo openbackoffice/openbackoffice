@@ -29,7 +29,13 @@ export interface DraftContext {
 }
 
 export interface MailDraft {
+  /** What the user wrote. The quoted original is in `quote_html`. */
   body_html: string;
+  /** The quoted original under the message. Its own field since MOB-MAIL: inside
+   *  the editor it was re-serialised on every keystroke, and it was a second
+   *  place for the caret to land. Drafts saved before that still carry it at the
+   *  end of `body_html` and keep working, they just have none here. */
+  quote_html: string;
   to: string;
   cc: string;
   subject: string;
@@ -44,6 +50,7 @@ export interface MailDraft {
 
 export const EMPTY_DRAFT: MailDraft = {
   body_html: "",
+  quote_html: "",
   to: "",
   cc: "",
   subject: "",
@@ -67,45 +74,67 @@ function load(key: string): MailDraft | null {
   }
 }
 
+function save(key: string, draft: MailDraft) {
+  try {
+    localStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // Quota exceeded: the in-memory draft still works for this session.
+  }
+}
+
 /** Draft state bound to a localStorage key. Key null = volatile only. */
 export function useMailDraft(storageKey: string | null) {
   const [draft, setDraft] = useState<MailDraft>(() =>
     storageKey ? load(storageKey) ?? EMPTY_DRAFT : EMPTY_DRAFT,
   );
-  const keyRef = useRef(storageKey);
+  const [loadedKey, setLoadedKey] = useState(storageKey);
 
   // Key change (other mail opened) → load that mail's persisted draft.
   // Adjusted DURING render (React's derived-state pattern), not in an effect:
   // consumers seeding cc/subject right after a switch must never see the
   // previous mail's draft for one render.
-  if (keyRef.current !== storageKey) {
-    keyRef.current = storageKey;
+  //
+  // The key last loaded is STATE, not a ref (MOB-MAIL, 2026-12-29). React may
+  // run a render and throw it away. A ref keeps the mark "loaded" from such a
+  // render while the draft it loaded is gone, and then a kept mail opened empty
+  // and the next letter saved over it.
+  if (loadedKey !== storageKey) {
+    setLoadedKey(storageKey);
     setDraft(storageKey ? load(storageKey) ?? EMPTY_DRAFT : EMPTY_DRAFT);
   }
 
+  // What the callbacks below work on: the open draft and its key.
+  const keyRef = useRef(storageKey);
+  const latest = useRef(draft);
+  keyRef.current = storageKey;
+  latest.current = draft;
+
   const update = useCallback((patch: Partial<MailDraft>) => {
-    setDraft((prev) => {
-      const next = { ...prev, ...patch };
-      if (keyRef.current) {
-        try {
-          localStorage.setItem(keyRef.current, JSON.stringify(next));
-        } catch {
-          // Quota exceeded — the in-memory draft still works for this session.
-        }
-      }
-      return next;
-    });
+    latest.current = { ...latest.current, ...patch };
+    if (keyRef.current) save(keyRef.current, latest.current);
+    setDraft(latest.current);
   }, []);
 
-  const clear = useCallback(() => {
-    if (keyRef.current) localStorage.removeItem(keyRef.current);
+  /** Update the draft of ONE mail, whichever is open by now. The editor saves
+   *  with a delay, and its last save may arrive after the user has moved on; it
+   *  must land in the draft it was typed into, never in the current one. */
+  const updateFor = useCallback((key: string, patch: Partial<MailDraft>) => {
+    if (keyRef.current === key) update(patch);
+    else save(key, { ...(load(key) ?? EMPTY_DRAFT), ...patch });
+  }, [update]);
+
+  /** Throw away the draft of ONE mail. By key for the same reason: when a mail
+   *  has gone out, the user may be writing the next one already. */
+  const clearFor = useCallback((key: string) => {
+    localStorage.removeItem(key);
+    if (keyRef.current !== key) return;
+    latest.current = EMPTY_DRAFT;
     setDraft(EMPTY_DRAFT);
   }, []);
 
-  /** True if the user typed anything worth warning about on cancel. */
-  const isDirty =
-    draft.body_html.replace(/<[^>]+>/g, "").trim().length > 0 ||
-    contextCount(draft.context) > 0;
+  const clear = useCallback(() => {
+    if (keyRef.current) clearFor(keyRef.current);
+  }, [clearFor]);
 
-  return { draft, update, clear, isDirty };
+  return { draft, update, updateFor, clear, clearFor };
 }

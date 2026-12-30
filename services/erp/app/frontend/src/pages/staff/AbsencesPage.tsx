@@ -7,12 +7,12 @@ import { enZA } from "date-fns/locale";
 import { api } from "@/lib/api";
 import type { AbsenceBlock, Employee, HolidayDay, LeaveType, Task } from "@/lib/types";
 import { StaffShell } from "@/components/staff/StaffNav";
-import { Card, EmptyState, FilterSheet, Modal, Segmented, Select } from "@/components/ui";
+import { Card, EmptyState, FLAT_ON_PHONE, FilterSheet, Modal, Segmented, Select, cx } from "@/components/ui";
 import { readableOn } from "@/lib/readableOn";
 import { leaveTypeColor, formatDate } from "@/lib/staffFormat";
 import { MonthGrid, type MonthBar } from "@/components/calendar/MonthGrid";
 import { CalendarLegend, CalendarToolbar } from "@/components/calendar/CalendarToolbar";
-import { NUDGE_WEEKS, addMonths, fromISO, monthWindow, toISO, windowTitle, windowTitleShort } from "@/lib/monthWindow";
+import { NUDGE_WEEKS, calendarWindow, fromISO, stepMonth, toISO, windowTitle, windowTitleShort } from "@/lib/monthWindow";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { appLocale } from "@/lib/regional";
 import "react-big-calendar/lib/css/react-big-calendar.css";
@@ -136,7 +136,8 @@ export default function AbsencesPage() {
   const typeFilter = params.get("type") ?? "";
   const view = (params.get("view") as PageView) ?? "month";
   const shift = Number(params.get("shift") ?? 0) || 0;
-  const anchor = params.get("date") ? localDate(params.get("date")!) : new Date();
+  const picked = params.get("date") ? localDate(params.get("date")!) : null;
+  const anchor = picked ?? new Date();
   const [selected, setSelected] = useState<AbsenceBlock | null>(null);
   const isMobile = useIsMobile();
 
@@ -144,7 +145,7 @@ export default function AbsencesPage() {
     setParams((p) => { if (value) p.set(key, value); else p.delete(key); return p; });
   }
 
-  /** A month move or "Today" puts the window back ON its month. */
+  /** A month move puts the window on a month, "Today" back to the weeks ahead. */
   function goTo(date: Date | null) {
     setParams((p) => {
       p.delete("shift");
@@ -158,7 +159,7 @@ export default function AbsencesPage() {
     setParam("shift", next === 0 ? null : String(next));
   }
 
-  const win = useMemo(() => monthWindow(anchor, shift), [anchor, shift]);
+  const win = useMemo(() => calendarWindow(picked, shift), [picked, shift]);
   const weekStart = useMemo(() => startOfWeek(anchor, { weekStartsOn: 1 }), [anchor]);
 
   // The data window follows what is on screen. It used to be the anchor month
@@ -305,7 +306,7 @@ export default function AbsencesPage() {
   const activeFilterCount = (employeeFilter ? 1 : 0) + (typeFilter ? 1 : 0);
 
   function step(direction: -1 | 1) {
-    if (view === "month") return goTo(addMonths(anchor, direction));
+    if (view === "month") return goTo(stepMonth(win, direction));
     const days = view === "week" ? 7 : AGENDA_DAYS;
     goTo(addDays(view === "week" ? weekStart : anchor, direction * days));
   }
@@ -357,16 +358,10 @@ export default function AbsencesPage() {
         </FilterSheet>
       </div>
 
-      <p className="text-xs text-gray-400">
-        Showing {absenceCount} absence{absenceCount !== 1 ? "s" : ""} for the active company. Submitted requests appear
-        with a dashed border; approved ones are solid. Public holidays already cost no leave quota; "(observed)" marks
-        the Monday off after a holiday falls on a Sunday (Public Holidays Act §2(1)).
-      </p>
-
       {isError ? (
         <EmptyState title="Could not load absences." hint="Check your connection and try reloading." />
       ) : (
-        <Card className="p-4 space-y-3">
+        <Card className={cx("p-4 space-y-3", FLAT_ON_PHONE)}>
           <CalendarToolbar
             title={title}
             titleShort={titleShort}
@@ -442,6 +437,11 @@ export default function AbsencesPage() {
               </div>
             )}
           </div>
+          <p className="text-xs text-gray-500">
+            {absenceCount} absence{absenceCount !== 1 ? "s" : ""}. Dashed is requested, solid is approved. Public
+            holidays cost no leave quota; "(observed)" marks the Monday off after a holiday falls on a Sunday (Public
+            Holidays Act §2(1)).
+          </p>
         </Card>
       )}
 

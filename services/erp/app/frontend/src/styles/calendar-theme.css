@@ -45,7 +45,7 @@
    setting, and a fingertip does not.
    The width is `min-width` rather than a size, so "Agenda" stays as wide as its
    label while "Back" stops being 83x38. */
-@media (max-width: 767px) {
+@media (max-width: 767.98px), (max-height: 479.98px) and (pointer: coarse) {
   .rbc-toolbar button {
     min-height: 44px;
     min-width: 44px;

@@ -3,7 +3,9 @@ import {
   apiToBusinessLocal,
   businessLocalToApi,
   businessTimeLabel,
+  formatDate,
   formatDateTime,
+  formatDayShort,
   parseApi,
 } from "./datetime";
 import { currencySymbol, formatAmount, setRegional } from "./regional";
@@ -114,5 +116,27 @@ describe("the installation's zone and format (NI-2 b2)", () => {
     expect(currencySymbol("eur")).toBe("€");
     expect(currencySymbol("USD")).toBe("USD");
     expect(currencySymbol(null)).toBe("");
+  });
+});
+
+describe("formatDate", () => {
+  it("writes a stored day as that day, whatever zone the reader sits in", () => {
+    expect(formatDate("2026-08-01")).toBe("01 Aug 2026");
+    expect(formatDate("1982-03-21")).toBe("21 Mar 1982");
+  });
+  it("puts an instant on the day it fell on here", () => {
+    expect(formatDate("2026-12-28T23:30:00")).toBe("29 Dec 2026");
+  });
+  it("has one sign for nothing", () => {
+    expect(formatDate(null)).toBe("–");
+    expect(formatDate(undefined, "never")).toBe("never");
+  });
+});
+
+describe("formatDayShort", () => {
+  it("leaves out the year only when it is this one", () => {
+    const year = new Date().getUTCFullYear();
+    expect(formatDayShort(`${year}-01-05`)).toBe("05 Jan");
+    expect(formatDayShort("2019-01-05")).toBe("05 Jan 2019");
   });
 });

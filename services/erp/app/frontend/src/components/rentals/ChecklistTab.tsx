@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, ChecklistTemplate, Property, RentalChecklistItem } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, Eyebrow, Input } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
@@ -261,7 +262,7 @@ function ItemRows({ items, onChanged, meterContext }: {
               </p>
               {done ? (
                 <p className="text-xs text-emerald-700 mt-0.5">
-                  ✓ Done by {doneBy} · {formatDate(item.completed_at)}
+                  <Icon name="check" inline /> Done by {doneBy} · {formatDate(item.completed_at)}
                 </p>
               ) : (
                 item.due_date && (
@@ -277,7 +278,7 @@ function ItemRows({ items, onChanged, meterContext }: {
                   rel="noopener"
                   className="text-xs text-accent-600 hover:underline mt-0.5 inline-block"
                 >
-                  Print the inventory sheet ↗
+                  Print the inventory sheet <Icon name="external" inline />
                 </Link>
               )}
               {item.kind === "indemnity" && !done && (
@@ -298,13 +299,13 @@ function ItemRows({ items, onChanged, meterContext }: {
                 />
               )}
             </div>
-            <button
+            <button aria-label="Remove entry"
               onClick={() => remove(item)}
               disabled={busyId === item.id}
               className="text-gray-400 hover:text-red-500 text-sm flex-shrink-0"
               title="Delete item"
             >
-              ✕
+              <Icon name="close" inline />
             </button>
           </li>
         );

@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/datetime";
+import { formatDateTime, formatDate } from "@/lib/datetime";
 import type { ApiTokenCreated, ApiTokenRow, UserAdmin } from "@/lib/types";
 import { Badge, Button, EmptyState, Field, Input, Select } from "@/components/ui";
 import { SCOPES, scopeBadge } from "@/lib/tokenScopes";
-import { appLocale } from "@/lib/regional";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 
 /** Long-lived tokens for the the bot Telegram bot (Session 20, scopes in 27).
@@ -230,7 +229,7 @@ export default function ApiTokensSection() {
                     // The date, not just the fact: "revoked" without a when is
                     // half an answer in exactly the situation this exists for.
                     <Badge tone="danger" title={t.revoked_at ? formatDateTime(t.revoked_at) : undefined}>
-                      revoked{t.revoked_at ? ` ${new Date(t.revoked_at).toLocaleDateString(appLocale())}` : ""}
+                      revoked{t.revoked_at ? ` ${formatDate(t.revoked_at)}` : ""}
                     </Badge>
                   ) : (
                     <Button

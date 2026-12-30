@@ -7,6 +7,7 @@ import { businessTimeLabel, formatDateTime } from "@/lib/datetime";
 import { SEND_GRACE_HOURS, sendState } from "@/lib/contentSchedule";
 import { stripMarkers } from "@/lib/galleryMarkers";
 import { useToast } from "@/components/Toast";
+import ActiveCompanySwitcher from "@/components/ActiveCompanySwitcher";
 import MarketingNav from "@/components/marketing/MarketingNav";
 import SearchField from "@/components/marketing/SearchField";
 import InboxView from "@/components/marketing/InboxView";
@@ -25,6 +26,7 @@ import {
   EmptyState,
   Eyebrow,
   FilePicker,
+  FilterSheet,
   PageHeader,
   PageState,
   Segmented,
@@ -835,6 +837,7 @@ export default function ContentPage() {
           module uses (Rentals, Staff, POS). */}
       <PageHeader
         title="Marketing"
+        scope={<ActiveCompanySwitcher />}
         // The count has to follow the VIEW. It read `items.total` in every tab,
         // so the drafts list said "0 entries" with two drafts visible underneath
         // it — a number that contradicts the screen it sits on is worse than no
@@ -858,14 +861,17 @@ export default function ContentPage() {
               {pull.isPending ? "Collecting…" : "Collect now"}
             </Button>
             <Link to="/marketing/content/compose">
-              <Button variant="primary">New draft</Button>
+              <Button variant="primary" icon="plus">New draft</Button>
             </Link>
           </>
         }
       />
       <MarketingNav />
 
+      {/* A line of its own: beside the module's tabs the two read as one. */}
+      <div>
       <Segmented<View>
+        size="sm"
         value={view}
         onChange={(next) => setParam("view", next === "timeline" ? "" : next)}
         ariaLabel="Catalogue view"
@@ -879,16 +885,18 @@ export default function ContentPage() {
           { value: "library", label: "Library" },
         ]}
       />
+      </div>
 
       {view === "timeline" ? (
         <>
           <div className="flex flex-wrap items-end gap-2">
             <SearchField
-          value={search}
-          onSearch={(value) => setParam("search", value)}
-          placeholder="Search text"
-          ariaLabel="Search the catalogue"
-        />
+              value={search}
+              onSearch={(value) => setParam("search", value)}
+              placeholder="Search text"
+              ariaLabel="Search the catalogue"
+            />
+            <FilterSheet activeCount={[kind, channel].filter(Boolean).length}>
             <Select
               dense
               value={kind}
@@ -924,6 +932,7 @@ export default function ContentPage() {
               <option value="x">X</option>
               <option value="website">Website</option>
             </Select>
+            </FilterSheet>
           </div>
 
           {list.length === 0 ? (

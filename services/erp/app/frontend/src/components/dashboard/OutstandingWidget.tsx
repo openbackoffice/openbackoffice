@@ -4,46 +4,41 @@ import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { formatWithSign } from "@/lib/regional";
 import WidgetCard from "@/components/dashboard/WidgetCard";
-import { ScrollArea, TOUCH_TARGET, cx } from "@/components/ui";
+import { formatDayShort } from "@/lib/datetime";
+import { ROW, RowList, RowText, cx } from "@/components/ui";
 import type { CashflowItem, CashflowOut, CashflowTenant } from "@/lib/types";
 
 function itemHref(item: CashflowItem): string {
   return item.kind === "invoice" ? `/finance/invoices/${item.id}` : `/finance/incoming/${item.id}`;
 }
 
-function ItemRow({ item, currency }: { item: CashflowItem; currency: string }) {
-  return (
-    <Link
-      to={itemHref(item)}
-      // `items-center` below md so the row still reads right once the touch
-      // floor makes it taller than its text; baseline alignment in a 44px box
-      // parks both spans against the top edge.
-      className={cx(
-        "flex items-baseline justify-between gap-2 py-1 text-sm hover:bg-gray-100 rounded px-1",
-        "max-md:items-center",
-        TOUCH_TARGET,
-      )}
-    >
-      <span className="min-w-0 truncate text-gray-700">
-        {item.label}
-        {item.kind === "invoice" && <span className="text-gray-400"> · {item.contact_name}</span>}
-      </span>
-      <span className="whitespace-nowrap tabular-nums">
-        <span className="text-gray-900">{formatWithSign(item.amount, currency)}</span>
-        {item.overdue && <span className="ml-1.5 text-xs uppercase text-red-500">overdue</span>}
-      </span>
-    </Link>
-  );
-}
-
 function Section({ label, items, currency }: { label: string; items: CashflowItem[]; currency: string }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <p className="text-xs uppercase tracking-wider text-gray-400">{label}</p>
-      <ScrollArea max="sm">
-        {items.map((i) => <ItemRow key={`${label}-${i.id}`} item={i} currency={currency} />)}
-      </ScrollArea>
+      <p className="text-xs text-gray-500">{label}</p>
+      <div className="-mx-4 md:max-h-64 md:overflow-y-auto">
+        <RowList label={label} className="!mx-0">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link to={itemHref(item)} className={ROW}>
+                <RowText
+                  title={item.kind === "invoice" ? item.contact_name : item.label}
+                  aside={formatWithSign(item.amount, currency)}
+                  sub={item.kind === "invoice" ? item.label : undefined}
+                  subAside={
+                    item.overdue ? (
+                      <span className="font-medium text-red-600">Overdue {formatDayShort(item.due_date)}</span>
+                    ) : (
+                      `Due ${formatDayShort(item.due_date)}`
+                    )
+                  }
+                />
+              </Link>
+            </li>
+          ))}
+        </RowList>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Booking, BookingMoney, RentalCollection, RentalPaymentLine, RentalPaymentSource } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { Badge, Button, Field, Input, Select, TableWrap, Td, Th } from "@/components/ui";
@@ -225,12 +226,12 @@ function PaymentRow({ line, currency, onChanged }: {
           className="text-left"
           title={confirmed ? "Found on the bank statement. Click to undo." : "Tick when it is on the bank statement"}
         >
-          <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? "Bank ✓" : "Announced"}</Badge>
+          <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? <>Bank <Icon name="check" inline /></> : "Announced"}</Badge>
         </button>
       </Td>
       <Td className="whitespace-nowrap">
         {line.mail_id && (
-          <Link className="text-sm text-accent-600 hover:underline mr-3" to={`/mail?mail=${line.mail_id}`}>Mail ↗</Link>
+          <Link className="text-sm text-accent-600 hover:underline mr-3" to={`/mail?mail=${line.mail_id}`}>Mail <Icon name="external" inline /></Link>
         )}
         {line.editable && (
           <Button size="sm" variant="ghost" onClick={remove}>Remove</Button>
@@ -294,7 +295,7 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
         )}
         {money.open_reviews > 0 && (
           <Link to="/rentals/payments" className="text-xs text-accent-600 hover:underline">
-            {money.open_reviews} open on the check list ↗
+            {money.open_reviews} open on the check list <Icon name="external" inline />
           </Link>
         )}
       </div>

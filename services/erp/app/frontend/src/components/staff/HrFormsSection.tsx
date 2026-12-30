@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Employee } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
@@ -54,7 +55,7 @@ export default function HrFormsSection({ employee }: { employee: Employee }) {
                   onClick={() => open(url, f.title)}
                   className="text-xs text-accent-500 hover:underline text-left"
                 >
-                  {f.title} ↗
+                  {f.title} <Icon name="external" inline />
                 </button>
                 <p className="text-xs text-gray-400">{f.purpose}</p>
               </div>
@@ -71,7 +72,7 @@ export default function HrFormsSection({ employee }: { employee: Employee }) {
           onClick={() => open("/staff/hr-forms/screening_consent/pdf", "Background Screening Consent")}
           className="text-accent-500 hover:underline"
         >
-          blank Background Screening Consent ↗
+          blank Background Screening Consent <Icon name="external" inline />
         </button>
       </p>
     </div>

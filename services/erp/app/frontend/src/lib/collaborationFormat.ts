@@ -13,7 +13,7 @@
  * name at the door is not.
  */
 import type { ChannelContextType, ResourceEntityType } from "@/lib/types";
-import { appLocale, businessTimeZone } from "@/lib/regional";
+import { formatDayShort } from "@/lib/datetime";
 
 type EntityType = ChannelContextType | ResourceEntityType;
 
@@ -80,12 +80,7 @@ export function relativeTime(iso: string, now: Date = new Date()): string {
   if (hours < 24) return `${hours} h ago`;
   const days = Math.round(hours / 24);
   if (days < 7) return `${days} d ago`;
-  return then.toLocaleDateString(appLocale(), {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: businessTimeZone(),
-  });
+  return formatDayShort(iso);
 }
 
 /** The polling cursor: the newest instant this client has already seen.

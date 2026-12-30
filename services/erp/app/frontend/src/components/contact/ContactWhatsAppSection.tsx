@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import type { WhatsAppMessage } from "@/lib/types";
 import { formatDateTime } from "@/lib/datetime";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { Badge, Button, Card, CardBody, CardHeader, Modal, ScrollArea, Textarea } from "@/components/ui";
 
@@ -35,7 +36,7 @@ function MessageText({ m }: { m: WhatsAppMessage }) {
   return (
     <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">
       {m.body || <span className="text-gray-400">(no text)</span>}
-      {m.had_images && <span className="text-gray-400 ml-1" title="The message had a picture, which is not stored">📷</span>}
+      {m.had_images && <span className="text-gray-400 ml-1" title="The message had a picture, which is not stored"><Icon name="camera" inline /></span>}
     </p>
   );
 }

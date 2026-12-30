@@ -45,7 +45,7 @@ function chipCls(active: boolean): string {
     "inline-flex items-center justify-center",
     TOUCH_TARGET,
     active
-      ? "border-accent-500 bg-accent-50 text-accent-700 font-medium"
+      ? "border-accent-300 bg-accent-50 text-accent-700 font-medium"
       : "border-border bg-card-raised text-gray-500 hover:border-border-strong hover:text-gray-900",
   );
 }

@@ -61,7 +61,7 @@ function WorkingDaysEditor({ tenant }: { tenant: Tenant }) {
               "px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center justify-center",
               TOUCH_TARGET,
               days.includes(w.value)
-                ? "bg-accent-fill text-accent-fg border-accent-500"
+                ? "bg-accent-50 text-accent-700 border-accent-300"
                 : "text-gray-500 border-gray-200 hover:border-gray-300",
             )}
           >
@@ -275,9 +275,9 @@ function LeaveTypesEditor({ tenant }: { tenant: Tenant }) {
             </button>
           )}
           {!adding && (
-            <button onClick={() => setAdding(true)} className="text-xs text-accent-600 hover:underline">
-              + Add leave type
-            </button>
+            <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setAdding(true)}>
+              Add leave type
+            </Button>
           )}
         </div>
       </div>
@@ -399,7 +399,7 @@ function PeakSeasonsEditor() {
           </div>
         </div>
       ) : (
-        <button onClick={() => setAdding(true)} className="text-xs text-accent-500 hover:underline">+ Add peak season</button>
+        <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setAdding(true)}>Add peak season</Button>
       )}
     </div>
   );

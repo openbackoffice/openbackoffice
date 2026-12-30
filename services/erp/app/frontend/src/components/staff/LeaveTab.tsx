@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { BalanceItem, EmployeeDocument, LeaveBalance, LeaveRequest } from "@/lib/types";
+import Icon from "@/components/Icon";
 import OneDriveLinkField from "@/components/OneDriveLinkField";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
@@ -245,7 +246,7 @@ function SignedDocuments({ employeeId, request }: { employeeId: number; request:
         <div key={d.id} className="flex items-center gap-2 flex-wrap">
           {d.external_url ? (
             <a href={d.external_url} target="_blank" rel="noreferrer" className="text-xs text-accent-500 hover:underline">
-              Signed document ↗
+              Signed document <Icon name="external" inline />
             </a>
           ) : (
             <span className="text-xs text-gray-500">{d.filename} (uploaded)</span>
@@ -340,7 +341,7 @@ export default function LeaveTab({ employeeId, employeeActive }: { employeeId: n
           <Eyebrow>Requests</Eyebrow>
           {employeeActive ? (
             <Link to={`/staff/${employeeId}/leave-request`}>
-              <Button variant="primary" size="sm">+ New request</Button>
+              <Button icon="plus" variant="primary" size="sm">New request</Button>
             </Link>
           ) : (
             <span className="text-xs text-gray-400">Employee is inactive, so no new requests</span>

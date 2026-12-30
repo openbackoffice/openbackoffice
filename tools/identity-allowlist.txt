@@ -39,6 +39,7 @@ domain	config.settings.ai
 domain	containerd.io
 domain	contoso-my.sharepoint.com
 domain	current.at
+domain	d.at
 domain	d.com
 domain	db.example.com
 domain	ddress.de
@@ -180,6 +181,7 @@ email	Anna@Example.com
 email	CaseFold@Example.com
 email	FIRST@example.com
 email	GS1.Pieter@example.com
+email	Guest@example.com
 email	Lena.Marlow@example.test
 email	Mailer-Daemon@se-filter03.mx.example
 email	Mailer-Daemon@se-filter05.mx.example
@@ -515,6 +517,7 @@ email	email@company.co.za
 email	emailed@example.com
 email	empty-1@x.example
 email	empty@example.com
+email	end-emp-reader@example.com
 email	env-user@example.test
 email	epoch-1@x.example
 email	erin@example.com
@@ -638,6 +641,21 @@ email	kb_fern42_only@example.com
 email	kiosk_farm_admin@example.com
 email	late@example.com
 email	leak@example.com
+email	learn_asker@example.com
+email	learn_colleague@example.com
+email	learn_editor@example.com
+email	learn_fern@example.com
+email	learn_forget@example.com
+email	learn_gone@example.com
+email	learn_nogap@example.com
+email	learn_nopassages@example.com
+email	learn_nostaff@example.com
+email	learn_passages@example.com
+email	learn_personal@example.com
+email	learn_reader@example.com
+email	learn_service@example.com
+email	learn_third@example.com
+email	learn_viewer@example.com
 email	leave_config@example.com
 email	leave_farm_admin2@example.com
 email	leave_farm_admin@example.com
@@ -655,6 +673,7 @@ email	magazine@example.com
 email	mailer-daemon@relay.example
 email	man-1@x.example
 email	manual@example.com
+email	me@example.com
 email	me@umberworks.example
 email	mira@quellwerk.example
 email	mk5-fresh@example.com
@@ -992,6 +1011,7 @@ email	unrelated@elsewhere.test
 email	untouched.listing@example.com
 email	untouched@identity.example.com
 email	upd1-bell-user@example.com
+email	us@example.com
 email	weak@example.com
 email	weakpass@example.com
 email	weakpwtarget@example.com

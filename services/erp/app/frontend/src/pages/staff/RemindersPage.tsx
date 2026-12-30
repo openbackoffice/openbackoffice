@@ -2,11 +2,14 @@ import { useState, FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { RecurrenceUnit, Task } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { StaffShell } from "@/components/staff/StaffNav";
 import TenantBadge from "@/components/TenantBadge";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button, Card, CardBody, CardHeader, Field, Input, Select } from "@/components/ui";
+import {
+  Button, Card, CardBody, CardHeader, Field, Input, REVEAL_ON_HOVER, Select, TOUCH_TARGET, cx,
+} from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 
 // Recurring staff reminders (2026-07-25, D50). the operator’s example: payroll,
@@ -229,9 +232,9 @@ export default function RemindersPage() {
             <button
               onClick={() => setConfirmDelete(t.id)}
               aria-label={`Stop reminder ${t.title}`}
-              className="text-xs text-gray-400 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+              className={cx("text-xs text-gray-400 hover:text-red-400", TOUCH_TARGET, REVEAL_ON_HOVER)}
             >
-              ×
+              <Icon name="close" inline />
             </button>
           )}
         </div>

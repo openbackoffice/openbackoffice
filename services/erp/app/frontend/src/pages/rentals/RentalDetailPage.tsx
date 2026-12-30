@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { Property } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { CALENDAR_COLORS, CALENDAR_COLOR_STYLE, isCalendarColor } from "@/lib/calendarColors";
+import Icon from "@/components/Icon";
 import ColorSwatch from "@/components/calendar/ColorSwatch";
 import { useToast } from "@/components/Toast";
 import { Field, EditField, SectionHeading } from "@/components/DetailPrimitives";
@@ -18,7 +19,7 @@ import FilesTab from "@/components/rentals/FilesTab";
 import FinanceTab from "@/components/rentals/FinanceTab";
 import InventoryTab from "@/components/rentals/InventoryTab";
 import NightsBridgeNames from "@/components/rentals/NightsBridgeNames";
-import { Badge, Button, Card, Input, PageHeader, PageState, Select, TOUCH_TARGET, Textarea, cx } from "@/components/ui";
+import { Badge, Button, Card, FLAT_ON_PHONE, Input, PageHeader, PageState, Segmented, Select, TOUCH_TARGET, Textarea, cx } from "@/components/ui";
 import { unitLabel } from "@/lib/rentalsFormat";
 import { useIndemnityOnline } from "@/lib/useIndemnityOnline";
 import {
@@ -203,7 +204,7 @@ function MasterDataView({ p, building }: { p: Property; building?: Property }) {
                        md, so the desktop layout is unchanged. */
                     className={cx("text-accent-600 hover:underline inline-flex items-center", TOUCH_TARGET, "max-md:py-3")}
                   >
-                    Open in Google Maps ↗
+                    Open in Google Maps <Icon name="external" inline />
                   </a>
                 </dd>
               </div>
@@ -624,7 +625,7 @@ export default function RentalDetailPage() {
 
       {/* Breadcrumb — Rentals › Building › Unit (Session RS). The middle step
           only appears for a unit; for everything else the trail is what it was. */}
-      <nav className="flex items-center gap-2 text-sm text-gray-400 flex-wrap">
+      <nav className={cx("flex items-center gap-2 text-sm text-gray-400 flex-wrap", !building && "max-md:hidden")}>
         <Link to="/rentals" className="hover:text-gray-700 hover:underline">Rentals</Link>
         {building && (
           <>
@@ -638,33 +639,17 @@ export default function RentalDetailPage() {
         <span className="text-gray-700">{name}</span>
       </nav>
 
-      <Card className="p-6 space-y-5">
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
 
-        {/* Tabs (hidden while creating; flex-wrap, no overflow-x — see the
-            EmployeeDetailPage note on the 1px-scrollbar trap). */}
+        {/* Hidden while creating. */}
         {!isNew && !editing && (
-          <div className="flex flex-wrap border-b border-border gap-1 -mb-1">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={cx(
-                  "px-3.5 py-2 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors",
-                  // 38px, 4px apart — the audit's `tight` bucket, and this strip
-                  // is how you move around a property on a phone (23-D). Found
-                  // only once the sweep covered DETAIL pages, not just the
-                  // top-level routes.
-                  TOUCH_TARGET,
-                  "inline-flex items-center",
-                  tab === t.id
-                    ? "border-accent-500 text-accent-700 font-medium"
-                    : "border-transparent text-gray-500 hover:text-gray-800",
-                )}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            tabs
+            ariaLabel="Sections"
+            value={tab}
+            options={tabs.map((t) => ({ value: t.id, label: t.label }))}
+            onChange={setTab}
+          />
         )}
 
         {/* Content */}
@@ -683,7 +668,7 @@ export default function RentalDetailPage() {
                     . Address, map link, guest booklet and the electricity meter come from the
                     building unless this unit sets its own. Finances are kept per building —{" "}
                     <Link to={`/rentals/${building?.id}?tab=finance`} className="text-accent-600 hover:underline">
-                      open its Finance tab ↗
+                      open its Finance tab <Icon name="external" inline />
                     </Link>
                     , where this unit can be picked under “Booked on”.
                   </p>

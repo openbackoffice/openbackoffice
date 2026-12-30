@@ -43,6 +43,7 @@ export default function TenantBadge({
   tenantId,
   className = "",
   short = false,
+  plain = false,
 }: {
   /** Null since the 22-B feedback round: tasks and projects may belong to no
    *  single company (D138), and a row without one simply has no badge. Handled
@@ -59,6 +60,9 @@ export default function TenantBadge({
    *  which company this is; the label only has to confirm it, and the full name
    *  stays one hover away. */
   short?: boolean;
+  /** Only the short name in the company's colour, no box around it: for the
+   *  second line of a `RowText`, where it stands between other words. */
+  plain?: boolean;
 }) {
   const tenants = useTenants();
   if (tenantId === null) return null;
@@ -68,7 +72,18 @@ export default function TenantBadge({
   // default blue: grey says "no colour chosen", blue would say "this one".
   const coloured = Boolean(tenant.accent_color);
   const style = coloured ? TENANT_BADGE_STYLE : NEUTRAL_BADGE_STYLE;
-  const label = short ? shortCompanyName(tenant.display_name) : tenant.display_name;
+  const label = short || plain ? shortCompanyName(tenant.display_name) : tenant.display_name;
+  if (plain) {
+    return (
+      <span
+        data-tenant={coloured ? tenant.name : undefined}
+        title={tenant.display_name}
+        className={`whitespace-nowrap ${coloured ? "text-tenant-700" : "text-gray-600"} ${className}`}
+      >
+        {label}
+      </span>
+    );
+  }
   return (
     <span
       data-tenant={coloured ? tenant.name : undefined}

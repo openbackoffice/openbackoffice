@@ -632,7 +632,9 @@ async def _route(job: pipeline._Job, may_create_tasks: bool) -> None:
         draft.transcript = text
         await job.done(i, count=len(text.split()))
 
-    if is_question(text):
+    # LEARN-1: "remember ...", "that's wrong ...", "it's in the lease" are for the
+    # assistant, not a CRM entry. The question route answers them, in code.
+    if is_question(text) or await job.teaches(text):
         await _as_question(job)
         return
     draft.status = "drafting"

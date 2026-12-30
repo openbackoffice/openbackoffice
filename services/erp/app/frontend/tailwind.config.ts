@@ -1,4 +1,6 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+import { DESKTOP_QUERY, PHONE_QUERY } from "./src/lib/breakpoint";
 
 /* OpenBackoffice — Tailwind theme.
  *
@@ -87,6 +89,15 @@ const accent = {
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
+    /* Tailwind's own five, with one difference: `md` is not a width alone. A
+       phone on its side stays below it, see src/lib/breakpoint.ts. */
+    screens: {
+      sm: "640px",
+      md: { raw: DESKTOP_QUERY },
+      lg: "1024px",
+      xl: "1280px",
+      "2xl": "1536px",
+    },
     extend: {
       colors: {
         /* ---- Semantic surface tokens. Prefer these in new code. --------- */
@@ -220,5 +231,14 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Tailwind withdraws its `max-*` variants, all of them, as soon as one
+    // screen is more than a width. These are the ones in use, widest first as
+    // Tailwind orders them, so that the narrower one wins on an element with two.
+    plugin(({ addVariant }) => {
+      addVariant("max-xl", "@media (max-width: 1279.98px)");
+      addVariant("max-lg", "@media (max-width: 1023.98px)");
+      addVariant("max-md", `@media ${PHONE_QUERY}`);
+    }),
+  ],
 } satisfies Config;

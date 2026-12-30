@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { ChecklistAnchor, ChecklistItemKind, ChecklistTemplate, ChecklistTemplateKind, Property } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import { Badge, Button, Card, EmptyState, Input, Select } from "@/components/ui";
@@ -200,16 +201,16 @@ function TemplateEditor({ template, properties, onDone }: {
                 <span className="text-xs text-gray-400 min-w-32">{describeDue(item.anchor, item.offset_days)}</span>
               </>
             )}
-            <button
+            <button aria-label="Remove item"
               onClick={() => setItems((list) => list.filter((_, i) => i !== idx))}
               className="text-gray-400 hover:text-red-500 text-sm"
               title="Remove item"
             >
-              ✕
+              <Icon name="close" inline />
             </button>
           </div>
         ))}
-        <button onClick={addItem} className="text-sm text-accent-500 hover:underline">+ Add item</button>
+        <Button type="button" variant="ghost" size="sm" icon="plus" onClick={addItem}>Add item</Button>
       </div>
 
       <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
@@ -277,7 +278,7 @@ export default function TemplatesPage() {
             <Button onClick={seedDefaults}>Seed default template</Button>
           )}
           {editingId === null && (
-            <Button variant="primary" onClick={() => setEditingId("new")}>+ New template</Button>
+            <Button icon="plus" variant="primary" onClick={() => setEditingId("new")}>New template</Button>
           )}
         </>
       }

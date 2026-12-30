@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { WIDGET_REGISTRY } from "@/components/dashboard/registry";
 import EditableTile from "@/components/dashboard/EditableTile";
 import MenuOrderEditor from "@/components/dashboard/MenuOrderEditor";
-import { Button, Card, EmptyState, Eyebrow, PageHeader } from "@/components/ui";
+import { Button, Card, EmptyState, Eyebrow, PageHeader, SkeletonList } from "@/components/ui";
 import type { DashboardConfig, WidgetPref } from "@/lib/types";
 
 // The Dashboard (route "/", internal name Cockpit — rename was user-facing
@@ -111,7 +112,11 @@ export default function CockpitPage() {
         }
       />
 
-      {visible.length === 0 && config ? (
+      {!config ? (
+        // Said nothing until the layout had arrived; on a slow connection that
+        // is an empty page (MOB-MAIL).
+        <SkeletonList variant="card" rows={4} columns="grid-cols-1 lg:grid-cols-2" cardClassName="h-40" />
+      ) : visible.length === 0 ? (
         // This one STAYS, and it is not the header button under another name:
         // with every tile switched off the page is empty, so the only thing on
         // screen has to be the way out of that. The header trigger was a second
@@ -186,7 +191,7 @@ export default function CockpitPage() {
                     title={def.description}
                     className="flex items-center gap-2 rounded-full border border-border-strong bg-card-raised px-3 h-8 text-sm text-gray-700 hover:border-accent-500 hover:text-gray-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
                   >
-                    <span aria-hidden className="text-gray-400">+</span>
+                    <span aria-hidden className="text-gray-400"><Icon name="plus" inline /></span>
                     {def.title}
                   </button>
                 );

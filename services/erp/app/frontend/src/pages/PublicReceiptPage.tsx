@@ -1,9 +1,10 @@
+import Icon from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
-import { formatDateTime, parseApi } from "@/lib/datetime";
+import { formatDateTime, formatDate } from "@/lib/datetime";
 import type { PublicReceipt } from "@/lib/types";
-import { appLocale, businessTimeZone } from "@/lib/regional";
+import { appLocale } from "@/lib/regional";
 
 // The guest's copy of a till receipt (Session 16-B) — PUBLIC and
 // UNAUTHENTICATED. Reached by scanning the QR on the till screen, or from a link
@@ -55,7 +56,7 @@ function useReceiptTitle(receipt: PublicReceipt | null) {
       meta.push(el);
     };
     set("og:title", title);
-    set("og:description", `${money(receipt.total_amount, receipt.currency)} · ${parseApi(receipt.sold_at).toLocaleDateString(appLocale(), { timeZone: businessTimeZone() })}`);
+    set("og:description", `${money(receipt.total_amount, receipt.currency)} · ${formatDate(receipt.sold_at)}`);
     return () => {
       document.title = previous;
       meta.forEach((el) => el.remove());
@@ -126,7 +127,7 @@ export default function PublicReceiptPage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">🧾</div>
+          <Icon name="file" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">
             {state === "missing" ? "This receipt is not available" : "Something went wrong"}
           </h1>

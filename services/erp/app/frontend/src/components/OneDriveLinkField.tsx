@@ -11,6 +11,7 @@ import {
   type PickMode,
 } from "@/lib/onedrivePicker";
 import { openOneDriveDocument, OneDriveFetchError } from "@/lib/onedriveGraph";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 
 // THE shared control for every document-link field in the app (contract signed
@@ -40,11 +41,11 @@ import { useToast } from "@/components/Toast";
  *  exactly that plain link, rather than rendering a button that cannot work. */
 export function OneDriveDocumentOpener({
   url,
-  label = "Open ↗",
+  label = <>Open <Icon name="external" inline /></>,
   className = "text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40",
 }: {
   url: string;
-  label?: string;
+  label?: import("react").ReactNode;
   className?: string;
 }) {
   const toast = useToast();
@@ -271,7 +272,7 @@ export default function OneDriveLinkField({
           title="Open this document straight from OneDrive, without the OneDrive website"
           className="text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40"
         >
-          Open ↗
+          Open <Icon name="external" inline />
         </button>
       )}
     </div>

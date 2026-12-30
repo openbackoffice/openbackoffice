@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
+import Icon from "@/components/Icon";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { FieldGrid, SectionHeading } from "@/components/DetailPrimitives";
 import { useToast } from "@/components/Toast";
-import { DOC_TYPE_LABELS, fetchBlob, formatBytes, formatDate } from "@/lib/staffFormat";
+import { DOC_TYPE_LABELS, fetchBlob, formatBytes } from "@/lib/staffFormat";
 import type {
   MyDocument,
   MyEmployee,
@@ -245,7 +247,7 @@ function LeaveSection({ employeeId }: { employeeId: number }) {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-gray-900">{req.leave_type_name}</p>
                   <p className="text-xs text-gray-500">
-                    {req.start_date} to {req.end_date} · {req.workdays_count} day
+                    {formatDate(req.start_date)} to {formatDate(req.end_date)} · {req.workdays_count} day
                     {req.workdays_count === "1" ? "" : "s"}
                     {req.half_day && " (half day)"}
                   </p>
@@ -666,7 +668,7 @@ function DocumentsSection({ employeeId }: { employeeId: number }) {
               rel="noopener noreferrer"
               className="text-xs text-accent-500 hover:underline shrink-0"
             >
-              Open ↗
+              Open <Icon name="external" inline />
             </a>
           ) : (
             <button
@@ -735,7 +737,7 @@ export default function MyPage() {
       <PageHeader
         title={`${active.first_name} ${active.last_name}`}
         subtitle={`${active.position ?? "—"} · ${active.company_name}${
-          active.hire_date ? ` · joined ${active.hire_date}` : ""
+          active.hire_date ? ` · joined ${formatDate(active.hire_date)}` : ""
         }`}
         actions={
           // Two records only when the same person is employed by both

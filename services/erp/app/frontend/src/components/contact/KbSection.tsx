@@ -4,8 +4,12 @@ import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import type { KbLink, KbFileRef, KbSearchHit, KbStatus } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import Icon from "@/components/Icon";
 import KbFilePreview, { KbFileRow } from "@/components/knowledge/KbFilePreview";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Input, ScrollArea } from "@/components/ui";
+import {
+  Badge, Button, Card, CardBody, CardHeader, EmptyState, Input, REVEAL_ON_HOVER, ScrollArea,
+  TOUCH_TARGET, cx,
+} from "@/components/ui";
 
 // Shared Knowledge section for person + company detail pages.
 // targetType: "person" | "company" (kb API uses singular).
@@ -142,11 +146,11 @@ export default function KbSection({
               {mayLink && (
                 <button
                   onClick={() => removeLink(lnk.id)}
-                  className="text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                  className={cx("text-gray-400 hover:text-red-600 max-md:-my-1.5 max-md:-mr-2", TOUCH_TARGET, REVEAL_ON_HOVER)}
                   aria-label={`Unlink ${lnk.title}`}
                   title="Unlink"
                 >
-                  ✕
+                  <Icon name="close" inline />
                 </button>
               )}
             </div>

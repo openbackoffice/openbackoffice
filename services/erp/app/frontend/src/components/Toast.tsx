@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
+import Icon from "@/components/Icon";
 import { registerToastSink } from "@/lib/api";
+import { useIsMobile } from "@/lib/useIsMobile";
+import { useVisualViewport } from "@/lib/useVisualViewport";
 
 // App-wide toast notifications (MVP-spec requirement, introduced Session 4c).
 // Usage: const toast = useToast(); toast("Saved."); toast("Failed.", "error");
@@ -26,7 +29,7 @@ interface ToastItem {
 }
 
 const ToastContext = createContext<
-  ((message: string, kind?: ToastKind, action?: ToastAction) => void) | null
+  ((message: string, kind?: ToastKind, action?: ToastAction) => () => void) | null
 >(null);
 
 export function useToast() {
@@ -38,17 +41,26 @@ export function useToast() {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
+  const isMobile = useIsMobile();
+  const box = useVisualViewport(isMobile && toasts.length > 0);
+  const typing = box !== null && box.height < window.innerHeight - 150;
 
   const toast = useCallback(
     (message: string, kind: ToastKind = "success", action?: ToastAction) => {
       const id = nextId.current++;
-      setToasts((t) => [...t, { id, kind, message, action }]);
+      const dismiss = () => setToasts((t) => t.filter((x) => x.id !== id));
+      // The same sentence once. Five requests that time out together put five
+      // identical boxes over a whole phone screen.
+      setToasts((t) =>
+        !action && t.some((x) => x.message === message && x.kind === kind && !x.action)
+          ? t
+          : [...t, { id, kind, message, action }],
+      );
       // An offer you cannot read in time is not an offer: a toast carrying an
       // action stays twice as long.
-      setTimeout(
-        () => setToasts((t) => t.filter((x) => x.id !== id)),
-        action ? 9000 : 4500,
-      );
+      setTimeout(dismiss, action ? 9000 : 4500);
+      // For an offer that has stopped making sense before its time is up.
+      return dismiss;
     },
     [],
   );
@@ -65,10 +77,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm">
+      <div
+        className="fixed z-50 space-y-2 md:bottom-4 md:right-4 md:max-w-sm max-md:inset-x-2"
+        // On a phone just above the thumb, because the one thing in here that is
+        // ever pressed is "Undo". Not while the keyboard is open: the line above
+        // it is where somebody is writing.
+        style={
+          !isMobile
+            ? undefined
+            : typing
+              ? { top: (box?.top ?? 0) + 56 }
+              : { bottom: "calc(var(--bar-h, 0px) + var(--float-h, 0px) + 0.75rem)" }
+        }
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
+            role={t.kind === "error" ? "alert" : "status"}
+            // It covers a line of the page while it stands; a tap clears it.
+            onClick={isMobile ? () => setToasts((list) => list.filter((x) => x.id !== t.id)) : undefined}
             // Both fills are bright on this dark theme, so the label is
             // near-black rather than white — white on either would fall under
             // the AA floor.
@@ -76,7 +103,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               t.kind === "error" ? "bg-red-600 text-red-fg" : "bg-gray-900 text-bg"
             }`}
           >
-            <span className="flex-shrink-0">{t.kind === "error" ? "✕" : "✓"}</span>
+            <Icon name={t.kind === "error" ? "warning" : "check"} className="mt-0.5 h-4 w-4 flex-shrink-0" />
             <span>{t.message}</span>
             {t.action && (
               <button

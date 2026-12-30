@@ -545,7 +545,7 @@ export default function MailAccountsSection({ scope, tenants }: Props) {
           onSaved={() => { setAdding(false); refresh(); }}
         />
       ) : (
-        <Button onClick={() => setAdding(true)}>+ Add mailbox</Button>
+        <Button icon="plus" onClick={() => setAdding(true)}>Add mailbox</Button>
       )}
     </div>
   );

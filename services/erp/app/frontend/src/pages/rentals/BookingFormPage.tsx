@@ -8,7 +8,7 @@ import { useTenantCurrency } from "@/components/TenantBadge";
 import { EditField, SectionHeading } from "@/components/DetailPrimitives";
 import ChannelSelect from "@/components/rentals/ChannelSelect";
 import { hasPrepaidMeter } from "@/lib/rentalsFormat";
-import { Button, Card, PageHeader, Segmented, Textarea } from "@/components/ui";
+import { Button, Card, FLAT_ON_PHONE, PageHeader, Segmented, Textarea, cx } from "@/components/ui";
 
 // Manual capture — the only path to real guest details (iCal feeds carry none).
 
@@ -115,7 +115,7 @@ export default function BookingFormPage() {
         <span className="text-gray-700">New booking</span>
       </nav>
 
-      <Card className="p-6 space-y-5">
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
         <Segmented
           value={status}
           options={[

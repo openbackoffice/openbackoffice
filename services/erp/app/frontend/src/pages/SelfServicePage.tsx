@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
+import { formatTime } from "@/lib/datetime";
 import type { BalanceItem, SelfContext, SelfLeavePreview } from "@/lib/types";
+import Icon from "@/components/Icon";
 import OnboardingFlow from "@/components/selfservice/OnboardingFlow";
 
 // Public, UNAUTHENTICATED self-service page (Session 4f magic link). The
@@ -47,7 +49,7 @@ function DeadLink({ state, purpose }: { state: string; purpose: string | null })
   if (state === "used") {
     return (
       <div className="text-center space-y-3 py-6">
-        <div className="text-4xl">✓</div>
+        <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
         <h1 className="text-lg font-semibold text-gray-900">
           {(purpose && USED_TITLES[purpose]) ?? "Your form was submitted"}
         </h1>
@@ -264,10 +266,10 @@ function LeaveFlow({ token, context, onDone }: {
             <div className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 space-y-1">
               <p>This counts as <span className="font-semibold">{preview.workdays_count} working day(s)</span> (weekends and public holidays don't count).</p>
               {preview.peak_season_conflict && (
-                <p className="text-amber-700">⚠ These dates fall into a busy season — the office will look extra carefully.</p>
+                <p className="text-amber-700"><Icon name="warning" inline /> These dates fall into a busy season — the office will look extra carefully.</p>
               )}
               {preview.accrual_shortfall_days && (
-                <p className="text-amber-700">⚠ Part of this ({preview.accrual_shortfall_days} day(s)) is ahead of what you've built up so far — it can still be approved.</p>
+                <p className="text-amber-700"><Icon name="warning" inline /> Part of this ({preview.accrual_shortfall_days} day(s)) is ahead of what you've built up so far — it can still be approved.</p>
               )}
             </div>
           )
@@ -316,7 +318,7 @@ function ReviewFlow({ token, context, onDone }: {
     try {
       if (mode === "save") {
         await pub.patch(`/self/${token}/review-prep`, fields);
-        setSavedAt(new Date().toLocaleTimeString());
+        setSavedAt(formatTime(new Date().toISOString()));
       } else {
         await pub.post(`/self/${token}/review-prep/complete`, fields);
         onDone();
@@ -414,7 +416,7 @@ export default function SelfServicePage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">🔗</div>
+          <Icon name="link" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">This link is not valid</h1>
           <p className="text-sm text-gray-500">Please check you copied the whole link, or ask the office for a new one.</p>
         </div>
@@ -425,7 +427,7 @@ export default function SelfServicePage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">⚠️</div>
+          <Icon name="warning" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">Something went wrong</h1>
           <p className="text-sm text-gray-500">Please try again in a minute, or tell the office.</p>
         </div>
@@ -437,7 +439,7 @@ export default function SelfServicePage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">✓</div>
+          <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">Request sent</h1>
           <p className="text-sm text-gray-600">
             {receipt.leave_type_name}: {fmt(receipt.start_date)} – {fmt(receipt.end_date)} ({receipt.workdays_count} working day(s))
@@ -453,7 +455,7 @@ export default function SelfServicePage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">✓</div>
+          <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">Thank you!</h1>
           <p className="text-sm text-gray-500">
             Your notes are with your manager now — you'll discuss them together in the conversation.
@@ -468,7 +470,7 @@ export default function SelfServicePage() {
     return (
       <Shell>
         <div className="text-center space-y-3 py-6">
-          <div className="text-4xl">✓</div>
+          <Icon name="check" className="mx-auto h-10 w-10 text-accent-700" />
           <h1 className="text-lg font-semibold text-gray-900">Thank you!</h1>
           <p className="text-sm text-gray-500">
             Your details are with the office. They will print your forms for you to sign
@@ -500,7 +502,7 @@ export default function SelfServicePage() {
   return (
     <Shell>
       <div>
-        <h1 className="text-lg font-semibold text-gray-900">Hi {context.employee_first_name} 👋</h1>
+        <h1 className="text-lg font-semibold text-gray-900">Hi {context.employee_first_name}</h1>
         <p className="text-xs text-gray-400 mt-0.5">
           {context.company_name} · {(context.purpose && FLOW_TITLES[context.purpose]) ?? "Form"} ·
           link valid until {fmt(context.expires_at)}

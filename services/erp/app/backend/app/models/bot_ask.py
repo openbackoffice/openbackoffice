@@ -11,7 +11,8 @@ and by the operator's choice (2026-11-25) a trace without data:
   kept 90 days  question, plan, steps (labels, counts, durations), models,
                 token counts, status, the ids of the sources an answer cited
   kept 30 min   the answer text, so a follow-up ("and last week?") can be read
-                against it; then blanked by `bot_assistant.purge`
+                against it; then blanked by `bot_assistant.purge`, and with it
+                a list of places to choose from (`pending`, LEARN-1)
 
 Nothing the ERP holds is copied here: no mail text, no invoice line, no note.
 A trace says that "invoice 12 and mail 340 were used", never what they said.
@@ -48,6 +49,14 @@ class BotAsk(SQLModel, table=True):
     #: Ids of the evidence the answer cited ("invoice:12"), never their content.
     sources: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     answer: Optional[str] = None
+    #: "question", or "teach" for a message that taught something (LEARN-1); its
+    #: text is not kept in the trace (`teaching.TAUGHT_QUESTION`).
+    kind: str = Field(default="question", max_length=10)
+    #: Why this question is on the list of knowledge gaps: "not_found" (searched,
+    #: nothing answered it) or "wrong" (the user said so). None: not on it.
+    gap: Optional[str] = Field(default=None, max_length=12)
+    #: Places to choose from ("which one? 1, 2, 3"). Blanked with the answer.
+    pending: Optional[dict] = Field(default=None, sa_column=Column(JSON, nullable=True))
     #: A sentence for the user when status is failed; never a stack trace.
     error: Optional[str] = Field(default=None, max_length=500)
     created_at: datetime = Field(default_factory=datetime.utcnow, index=True)

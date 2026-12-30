@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import Icon from "@/components/Icon";
 import OneDriveLinkField from "@/components/OneDriveLinkField";
 import { Button, Card, CardBody, CardHeader } from "@/components/ui";
 
@@ -164,7 +165,7 @@ export default function FolderLinkCard({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-sm text-accent-500 hover:underline break-all"
           >
-            📁 Open folder in OneDrive
+            <Icon name="folder" inline /> Open folder in OneDrive
           </a>
         ) : (
           <p className="text-sm text-gray-400">

@@ -21,9 +21,10 @@ import {
   transitionLabel,
   formatMoney,
   formatDate,
-  openInvoicePdf,
   downloadInvoicePdf,
 } from "@/lib/invoiceFormat";
+import Icon from "@/components/Icon";
+import { useOpenInvoicePdf } from "@/components/finance/useOpenInvoicePdf";
 import { formatDateTime } from "@/lib/datetime";
 import { textToEditorHtml } from "@/lib/mailFormat";
 import AddressField from "@/components/mail/AddressField";
@@ -612,6 +613,7 @@ export default function InvoiceDetailPage() {
   const [searchParams] = useSearchParams();
 
   const [editing, setEditing] = useState(isNew);
+  const openPdf = useOpenInvoicePdf();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -955,7 +957,7 @@ export default function InvoiceDetailPage() {
       <span className="inline-flex items-center gap-1.5 flex-wrap">
         <Badge tone="info">Outgoing</Badge>
         <span>
-          {shortCompanyName(ourName)} <span aria-hidden>→</span>{" "}
+          {shortCompanyName(ourName)} →{" "}
           <span className="sr-only">to</span>
           {inv.recipient_name || "no recipient yet"}
         </span>
@@ -988,7 +990,7 @@ export default function InvoiceDetailPage() {
               {canEdit && (
                 <Button onClick={startEdit}>{isCorrection ? "Correct" : "Edit"}</Button>
               )}
-              <Button onClick={() => openInvoicePdf(inv.id)}>View PDF</Button>
+              <Button onClick={() => openPdf(inv.id)}>View PDF</Button>
               <PrintPdfButton url={`/invoices/${inv.id}/pdf`} label="Print" size="md" />
               <Button onClick={() => downloadPdf(inv.id, inv.invoice_number)}>Download PDF</Button>
               {primary && (
@@ -1014,7 +1016,7 @@ export default function InvoiceDetailPage() {
               each with a reminder to send it
             </p>
             <Button size="sm" variant="ghost" onClick={() => setRecurringResult(null)} aria-label="Dismiss">
-              ✕
+              <Icon name="close" inline />
             </Button>
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -1034,7 +1036,7 @@ export default function InvoiceDetailPage() {
             {sentNotice.contact_linked ? `, and filed on ${inv.recipient_name}'s contact page` : ""}.
           </p>
           <Button size="sm" variant="ghost" onClick={() => setSentNotice(null)} aria-label="Dismiss">
-            ✕
+            <Icon name="close" inline />
           </Button>
         </div>
       )}
@@ -1158,7 +1160,7 @@ export default function InvoiceDetailPage() {
                     aria-label="Remove line"
                     className="flex-shrink-0"
                   >
-                    ✕
+                    <Icon name="close" inline />
                   </Button>
                 </div>
               ))}
@@ -1369,7 +1371,7 @@ export default function InvoiceDetailPage() {
 
 function Breadcrumb({ current }: { current: string }) {
   return (
-    <nav className="flex items-center gap-2 text-sm text-gray-400">
+    <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
       <Link to="/finance" className="hover:text-gray-700 hover:underline">Finance</Link>
       <span aria-hidden>/</span>
       <span className="text-gray-700">{current}</span>

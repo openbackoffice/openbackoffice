@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { PropertyFile, PropertyLink } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import OneDriveLinkField from "@/components/OneDriveLinkField";
 import { Button, EmptyState, Eyebrow, FilePicker, Input } from "@/components/ui";
@@ -75,14 +76,14 @@ function OneDriveLinksSection({ propertyId }: { propertyId: number }) {
                 title={l.url}
                 className="text-sm text-accent-600 hover:underline truncate"
               >
-                📁 {l.label} ↗
+                <Icon name="folder" inline /> {l.label} <Icon name="external" inline />
               </a>
-              <button
+              <button aria-label="Remove link"
                 onClick={() => remove(l)}
                 className="text-gray-400 hover:text-red-500 text-sm ml-auto flex-shrink-0"
                 title="Remove link"
               >
-                ✕
+                <Icon name="close" inline />
               </button>
             </div>
           ))}
@@ -217,8 +218,8 @@ export default function FilesTab({ propertyId }: { propertyId: number }) {
               <span className="text-xs text-gray-400 ml-auto flex-shrink-0">
                 {formatBytes(f.size_bytes)} · {formatDate(f.uploaded_at)}
               </span>
-              <button onClick={() => remove(f)} className="text-gray-400 hover:text-red-500 text-sm" title="Delete plan">
-                ✕
+              <button aria-label="Delete plan" onClick={() => remove(f)} className="text-gray-400 hover:text-red-500 text-sm" title="Delete plan">
+                <Icon name="close" inline />
               </button>
             </div>
           ))}

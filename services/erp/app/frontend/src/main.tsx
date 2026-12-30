@@ -1,9 +1,11 @@
+import { isAuthResponse } from "@/lib/authResponse"; // first: it reads the address
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import { api } from "@/lib/api";
+import { preloadPage, reloadAfterUpdate } from "@/lib/pages";
 import { setRegional } from "@/lib/regional";
 import type { InstanceBranding } from "@/lib/types";
 import { BRANDING_QUERY_KEY } from "@/lib/useInstanceBranding";
@@ -32,8 +34,8 @@ import "./index.css";
  *      window gets a dead end instead of a sign-in.
  *
  * The race it guarded against is closed elsewhere and better:
- * `onedrivePicker.ts` snapshots `window.location.hash` synchronously at module
- * evaluation and hands that snapshot to `handleRedirectPromise`, so no router
+ * `lib/authResponse.ts` snapshots `window.location.hash` before anything else
+ * runs and `onedrivePicker.ts` hands that snapshot to `handleRedirectPromise`, so no router
  * navigation can take the response away. Booting normally is therefore not just
  * safe but the CORRECT thing to do in every window: MSAL consumes the response
  * and caches the account in localStorage, which is shared across windows of the
@@ -61,11 +63,23 @@ const queryClient = new QueryClient({
  *
  * A failed request does not block the app: it starts on the neutral fallback
  * (UTC, EUR, en-GB) — the same answer an installation that never chose gets. */
+reloadAfterUpdate();
+// Back from Microsoft: the code that takes the answer comes with the screen that
+// needs it, and that may not be the one we return to.
+if (isAuthResponse) void import("@/lib/onedrivePicker");
+preloadPage(window.location.pathname);
+
 async function boot() {
   try {
     const { data } = await api.get<InstanceBranding>("/branding", { timeout: 5000 });
     setRegional({ timeZone: data.time_zone, currency: data.currency, locale: data.locale });
     queryClient.setQueryData(BRANDING_QUERY_KEY, data);
+    const name = data.name?.trim();
+    if (name) {
+      document.title = name;
+      // What the symbol on a phone's home screen is called.
+      document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')!.content = name;
+    }
   } catch {
     setRegional(null);
   }

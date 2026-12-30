@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { HALF_DAYS_PER_WEEK, layoutSpans, type PlacedSpan, type SpanInput } from "@/lib/calendarSpans";
-import { fromISO, isNeighbourDay, toISO, type MonthWindow } from "@/lib/monthWindow";
+import { dayNumber, fromISO, isNeighbourDay, toISO, type MonthWindow } from "@/lib/monthWindow";
+import Icon from "@/components/Icon";
 import { Modal, cx } from "@/components/ui";
 import { appLocale } from "@/lib/regional";
 
@@ -68,9 +69,9 @@ function BarBody({ span, narrow }: { span: PlacedSpan<MonthBar>; narrow: boolean
   const text = narrow ? (bar.shortLabel ?? bar.label) : bar.label;
   return (
     <>
-      {span.continuesLeft && <span aria-hidden className="mr-0.5">‹</span>}
+      {span.continuesLeft && <span aria-hidden className="mr-0.5"><Icon name="back" inline /></span>}
       {text}
-      {span.continuesRight && <span aria-hidden className="ml-0.5">›</span>}
+      {span.continuesRight && <span aria-hidden className="ml-0.5"><Icon name="next" inline /></span>}
     </>
   );
 }
@@ -194,7 +195,7 @@ export function MonthGrid({
                           !isToday && (isNeighbourDay(win, day) ? "text-gray-400" : "text-gray-500"),
                         )}
                       >
-                        {day.getDate()}
+                        {dayNumber(win, day, appLocale())}
                       </span>
                     </div>
                   );

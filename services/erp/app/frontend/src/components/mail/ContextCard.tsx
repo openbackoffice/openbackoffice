@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import type { InboxResponse, KbSearchHit } from "@/lib/types";
 import { senderLabel } from "@/lib/mailFormat";
 import { contextCount, type DraftContext } from "@/components/mail/useMailDraft";
-import { Button, Card, Input, Textarea, cx } from "@/components/ui";
+import Icon from "@/components/Icon";
+import { Button, Input, Segmented, Textarea } from "@/components/ui";
 
 // Context loader (D28): three manual sources — KB search + checkbox, pasted
 // free text, other mails as reference. Every chip can be flagged as a STYLE
@@ -23,14 +24,37 @@ type SourceTab = "kb" | "paste" | "mails";
 function StyleToggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onToggle}
       title={active ? "Used as style reference (tone, not facts)" : "Mark as style reference; the AI imitates its tone"}
       className={`text-xs px-1.5 py-0.5 rounded border ${
-        active ? "bg-violet-50 border-violet-300 text-violet-700" : "border-gray-200 text-gray-400 hover:text-gray-600"
+        active ? "bg-violet-50 border-violet-300 text-violet-700" : "border-border text-gray-500 hover:text-gray-900"
       }`}
     >
-      🖋 style
+      Style
     </button>
+  );
+}
+
+/** One thing the AI gets to read, with a way to take it back out. */
+function Source({ kind, label, title, onRemove, children }: {
+  kind: string; label: string; title?: string; onRemove: () => void; children?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2 py-1 text-xs">
+      <span className="text-gray-500">{kind}</span>
+      <span className="min-w-0 flex-1 truncate text-gray-800" title={title}>{label}</span>
+      {children}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label}`}
+        className="flex h-6 w-6 items-center justify-center text-gray-400 hover:text-red-600"
+      >
+        <Icon name="close" className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }
 
@@ -93,33 +117,35 @@ export default function ContextCard({ context, onChange, currentMailId }: Props)
   }
 
   return (
-    <Card className="p-4 space-y-2.5 flex flex-col min-h-0">
+    <section aria-label="Context" className="flex min-h-0 flex-col space-y-2.5">
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold text-gray-900">Context</h3>
+        <h3 className="text-sm font-medium text-gray-900">What the AI should know</h3>
         {count > 0 && (
-          <button
-            onClick={() => onChange({ kb: [], snippets: [], mails: [] })}
-            className="text-xs text-gray-400 hover:text-red-600 ml-auto"
-          >
+          <Button size="sm" variant="ghost" className="-my-1 ml-auto" onClick={() => onChange({ kb: [], snippets: [], mails: [] })}>
             Clear all
-          </button>
+          </Button>
         )}
       </div>
 
-      {/* Selected chips */}
       {count > 0 && (
-        <div className="space-y-1">
+        <div className="divide-y divide-border">
           {context.kb.map((k) => (
-            <div key={k.path} className="flex items-center gap-1.5 text-xs bg-gray-50 border border-gray-200 rounded px-2 py-1">
-              <span className="text-gray-400">KB</span>
-              <span className="truncate flex-1" title={k.path}>{k.title}</span>
-              <button onClick={() => onChange({ ...context, kb: context.kb.filter((x) => x.path !== k.path) })} className="text-gray-400 hover:text-red-600">✕</button>
-            </div>
+            <Source
+              key={k.path}
+              kind="Knowledge"
+              label={k.title}
+              title={k.path}
+              onRemove={() => onChange({ ...context, kb: context.kb.filter((x) => x.path !== k.path) })}
+            />
           ))}
           {context.snippets.map((s, i) => (
-            <div key={i} className="flex items-center gap-1.5 text-xs bg-gray-50 border border-gray-200 rounded px-2 py-1">
-              <span className="text-gray-400">TXT</span>
-              <span className="truncate flex-1" title={s.text.slice(0, 200)}>{s.label}</span>
+            <Source
+              key={i}
+              kind="Text"
+              label={s.label}
+              title={s.text.slice(0, 200)}
+              onRemove={() => onChange({ ...context, snippets: context.snippets.filter((_, j) => j !== i) })}
+            >
               <StyleToggle
                 active={s.is_style_sample}
                 onToggle={() => onChange({
@@ -127,13 +153,15 @@ export default function ContextCard({ context, onChange, currentMailId }: Props)
                   snippets: context.snippets.map((x, j) => j === i ? { ...x, is_style_sample: !x.is_style_sample } : x),
                 })}
               />
-              <button onClick={() => onChange({ ...context, snippets: context.snippets.filter((_, j) => j !== i) })} className="text-gray-400 hover:text-red-600">✕</button>
-            </div>
+            </Source>
           ))}
           {context.mails.map((m) => (
-            <div key={m.mail_id} className="flex items-center gap-1.5 text-xs bg-gray-50 border border-gray-200 rounded px-2 py-1">
-              <span className="text-gray-400">✉</span>
-              <span className="truncate flex-1">{m.label}</span>
+            <Source
+              key={m.mail_id}
+              kind="Mail"
+              label={m.label}
+              onRemove={() => onChange({ ...context, mails: context.mails.filter((x) => x.mail_id !== m.mail_id) })}
+            >
               <StyleToggle
                 active={m.is_style_sample}
                 onToggle={() => onChange({
@@ -141,36 +169,22 @@ export default function ContextCard({ context, onChange, currentMailId }: Props)
                   mails: context.mails.map((x) => x.mail_id === m.mail_id ? { ...x, is_style_sample: !x.is_style_sample } : x),
                 })}
               />
-              <button onClick={() => onChange({ ...context, mails: context.mails.filter((x) => x.mail_id !== m.mail_id) })} className="text-gray-400 hover:text-red-600">✕</button>
-            </div>
+            </Source>
           ))}
         </div>
       )}
 
-      {/* Source tabs */}
-      <div className="flex gap-1">
-        {(
-          [
-            ...(showKb ? ([["kb", "Knowledge"]] as [SourceTab, string][]) : []),
-            ["paste", "Paste text"],
-            ["mails", "Other mails"],
-          ] as [SourceTab, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={cx(
-              "inline-flex items-center h-7 px-2.5 rounded-full border text-xs font-medium",
-              "transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
-              tab === key
-                ? "bg-accent-fill text-accent-fg border-accent-500"
-                : "bg-card-raised text-gray-500 border-border hover:text-gray-900",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        size="sm"
+        ariaLabel="Add from"
+        value={tab}
+        onChange={setTab}
+        options={[
+          ...(showKb ? [{ value: "kb" as const, label: "Knowledge" }] : []),
+          { value: "paste" as const, label: "Text" },
+          { value: "mails" as const, label: "Mails" },
+        ]}
+      />
 
       <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5">
         {tab === "kb" && (
@@ -260,6 +274,6 @@ export default function ContextCard({ context, onChange, currentMailId }: Props)
           </>
         )}
       </div>
-    </Card>
+    </section>
   );
 }

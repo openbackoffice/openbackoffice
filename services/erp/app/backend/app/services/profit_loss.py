@@ -541,6 +541,11 @@ async def _wage_lines(
                 # The next version takes over on its first day.
                 takeover = chain[i + 1].start_date - timedelta(days=1)
                 end = min(end, takeover) if end else takeover
+                if emp.employment_end_date:
+                    end = min(end, emp.employment_end_date)
+            elif emp.employment_end_date:
+                # Paid until the recorded end, whatever the last version says.
+                end = emp.employment_end_date
             elif end is None and not emp.is_active:
                 # Left, and nobody wrote down when. Any month we pick would be
                 # an invention, so the last contract stays out and is named.
@@ -564,7 +569,11 @@ async def _wage_lines(
                     reference="Contract wage", source="employee", source_id=emp.id,
                 ))
         starts_later = bool(chain) and chain[0].start_date > horizon
-        if emp.is_active and year == today.year and not _q(months[last_month - 1]) and not starts_later:
+        ended = emp.employment_end_date is not None and emp.employment_end_date < date(year, last_month, 1)
+        if (
+            emp.is_active and year == today.year and not _q(months[last_month - 1])
+            and not starts_later and not ended
+        ):
             no_wage += 1
 
     notes = []
@@ -585,7 +594,7 @@ async def _wage_lines(
     if no_end:
         notes.append(Note(
             "wages_without_end",
-            f"{no_end} former {_people(no_end)} no end date on the contract, "
+            f"{no_end} former {_people(no_end)} no end of employment on file, "
             "so their last wages are missing.",
             link=link,
         ))

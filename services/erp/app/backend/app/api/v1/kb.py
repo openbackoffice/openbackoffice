@@ -73,6 +73,14 @@ async def sync_topic_overrides(session: AsyncSession) -> None:
     knowledge_service.apply_overrides({r.kb_path: r.topic for r in rows.all()})
 
 
+class PassageOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str
+    title: str
+    text: str
+    score: float
+
+
 class KbLinkCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     target_type: Literal["person", "company"]
@@ -212,6 +220,27 @@ async def search_kb(
         allowed_tenants=allowed,
         active_tenant=active,
     )
+
+
+@router.get("/passages", response_model=list[PassageOut])
+async def kb_passages(
+    q: str = Query(min_length=1, max_length=500, description="the words that pick the documents"),
+    about: str = Query(default="", max_length=1000, description="the whole question, to pick the passage"),
+    path: Optional[str] = Query(default=None, description="only this file"),
+    user: User = Depends(current_user),
+    perms: Permissions = Depends(user_permissions),
+    session: AsyncSession = Depends(get_session),
+):
+    """The passages that answer a question, by relevance (LEARN-1). For the
+    assistant, which reads instead of opening a file; people have /search."""
+    allowed, active = await tenant_context(session, user, perms)
+    try:
+        found = await run_in_threadpool(
+            knowledge_service.passages, q, about, path=path, allowed_tenants=allowed, active_tenant=active,
+        )
+    except FileNotFoundError:
+        raise HTTPException(404, "KB file not found")
+    return [PassageOut(path=p.path, title=p.title, text=p.text, score=p.score) for p in found]
 
 
 @router.get("/files", response_model=list[FileRef])

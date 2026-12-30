@@ -1,5 +1,4 @@
 import ModuleNav from "@/components/ModuleNav";
-import ActiveCompanySwitcher from "@/components/ActiveCompanySwitcher";
 
 /** Sub-navigation inside the Marketing module (the operator’s feedback round, SO-1:
  *  "Content soll ein Punkt innerhalb von marketing werden, nicht ein separates
@@ -16,8 +15,11 @@ import ActiveCompanySwitcher from "@/components/ActiveCompanySwitcher";
  *  are LINKS, so `/marketing/content` is a real URL you can bookmark, send or
  *  land on directly. The filters live in the query string for the same reason.
  *
- *  THE COMPANY SWITCHER, AND WHY IT IS HERE RATHER THAN AN AUTOMATIC SWITCH
- *  -----------------------------------------------------------------------
+ *  THE COMPANY SWITCHER, AND WHY IT IS THERE RATHER THAN AN AUTOMATIC SWITCH
+ *  ------------------------------------------------------------------------
+ *  Every page of the module passes `ActiveCompanySwitcher` as the `scope` of its
+ *  `PageHeader`, beside the title.
+ *
  *  ⚠️ **Because a hand-written post kept landing under the wrong company, and
  *  nothing on this screen said which one was active.** Measured on production
  *  after the first two ERP posts (2026-08-23): the whole catalogue — 9 `bot`
@@ -69,12 +71,5 @@ export default function MarketingNav() {
     { to: "/marketing/content", label: "Content" },
   ];
 
-  // Same row shape as StaffNav and PosNav, fixed height on both sides so the
-  // sub-menu does not jump between pages (the bug 14-C measured away).
-  return (
-    <div className="flex items-center justify-between flex-wrap gap-3">
-      <ModuleNav ariaLabel="Marketing sections" links={links} />
-      <ActiveCompanySwitcher />
-    </div>
-  );
+  return <ModuleNav ariaLabel="Marketing sections" links={links} />;
 }

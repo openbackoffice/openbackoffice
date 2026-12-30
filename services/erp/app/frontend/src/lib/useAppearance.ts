@@ -53,8 +53,10 @@ export const APPEARANCE_DEFAULTS: { theme: Theme; text_scale: TextScale } = {
 
 const CACHE_KEY = "bf2.appearance";
 
-/** The colour the browser paints around the app (address bar, overscroll). */
-const SHELL_COLOR: Record<Theme, string> = { dark: "#16181d", light: "#e9edf2" };
+/** The colour the browser paints around the app (address bar, overscroll), and
+ *  the strip with the clock once it is on a home screen. The page's own surface
+ *  (`--surface`), so that no seam shows above the header. */
+const SHELL_COLOR: Record<Theme, string> = { dark: "#1b1e24", light: "#f2f5f8" };
 
 export function applyAppearance(theme: Theme, textScale: number): void {
   const root = document.documentElement;

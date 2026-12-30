@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Employee, LeaveBalance, LeaveRequest, LeaveType, PeakSeason } from "@/lib/types";
-import { Button, Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
+import Icon from "@/components/Icon";
+import { Button, Card, FLAT_ON_PHONE, Field, Input, PageHeader, Select, Textarea, cx } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { formatDate } from "@/lib/staffFormat";
 import OneDriveLinkField from "@/components/OneDriveLinkField";
@@ -174,7 +175,7 @@ export default function LeaveRequestFormPage() {
       <PageHeader title={`New leave request, ${name}`} />
 
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm text-gray-400">
+      <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
         <Link to="/staff" className="hover:text-gray-700 hover:underline">Staff</Link>
         <span>/</span>
         <Link to={`/staff/${employeeId}?tab=leave`} className="hover:text-gray-700 hover:underline">{name}</Link>
@@ -182,7 +183,7 @@ export default function LeaveRequestFormPage() {
         <span className="text-gray-700">New leave request</span>
       </nav>
 
-      <Card className="p-6 space-y-5">
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Leave type *" className="col-span-2">
             <Select
@@ -286,13 +287,13 @@ export default function LeaveRequestFormPage() {
         {/* Warnings */}
         {peakHit && (
           <p className="text-xs text-orange-800 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2">
-            ⚠ This range falls into the peak season “{peakHit.name_display}”; it can still be submitted and approved
+            <Icon name="warning" inline /> This range falls into the peak season “{peakHit.name_display}”; it can still be submitted and approved
             case-by-case, but it will carry a peak-season flag.
           </p>
         )}
         {overlaps.length > 0 && (
           <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-1">
-            <p>⚠ Overlaps an existing request; submitting will be blocked:</p>
+            <p><Icon name="warning" inline /> Overlaps an existing request; submitting will be blocked:</p>
             {overlaps.map((r) => (
               <p key={r.id}>· {r.leave_type_name}, {formatDate(r.start_date)} → {formatDate(r.end_date)} ({r.status})</p>
             ))}

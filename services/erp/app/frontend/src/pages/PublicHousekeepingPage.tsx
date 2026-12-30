@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
@@ -245,7 +246,7 @@ export default function PublicHousekeepingPage() {
                         (item.done ? "bg-accent-fill border-accent-fill text-accent-fg" : "border-border-strong")
                       }
                     >
-                      {item.done ? "✓" : ""}
+                      {item.done ? <Icon name="check" inline /> : ""}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={"block text-base " + (item.done ? "text-gray-500 line-through" : "text-gray-900")}>

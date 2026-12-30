@@ -1,7 +1,4 @@
 import DOMPurify from "dompurify";
-import { api } from "@/lib/api";
-import type { MailAttachment } from "@/lib/types";
-import { isInlineReferenced } from "@/lib/mailFormat";
 
 // SECURITY (S7 handoff #1): body_html of foreign mails is NEVER rendered raw.
 // DOMPurify strips scripts/handlers/dangerous URIs; on top of that every link
@@ -22,6 +19,11 @@ import { isInlineReferenced } from "@/lib/mailFormat";
 // and business mail almost never colours text on purpose.
 const COLOUR_DECL = /(^|;)\s*(color|background-color|background)\s*:[^;]*/gi;
 
+// The same declarations inside a `<style>` block. Missing until MOB-MAIL: the
+// inline half was stripped while `h1 { color: black }` from the same mail stayed
+// and painted black headings on the dark card.
+const COLOUR_RULE = /([;{\s])(color|background-color|background)\s*:[^;}]*/gi;
+
 function stripColours(style: string): string {
   return style.replace(COLOUR_DECL, "$1").replace(/^;+|;+$/g, "").trim();
 }
@@ -30,6 +32,9 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   if (node.tagName === "A") {
     node.setAttribute("target", "_blank");
     node.setAttribute("rel", "noopener noreferrer");
+  }
+  if (node.tagName === "STYLE") {
+    node.textContent = (node.textContent ?? "").replace(COLOUR_RULE, "$1");
   }
   const style = node.getAttribute?.("style");
   if (style) {
@@ -44,33 +49,6 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 
 export function sanitizeMailHtml(html: string): string {
   // cid: is in DOMPurify's default URI allowlist, so inline-image references
-  // survive sanitization and get resolved to blob URLs afterwards.
+  // survive sanitization; `MailHtml` resolves them to blob URLs afterwards.
   return DOMPurify.sanitize(html, { FORBID_TAGS: ["form", "input", "button", "iframe"] });
-}
-
-/**
- * Resolve `cid:<content_id>` references in ALREADY-SANITIZED html to blob
- * URLs fetched through the authenticated attachment endpoint (an <img src>
- * cannot carry the JWT). Replacing after sanitization is safe — only exact
- * cid tokens are swapped for URLs we created ourselves.
- * Returns the html plus the object URLs to revoke on unmount.
- */
-export async function resolveInlineImages(
-  sanitizedHtml: string,
-  attachments: MailAttachment[],
-): Promise<{ html: string; objectUrls: string[] }> {
-  const inline = attachments.filter((a) => isInlineReferenced(a, sanitizedHtml));
-  const objectUrls: string[] = [];
-  let html = sanitizedHtml;
-  for (const att of inline) {
-    try {
-      const { data } = await api.get(`/mail/attachments/${att.id}/download`, { responseType: "blob" });
-      const url = URL.createObjectURL(data);
-      objectUrls.push(url);
-      html = html.split(`cid:${att.content_id}`).join(url);
-    } catch {
-      // Image stays broken — better than blocking the whole mail body.
-    }
-  }
-  return { html, objectUrls };
 }

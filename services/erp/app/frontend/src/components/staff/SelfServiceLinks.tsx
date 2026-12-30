@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { StaffAccessTokenCreated, StaffAccessTokenInfo, TokenPurpose } from "@/lib/types";
+import Icon from "@/components/Icon";
 import { Badge, Button, Select } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { formatDate } from "@/lib/staffFormat";
@@ -124,8 +125,8 @@ export default function SelfServiceLinks({ employeeId, purpose, reviewId, disabl
         className="w-full flex items-center justify-between text-left"
         aria-expanded={expanded}
       >
-        <span className="text-xs font-medium text-gray-600">🔗 {label}</span>
-        <span className="text-gray-400 text-xs">{expanded ? "▲" : "▼"}</span>
+        <span className="text-xs font-medium text-gray-600"><Icon name="link" inline /> {label}</span>
+        <span className="text-gray-400 text-xs">{expanded ? <Icon name="up" inline /> : <Icon name="down" inline />}</span>
       </button>
 
       {expanded && (

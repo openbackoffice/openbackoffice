@@ -1,3 +1,4 @@
+import Icon from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { ChannelResource } from "@/lib/types";
@@ -114,7 +115,7 @@ export default function PostImages({
             aria-label="Close"
             className="absolute top-4 right-4 w-11 h-11 rounded-lg bg-card text-gray-700 hover:text-gray-900"
           >
-            ✕
+            <Icon name="close" inline />
           </button>
         </div>
       )}

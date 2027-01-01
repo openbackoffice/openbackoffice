@@ -184,7 +184,7 @@ export default function IndemnityReviewPage() {
                       {s.adults != null && <> · {s.adults} adult(s)</>}
                       {s.children ? <> · {s.children} child(ren)</> : null}
                     </p>
-                    <p className="text-xs text-gray-400 mt-0.5">
+                    <p className="text-xs text-gray-400 mt-0.5 break-words">
                       {s.guest_email ?? "no email"}{s.guest_phone && <> · {s.guest_phone}</>}
                       {s.submitted_at && <> · submitted {formatDateTime(s.submitted_at)}</>}
                       {s.text_version && <> · text {s.text_version}{s.text_language && ` (${s.text_language.toUpperCase()})`}</>}

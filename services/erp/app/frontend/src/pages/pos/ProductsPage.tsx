@@ -450,7 +450,8 @@ export default function ProductsPage() {
                       <img src={p.image_url} alt="" className="w-9 h-9 rounded object-cover flex-shrink-0" />
                     )}
                     <RowText
-                      title={p.name}
+                      // "Castle Lager 340ml" and "… 440ml" differ at the end.
+                      title={<span className="line-clamp-2 whitespace-normal">{p.name}</span>}
                       aside={formatMoney(p.price, currencyOf(p.tenant_id))}
                       sub={[p.category, !p.active && "Inactive"].filter(Boolean).join(" · ")}
                       subAside={tenantParam === "all" ? <TenantBadge tenantId={p.tenant_id} short /> : undefined}

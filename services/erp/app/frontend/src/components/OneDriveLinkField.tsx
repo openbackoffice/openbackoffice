@@ -13,6 +13,7 @@ import {
 import { openOneDriveDocument, OneDriveFetchError } from "@/lib/onedriveGraph";
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
+import { Input, TOUCH_TARGET, cx } from "@/components/ui";
 
 // THE shared control for every document-link field in the app (contract signed
 // copy, review, POWC, leave request, incoming invoices, CRM notes …). the operator’s
@@ -238,12 +239,13 @@ export default function OneDriveLinkField({
     // "Connect OneDrive" button, 360px of min-content that gets 231 on a phone.
     // Nothing here can be dropped, so the button drops under the field instead.
     <div className={`flex gap-2 items-center flex-wrap min-w-0 ${className}`}>
-      <input
+      <Input
         type="text"
-        // `min-w-0` on top of `flex-1`: a flex child defaults to
-        // `min-width: auto`, so the field refused to go below the width of the
-        // placeholder and pushed the button off instead of wrapping.
-        className="flex-1 min-w-0 border border-gray-300 rounded-lg px-2 py-1 text-xs"
+        dense
+        fluid
+        // A width to start from, or the button never drops: with `flex-1` the
+        // field gave way to it instead.
+        className="grow basis-40"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -256,7 +258,7 @@ export default function OneDriveLinkField({
           title={connected
             ? "Choose a file from the shared OneDrive workspace"
             : "Sign in to OneDrive once, then pick files"}
-          className="text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40"
+          className={cx("text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40", TOUCH_TARGET)}
         >
           {busy ? "Opening…" : connected ? "Pick from OneDrive" : "Connect OneDrive"}
         </button>
@@ -270,7 +272,7 @@ export default function OneDriveLinkField({
           onClick={openDocument}
           disabled={busy}
           title="Open this document straight from OneDrive, without the OneDrive website"
-          className="text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40"
+          className={cx("text-xs text-accent-500 hover:underline whitespace-nowrap disabled:opacity-40", TOUCH_TARGET)}
         >
           Open <Icon name="external" inline />
         </button>

@@ -47,6 +47,7 @@ import {
   TOUCH_TARGET,
   Textarea,
   cx,
+  TOUCH_HIT,
 } from "@/components/ui";
 
 /** The composer — where a post is written and given a time (Session SO-2 Teil A).
@@ -868,7 +869,7 @@ export default function ComposePage() {
                                       aria-label={`Remove #${tag.tag} from the approved list`}
                                       onClick={() => removeTag.mutate(tag.id)}
                                       disabled={removeTag.isPending}
-                                      className="ml-0.5 rounded px-1 text-xs text-gray-400 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                                      className={cx("ml-0.5 rounded px-1 text-xs text-gray-400 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-accent-500", TOUCH_HIT)}
                                     >
                                       <Icon name="close" inline />
                                     </button>

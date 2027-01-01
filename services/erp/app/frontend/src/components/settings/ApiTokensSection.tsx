@@ -4,7 +4,7 @@ import axios from "axios";
 import { api } from "@/lib/api";
 import { formatDateTime, formatDate } from "@/lib/datetime";
 import type { ApiTokenCreated, ApiTokenRow, UserAdmin } from "@/lib/types";
-import { Badge, Button, EmptyState, Field, Input, Select } from "@/components/ui";
+import { Badge, Button, EmptyState, Field, Input, Select, ROW_LEAD } from "@/components/ui";
 import { SCOPES, scopeBadge } from "@/lib/tokenScopes";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 
@@ -196,9 +196,9 @@ export default function ApiTokensSection() {
             {tokens.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center justify-between gap-3 py-2 border-b border-border last:border-0"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 border-b border-border last:border-0"
               >
-                <div className="min-w-0">
+                <div className={ROW_LEAD}>
                   <p
                     className={`text-sm truncate ${
                       t.state === "revoked" ? "text-gray-400 line-through" : "text-gray-900"
@@ -211,7 +211,7 @@ export default function ApiTokensSection() {
                     {t.last_used_at ? `last used ${formatDateTime(t.last_used_at)}` : "never used"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   {/* The scope is the one thing about an existing token that
                       decides what it can do, so the list states it rather than
                       assuming every token is the old kind.

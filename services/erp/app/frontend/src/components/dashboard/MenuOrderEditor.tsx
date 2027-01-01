@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
-import { Button, Card, Eyebrow } from "@/components/ui";
+import { Button, Card, Eyebrow, TOUCH_HIT, cx, FLAT_ON_PHONE } from "@/components/ui";
 import { MODULE_ICONS } from "@/components/NavIcons";
 import { useToast } from "@/components/Toast";
 import { canHide, useNav } from "@/lib/nav";
@@ -95,7 +95,7 @@ export default function MenuOrderEditor() {
   }
 
   return (
-    <Card className="p-4 space-y-3">
+    <Card className={cx("p-4 space-y-3", FLAT_ON_PHONE)}>
       <div>
         <Eyebrow>Menu</Eyebrow>
         <p className="text-sm text-gray-400 mt-1">
@@ -126,21 +126,24 @@ export default function MenuOrderEditor() {
                 dropOn(path);
               }}
               onDragEnd={() => setDragPath(null)}
-              className={`flex items-center gap-1.5 rounded-full border border-dashed bg-card-raised pl-3 pr-1 h-9 cursor-grab active:cursor-grabbing ${
+              // One under the other on a phone: with room for a thumb, three
+              // buttons and a name are wider than half of one.
+              className={`flex max-md:w-full items-center gap-1.5 rounded-full border border-dashed bg-card-raised pl-3 pr-1 h-9 cursor-grab active:cursor-grabbing ${
                 dragPath === path ? "opacity-40 border-accent-500" : "border-border-strong"
               }`}
             >
-              <span aria-hidden className="text-gray-400 leading-none">
+              {/* A finger cannot drag it; the arrows are for that. */}
+              <span aria-hidden className="text-gray-400 leading-none max-md:hidden">
                 ⠿
               </span>
-              <ModuleIcon className="w-4 h-4" />
+              <ModuleIcon className="w-4 h-4 flex-shrink-0" />
               {/* Dimmed via a TOKEN, not `opacity` (design-system §1): opacity is
                   not part of `color`, so it defeats both the ramp and the
                   contrast audit. `gray-400` is the faint text step and still
                   clears the floor. A line through it says "hidden" without
                   relying on colour alone. */}
               <span
-                className={`text-sm ${
+                className={`text-sm max-md:min-w-0 max-md:flex-1 max-md:truncate ${
                   isHidden ? "text-gray-400 line-through" : "text-gray-700"
                 }`}
               >
@@ -155,7 +158,7 @@ export default function MenuOrderEditor() {
                     isHidden ? `Show ${item.label} in the menu` : `Hide ${item.label} from the menu`
                   }
                   title={isHidden ? "Show in the menu" : "Hide from the menu"}
-                  className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                  className={cx("px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500", TOUCH_HIT)}
                 >
                   <span aria-hidden>{isHidden ? <Icon name="block" inline /> : <Icon name="eye" inline />}</span>
                 </button>
@@ -168,7 +171,7 @@ export default function MenuOrderEditor() {
                   onClick={() => move(path, -1)}
                   disabled={index === 0}
                   aria-label={`Move ${item.label} earlier`}
-                  className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                  className={cx("px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500", TOUCH_HIT)}
                 >
                   <Icon name="back" inline />
                 </button>
@@ -177,7 +180,7 @@ export default function MenuOrderEditor() {
                   onClick={() => move(path, 1)}
                   disabled={index === order.length - 1}
                   aria-label={`Move ${item.label} later`}
-                  className="px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                  className={cx("px-1.5 py-1 text-xs text-gray-400 hover:text-gray-900 disabled:opacity-30 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500", TOUCH_HIT)}
                 >
                   <Icon name="next" inline />
                 </button>

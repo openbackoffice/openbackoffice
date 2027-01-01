@@ -160,7 +160,7 @@ export default function BalanceReminderCard({ booking }: { booking: Booking }) {
                 <span className="text-xs text-gray-400 ml-2">{formatDate(f.due_on)}</span>
               </span>
               {f.closed_at ? (
-                <Badge tone="neutral" className="shrink-0">{f.note ?? "done"}</Badge>
+                <Badge tone="neutral">{f.note ?? "done"}</Badge>
               ) : f.task_id ? (
                 <Link to={`/board?task=${f.task_id}`} className="text-xs text-accent-500 hover:underline shrink-0">
                   Open task

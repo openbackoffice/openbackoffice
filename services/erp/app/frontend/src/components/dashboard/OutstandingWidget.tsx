@@ -47,11 +47,11 @@ function TenantBlock({ t }: { t: CashflowTenant }) {
   const hasAnything = t.incoming.items.length > 0 || t.outgoing.items.length > 0;
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2 mb-1">
-        <p className="text-sm font-medium text-gray-700 truncate">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 mb-1">
+        <p className="text-sm font-medium text-gray-700">
           {shortCompanyName(t.tenant_name)}
         </p>
-        <p className="text-sm tabular-nums whitespace-nowrap">
+        <p className="ml-auto text-sm tabular-nums whitespace-nowrap">
           <span className="text-emerald-600">{formatWithSign(t.incoming.total, t.currency)}</span>
           <span className="text-gray-400"> / </span>
           <span className="text-red-500">{formatWithSign(t.outgoing.total, t.currency)}</span>

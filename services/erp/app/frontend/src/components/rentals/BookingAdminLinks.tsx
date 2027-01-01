@@ -5,7 +5,7 @@ import type { PropertyLink } from "@/lib/types";
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
-import { Button, Input, TOUCH_TARGET, cx } from "@/components/ui";
+import { Button, Input, TOUCH_TARGET, cx, ROW_LEAD } from "@/components/ui";
 
 // Direct links into each platform's reservation admin (test round #1: the
 // Booking.com extranet search, the Airbnb host dashboard, Hodlstay in the
@@ -120,7 +120,7 @@ export default function BookingAdminLinks({ propertyId }: { propertyId: number }
           onChange={(e) => setUrl(e.target.value)}
           type="url"
           placeholder="Reservation admin URL (extranet, host dashboard, …)"
-          className="flex-1 min-w-0 sm:min-w-[240px]"
+          className={ROW_LEAD}
         />
         <Button size="sm" onClick={add} disabled={saving || !label.trim() || !url.trim()}>
           Add

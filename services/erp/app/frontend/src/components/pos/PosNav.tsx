@@ -41,11 +41,13 @@ export function PosShell({
     return isMobile ? (
       <div className="space-y-2">
         <PageHeader title="Point of sale" />
-        <div className="-mr-2 flex items-center">
+        <div className="-mr-2 !mb-3 !mt-2.5 flex items-center">
           <div className="min-w-0 flex-1">
             <PosNav />
           </div>
-          {actions}
+          {/* As low as the tabs, which end 12px early: centred without it, "Clear"
+              reached into the bell above and emptied the basket. */}
+          <div className="-mb-3 flex items-center">{actions}</div>
         </div>
         {children}
       </div>

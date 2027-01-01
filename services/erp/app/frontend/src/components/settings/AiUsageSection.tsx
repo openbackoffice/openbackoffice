@@ -104,8 +104,8 @@ function BucketTable({
           <tr>
             <Th>{firstColumn}</Th>
             <Th className="text-right">Calls</Th>
-            <Th className="text-right">Tokens in</Th>
-            <Th className="text-right">Tokens out</Th>
+            <Th className="text-right max-md:hidden">Tokens in</Th>
+            <Th className="text-right max-md:hidden">Tokens out</Th>
             <Th className="text-right">Cost</Th>
           </tr>
         </thead>
@@ -121,8 +121,8 @@ function BucketTable({
                 )}
               </Td>
               <Td className="text-right tabular-nums">{b.calls.toLocaleString(appLocale())}</Td>
-              <Td className="text-right tabular-nums">{b.prompt_tokens.toLocaleString(appLocale())}</Td>
-              <Td className="text-right tabular-nums">{b.completion_tokens.toLocaleString(appLocale())}</Td>
+              <Td className="text-right tabular-nums max-md:hidden">{b.prompt_tokens.toLocaleString(appLocale())}</Td>
+              <Td className="text-right tabular-nums max-md:hidden">{b.completion_tokens.toLocaleString(appLocale())}</Td>
               <Td
                 className="text-right tabular-nums"
                 title={
@@ -163,7 +163,7 @@ function RecentCalls({ rows }: { rows: AiUsage["recent"] }) {
                 day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
               })}
             </Td>
-            <Td>
+            <Td className="min-w-40">
               {row.task}
               {!row.ok && (
                 <Badge tone="danger" className="ml-2" title={row.error ?? undefined}>
@@ -176,7 +176,7 @@ function RecentCalls({ rows }: { rows: AiUsage["recent"] }) {
                 </Badge>
               )}
             </Td>
-            <Td>
+            <Td className="min-w-40">
               {row.model}
               {row.local && (
                 <Badge tone="info" className="ml-2">
@@ -195,7 +195,7 @@ function RecentCalls({ rows }: { rows: AiUsage["recent"] }) {
                 ? "—"
                 : `${row.cost_currency ?? ""} ${Number(row.cost).toFixed(5)}`.trim()}
             </Td>
-            <Td>{row.user_name ?? "—"}</Td>
+            <Td className="min-w-40">{row.user_name ?? "—"}</Td>
           </tr>
         ))}
       </tbody>
@@ -319,7 +319,7 @@ function RatesEditor() {
           <tbody>
             {rates.map((rate) => (
               <tr key={rate.model}>
-                <Td className="text-gray-900">
+                <Td className="min-w-40 text-gray-900">
                   <span className="break-all">{rate.model}</span>
                   {!rate.used && (
                     <span
@@ -356,8 +356,7 @@ function RatesEditor() {
           <div className="flex flex-wrap items-end gap-2">
             <Select
               fluid
-              // A full row of its own: model ids are long, and TOUCH_TARGET puts
-              // md:min-w-0 on every field, which beats any min-w passed here.
+              // A full row of its own: model ids are long.
               className="w-full"
               aria-label="Model"
               value={form.model}

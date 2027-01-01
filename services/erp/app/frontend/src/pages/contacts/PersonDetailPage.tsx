@@ -36,6 +36,7 @@ import {
   REVEAL_ON_HOVER,
   Select,
   cx,
+  TEXT_ACTION,
 } from "@/components/ui";
 import { useFormDraft } from "@/lib/useFormDraft";
 
@@ -73,7 +74,7 @@ function StaffRecordSection({ personId }: { personId: number }) {
             {rec.tenant_id === user?.default_tenant_id ? (
               <Link
                 to={`/staff/${rec.employee_id}`}
-                className="text-xs text-accent-500 hover:underline whitespace-nowrap flex-shrink-0"
+                className={cx(TEXT_ACTION, "whitespace-nowrap flex-shrink-0")}
               >
                 Open staff record →
               </Link>
@@ -165,7 +166,7 @@ function RelationshipsSection({ personId }: { personId: number }) {
                       setSelectedCompanyId(c.id);
                       setCompanySearch(c.name);
                     }}
-                    className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                    className="w-full max-md:min-h-[44px] text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                   >
                     {c.name}
                   </button>
@@ -239,7 +240,7 @@ function RelationshipsSection({ personId }: { personId: number }) {
                     so the mental model stays one. */}
                 <div className="flex items-start gap-2 min-w-0">
                   <ContactTypeIcon kind="company" size="sm" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 break-words">
                     <Link
                       to={`/contacts/companies/${r.company_id}`}
                       className="text-sm font-medium text-gray-900 hover:text-accent-500"

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { ContractType, Employee, EmploymentContract, RatePreview } from "@/lib/types";
 import Icon from "@/components/Icon";
-import { Badge, Button, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
+import { Badge, Button, EmptyState, Field, Input, Select, Textarea, TEXT_ACTION } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
 import { SectionHeading } from "@/components/DetailPrimitives";
@@ -255,12 +255,12 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
             </span>
             <span className="text-gray-700 ml-auto">{compensation(c)}</span>
           </div>
-          <p className="text-gray-400 mt-1 flex flex-wrap gap-x-2">
+          <p className="text-gray-400 mt-1 flex flex-wrap items-center gap-x-2 max-md:gap-y-2">
             {/* Not a plain <a href>: the endpoint needs the Bearer token, which a
                 normal link does not send (fetchBlob is the house pattern). */}
             {jurisdiction && (
               <>
-                <button onClick={() => openContractPdf(c)} className="text-accent-500 hover:underline">
+                <button onClick={() => openContractPdf(c)} className={TEXT_ACTION}>
                   Contract PDF <Icon name="external" inline />
                 </button>
                 <PrintPdfButton
@@ -276,7 +276,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
                 ·{" "}
                 <button
                   onClick={() => { setAdding(false); setEditingId(c.id); setForm(formForEdit(c, employee)); }}
-                  className="text-accent-500 hover:underline"
+                  className={TEXT_ACTION}
                 >
                   Edit
                 </button>
@@ -285,7 +285,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
             {c.thirteenth_cheque_eligible && <span>· 13th cheque clause included</span>}
             {c.signed_at && <span>· Signed {formatDate(c.signed_at)}</span>}
             {c.content_pdf_path && (
-              <>· <a href={c.content_pdf_path} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a></>
+              <>· <a href={c.content_pdf_path} target="_blank" rel="noreferrer" className={TEXT_ACTION}>Signed copy <Icon name="external" inline /></a></>
             )}
           </p>
         </div>
@@ -336,7 +336,7 @@ export default function ContractsSection({ employee }: { employee: Employee }) {
               calculation and are shown so a nonsense value (35 hrs/day) is obvious. */}
           <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 space-y-3">
             <p className="text-xs text-gray-500">Enter any one rate; the other two are calculated.</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <Field label={`Monthly (${currency})`}>
                 <Input type="number" min="0" step="0.01" value={rates.monthly} onChange={(e) => setRate("salary_amount", "monthly", e.target.value)} />
               </Field>

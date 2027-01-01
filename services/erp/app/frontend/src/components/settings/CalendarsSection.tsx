@@ -187,21 +187,23 @@ export default function CalendarsSection({ scope, tenants = [] }: { scope: Scope
                     )}
                     {c.error && <p className="text-xs text-red-600">{c.error}</p>}
                   </div>
-                  {!c.active
-                    ? <Badge tone="neutral">Off</Badge>
-                    : <Badge tone={c.error ? "danger" : "success"}>{c.error ? "Not readable" : "On"}</Badge>}
-                  <Button size="sm" onClick={() => toggle.mutate(c)} disabled={busy}>
-                    {c.active ? "Turn off" : "Turn on"}
-                  </Button>
-                  <Button size="sm" onClick={() => setOpen(c.id)} disabled={busy}>Edit</Button>
-                  <Button
-                    size="sm" variant="danger-ghost" disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(`Remove ${c.name}? The calendar itself stays where it is.`)) remove.mutate(c);
-                    }}
-                  >
-                    Remove
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!c.active
+                      ? <Badge tone="neutral">Off</Badge>
+                      : <Badge tone={c.error ? "danger" : "success"}>{c.error ? "Not readable" : "On"}</Badge>}
+                    <Button size="sm" onClick={() => toggle.mutate(c)} disabled={busy}>
+                      {c.active ? "Turn off" : "Turn on"}
+                    </Button>
+                    <Button size="sm" onClick={() => setOpen(c.id)} disabled={busy}>Edit</Button>
+                    <Button
+                      size="sm" variant="danger-ghost" disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Remove ${c.name}? The calendar itself stays where it is.`)) remove.mutate(c);
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 </div>
               )}
             </li>

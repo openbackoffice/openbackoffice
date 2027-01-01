@@ -171,7 +171,7 @@ function ResultList({
           <button
             type="button"
             onClick={() => onPick(row)}
-            className="w-full text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+            className="w-full max-md:min-h-[44px] text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
           >
             <span className="block text-sm text-gray-900 truncate">{row.label}</span>
             {row.hint && <span className="block text-xs text-gray-400 truncate">{row.hint}</span>}
@@ -349,7 +349,7 @@ export function MailSearch({ onPick }: { onPick: (picked: PickedEntity) => void 
               <button
                 type="button"
                 onClick={() => onPick({ entityType: "mail", entityId: row.id, label: row.label })}
-                className="flex-1 min-w-0 text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                className="flex-1 min-w-0 max-md:min-h-[44px] text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
               >
                 <span className="block text-sm text-gray-900 truncate">{row.label}</span>
                 <span className="block text-xs text-gray-400 truncate">{row.hint}</span>
@@ -485,7 +485,7 @@ export function KbSearch({ onPick }: { onPick: (path: string, label: string) => 
               <button
                 type="button"
                 onClick={() => onPick(hit.path, hit.title)}
-                className="flex-1 min-w-0 text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                className="flex-1 min-w-0 max-md:min-h-[44px] text-left px-3 py-2 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
               >
                 <span className="block text-sm text-gray-900 truncate">{hit.title}</span>
                 <span className="block text-xs text-gray-400 truncate">{hit.path}</span>

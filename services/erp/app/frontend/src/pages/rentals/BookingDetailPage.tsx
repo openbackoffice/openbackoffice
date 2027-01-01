@@ -19,7 +19,7 @@ import PaymentsCard from "@/components/rentals/PaymentsCard";
 import BalanceReminderCard from "@/components/rentals/BalanceReminderCard";
 import StayFollowupsCard from "@/components/rentals/StayFollowupsCard";
 import HousekeepingLink from "@/components/rentals/HousekeepingLink";
-import { Button, Card, FLAT_ON_PHONE, Input, PageHeader, PageState, Select, Textarea, buttonClass, cx } from "@/components/ui";
+import { Button, Card, FLAT_ON_PHONE, Input, PageHeader, PageState, Select, Textarea, buttonClass, cx, ROW_LEAD } from "@/components/ui";
 import { useHashScroll } from "@/lib/useHashScroll";
 import { useTenantCurrency } from "@/components/TenantBadge";
 import { currencySymbol, formatWithSign } from "@/lib/regional";
@@ -348,7 +348,7 @@ export default function BookingDetailPage() {
         actions={!editing && !isCancelled ? <Button onClick={startEdit}>Edit</Button> : undefined}
       />
 
-      <nav className="flex items-center gap-2 text-sm text-gray-400">
+      <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
         <Link to="/rentals" className="hover:text-gray-700 hover:underline">Rentals</Link>
         <span>/</span>
         <Link to={`/rentals/${b.property_id}?tab=bookings`} className="hover:text-gray-700 hover:underline">
@@ -384,7 +384,7 @@ export default function BookingDetailPage() {
           this is the moment a human can still catch it. */}
       {nameMatch && !isCancelled && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-start gap-2 flex-wrap">
-          <span className="min-w-0 flex-1">
+          <span className={ROW_LEAD}>
             <Icon name="warning" inline /> This guest was matched to an existing contact by NAME only (no email or phone to confirm it).
             If this is a different person with the same name, give one of them an email or phone number.
           </span>
@@ -601,7 +601,7 @@ export default function BookingDetailPage() {
                       onChange={(e) => setNewItemTitle(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") addItem(); }}
                       placeholder="Add an item for this stay…"
-                      className="flex-1 min-w-0 sm:min-w-[200px]"
+                      className={ROW_LEAD}
                     />
                     <Button size="sm" onClick={addItem} disabled={!newItemTitle.trim()}>
                       Add
@@ -637,12 +637,14 @@ export default function BookingDetailPage() {
                 <SectionHeading title="Other actions" flush />
                 <div className="mt-3 flex items-center gap-2 flex-wrap">
                   {confirmCancel ? (
-                    <span className="flex items-center gap-2 text-xs">
-                      <span className="text-gray-500">
+                    <span className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="min-w-0 grow basis-56 text-gray-500">
                         Cancel this {isBlocked ? "block" : "booking"}? Open checklist items and derived utility costs are removed.
                       </span>
-                      <Button variant="danger" size="sm" onClick={cancelBooking}>Confirm cancel</Button>
-                      <Button variant="ghost" size="sm" onClick={() => setConfirmCancel(false)}>Keep</Button>
+                      <span className="flex gap-2">
+                        <Button variant="danger" size="sm" onClick={cancelBooking}>Confirm cancel</Button>
+                        <Button variant="ghost" size="sm" onClick={() => setConfirmCancel(false)}>Keep</Button>
+                      </span>
                     </span>
                   ) : (
                     <Button size="sm" onClick={() => setConfirmCancel(true)}>
@@ -651,10 +653,12 @@ export default function BookingDetailPage() {
                   )}
                   {isAdmin && (
                     confirmDelete ? (
-                      <span className="ml-auto flex items-center gap-2 text-xs">
-                        <span className="text-gray-500">Delete permanently (capture mistakes only)?</span>
-                        <Button variant="danger" size="sm" onClick={deleteBooking}>Confirm delete</Button>
-                        <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+                      <span className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+                        <span className="min-w-0 grow basis-56 text-gray-500">Delete permanently (capture mistakes only)?</span>
+                        <span className="flex gap-2">
+                          <Button variant="danger" size="sm" onClick={deleteBooking}>Confirm delete</Button>
+                          <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+                        </span>
                       </span>
                     ) : (
                       <Button variant="danger-ghost" size="sm" className="ml-auto" onClick={() => setConfirmDelete(true)}>

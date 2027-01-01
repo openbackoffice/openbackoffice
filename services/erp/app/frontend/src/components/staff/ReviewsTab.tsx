@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import type { AnnualReview, Employee, SkillAcquired } from "@/lib/types";
 import { RATING_SCALE, RATING_LABELS } from "@/lib/types";
 import Icon from "@/components/Icon";
-import { Badge, Button, EmptyState, Eyebrow, Field, Input, Select, Textarea } from "@/components/ui";
+import { Badge, Button, EmptyState, Eyebrow, Field, Input, Select, Textarea, TEXT_ACTION } from "@/components/ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/components/Toast";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
@@ -273,20 +273,21 @@ function ReviewDocLink({ review, onSave }: {
 
   if (editing) {
     return (
-      <span className="inline-flex gap-2 items-center">
-        <OneDriveLinkField className="w-72" placeholder="OneDrive link to the signed copy"
+      <div className="flex flex-wrap items-center gap-2 max-w-lg">
+        <OneDriveLinkField className="grow basis-56" placeholder="OneDrive link to the signed copy"
                            value={url} onChange={setUrl} />
-        <button onClick={async () => { await onSave(url || null); setEditing(false); }}
-                className="text-xs text-accent-500 hover:underline">Save</button>
-        <button onClick={() => setEditing(false)} className="text-xs text-gray-400">Cancel</button>
-      </span>
+        <span className="flex gap-1">
+          <Button size="sm" onClick={async () => { await onSave(url || null); setEditing(false); }}>Save</Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+        </span>
+      </div>
     );
   }
   return review.document_url ? (
     <>
-      <a href={review.document_url} target="_blank" rel="noreferrer" className="text-xs text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a>
+      <a href={review.document_url} target="_blank" rel="noreferrer" className={TEXT_ACTION}>Signed copy <Icon name="external" inline /></a>
       {" · "}
-      <button onClick={() => setEditing(true)} className="text-xs text-accent-500 hover:underline">edit link</button>
+      <button onClick={() => setEditing(true)} className={TEXT_ACTION}>edit link</button>
     </>
   ) : (
     <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setEditing(true)}>Link signed copy</Button>
@@ -353,7 +354,7 @@ function ReviewCard({ review, employeeId }: { review: AnnualReview; employeeId: 
                 toast("Could not open the review PDF.", "error");
               }
             }}
-            className="text-xs text-accent-500 hover:underline"
+            className={TEXT_ACTION}
           >
             Review PDF <Icon name="external" inline />
           </button>

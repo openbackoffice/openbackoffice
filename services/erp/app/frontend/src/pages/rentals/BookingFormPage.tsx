@@ -105,7 +105,7 @@ export default function BookingFormPage() {
           carries the bell and the `?`. */}
       <PageHeader title={`New booking, ${property?.name ?? "…"}`} />
 
-      <nav className="flex items-center gap-2 text-sm text-gray-400">
+      <nav className="flex items-center gap-2 text-sm text-gray-400 max-md:hidden">
         <Link to="/rentals" className="hover:text-gray-700 hover:underline">Rentals</Link>
         <span>/</span>
         <Link to={`/rentals/${id}?tab=bookings`} className="hover:text-gray-700 hover:underline">

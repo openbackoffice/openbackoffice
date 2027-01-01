@@ -51,7 +51,7 @@ export default function WidgetCard({
             <Link
               to={linkTo}
               title={linkLabel}
-              className="inline-flex min-h-11 max-w-full items-center gap-0.5 rounded hover:text-accent-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+              className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-0.5 rounded hover:text-accent-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
             >
               <span className="truncate">{title}</span>
               <Icon name="next" className="h-4 w-4 flex-shrink-0 text-gray-500" />

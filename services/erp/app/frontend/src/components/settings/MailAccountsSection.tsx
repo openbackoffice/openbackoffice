@@ -171,12 +171,11 @@ function MailboxForm({
 
   return (
     <div className="border border-border rounded-lg p-4 space-y-4 bg-card-raised">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))] gap-3">
         <label className="space-y-1">
           <span className="text-xs text-gray-500">Mailbox address</span>
           <Input
             type="email"
-            fluid
             value={form.address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="info@example.com"
@@ -186,13 +185,12 @@ function MailboxForm({
           <span className="text-xs text-gray-500">Sender name</span>
           <Input
             type="text"
-            fluid
             value={form.display_name}
             onChange={(e) => set("display_name", e.target.value)}
             placeholder="Company name"
           />
         </label>
-        <label className="space-y-1 sm:col-span-2">
+        <label className="space-y-1 col-span-full">
           {/* MK-3. Empty is the normal state and means "no Reply-To header at
               all", so replies go to the mailbox itself. It matters for a
               send-only mailbox that nothing polls — the newsletter address —
@@ -201,7 +199,6 @@ function MailboxForm({
           <span className="text-xs text-gray-500">Send replies to</span>
           <Input
             type="text"
-            fluid
             value={form.reply_to}
             onChange={(e) => set("reply_to", e.target.value)}
             placeholder="Leave empty to receive replies at this address"
@@ -211,7 +208,7 @@ function MailboxForm({
             newsletter address.
           </span>
         </label>
-        <label className="space-y-1 sm:col-span-2">
+        <label className="space-y-1 col-span-full">
           <span className="text-xs text-gray-500">Company</span>
           {existing ? (
             // The key is derived from the company and is stamped on every mail
@@ -224,7 +221,6 @@ function MailboxForm({
             </p>
           ) : (
             <Select
-              fluid
               value={String(form.tenant_id)}
               onChange={(e) => set("tenant_id", e.target.value === "" ? "" : Number(e.target.value))}
             >
@@ -237,20 +233,20 @@ function MailboxForm({
         </label>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <fieldset className="space-y-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))] gap-4">
+        <fieldset className="min-w-0 space-y-2">
           <legend className="text-xs font-medium text-gray-700 mb-1">Incoming (IMAP)</legend>
           <Input
             type="text"
-            fluid
             value={form.imap_host}
             onChange={(e) => set("imap_host", e.target.value)}
             placeholder="Host, e.g. mail.example.com"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Input
               type="text"
               fluid
+              className="flex-1 min-w-32"
               value={form.imap_user}
               onChange={(e) => set("imap_user", e.target.value)}
               placeholder="Username"
@@ -259,13 +255,13 @@ function MailboxForm({
               type="number"
               value={form.imap_port}
               onChange={(e) => set("imap_port", Number(e.target.value))}
+              fluid
               className="w-24"
               aria-label="IMAP port"
             />
           </div>
           <Input
             type="password"
-            fluid
             autoComplete="new-password"
             value={form.imap_password}
             onChange={(e) => set("imap_password", e.target.value)}
@@ -273,19 +269,19 @@ function MailboxForm({
           />
         </fieldset>
 
-        <fieldset className="space-y-2">
+        <fieldset className="min-w-0 space-y-2">
           <legend className="text-xs font-medium text-gray-700 mb-1">Outgoing (SMTP)</legend>
           <Input
             type="text"
-            fluid
             value={form.smtp_host}
             onChange={(e) => set("smtp_host", e.target.value)}
             placeholder="Host"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Input
               type="text"
               fluid
+              className="flex-1 min-w-32"
               value={form.smtp_user}
               onChange={(e) => set("smtp_user", e.target.value)}
               placeholder="Username"
@@ -294,13 +290,13 @@ function MailboxForm({
               type="number"
               value={form.smtp_port}
               onChange={(e) => set("smtp_port", Number(e.target.value))}
+              fluid
               className="w-24"
               aria-label="SMTP port"
             />
           </div>
           <Input
             type="password"
-            fluid
             autoComplete="new-password"
             value={form.smtp_password}
             onChange={(e) => set("smtp_password", e.target.value)}

@@ -80,7 +80,7 @@ export default function HelpPage() {
                       type="button"
                       onClick={() => select(topic.key)}
                       aria-current={isActive ? "page" : undefined}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 ${
+                      className={`w-full max-md:min-h-[44px] text-left px-3 py-2 rounded-lg text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500 ${
                         isActive
                           ? "bg-accent-50 text-accent-700 font-medium"
                           : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"

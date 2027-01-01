@@ -18,7 +18,7 @@ import { entityHref, entityLabel } from "@/lib/collaborationFormat";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useStepBack } from "@/lib/useStepBack";
 import { useVisualViewport } from "@/lib/useVisualViewport";
-import { Badge, Button, EmptyState, ICON_BUTTON, Modal, OverflowMenu, PageHeader, Sheet, cx } from "@/components/ui";
+import { Badge, Button, EmptyState, ICON_BUTTON, Modal, OverflowMenu, PageHeader, Sheet, cx, TOUCH_HIT } from "@/components/ui";
 
 // The collaboration workspace (Session 22-B): channels on the left, the stream
 // in the middle, what the channel has been given on the right. Three columns
@@ -355,7 +355,7 @@ export default function CollaborationPage() {
                         type="button"
                         onClick={() => setDescriptionOpen((v) => !v)}
                         aria-expanded={descriptionOpen}
-                        className="w-full min-h-[36px] flex items-center gap-1 text-left"
+                        className={cx("w-full flex items-center gap-1 text-left", TOUCH_HIT)}
                       >
                         <span className={descriptionOpen ? "min-w-0 break-words" : "truncate"}>{channelTitle}</span>
                         <Icon name={descriptionOpen ? "up" : "down"} className="h-4 w-4 flex-shrink-0 text-gray-500" />

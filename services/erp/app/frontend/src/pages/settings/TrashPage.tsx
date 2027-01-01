@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { formatMailDateTime } from "@/lib/mailFormat";
 import TenantBadge from "@/components/TenantBadge";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageState } from "@/components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageState, ROW_LEAD, cx } from "@/components/ui";
 
 interface TrashItem {
   id: number;
@@ -92,7 +92,7 @@ export default function TrashPage() {
           <ul className="divide-y divide-border">
             {items.map((item) => (
               <li key={item.id} className="py-3 flex items-start gap-3 flex-wrap">
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className={cx(ROW_LEAD, "space-y-1")}>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium text-gray-900">{item.label}</span>
                     <Badge>{KIND_LABEL[item.table_name] ?? item.table_name}</Badge>
@@ -109,7 +109,7 @@ export default function TrashPage() {
                     {item.deleted_by_name && ` by ${item.deleted_by_name}`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {item.restorable ? (
                     <Button
                       size="sm"

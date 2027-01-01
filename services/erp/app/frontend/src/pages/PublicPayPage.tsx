@@ -70,13 +70,13 @@ export default function PublicPayPage() {
           <div className="border-t border-border pt-3 space-y-2">
             <div className="flex justify-between gap-3 text-sm">
               <span className="text-gray-500">By card or EFT</span>
-              <span className="text-gray-700 tabular-nums">{full}</span>
+              <span className="whitespace-nowrap text-gray-700 tabular-nums">{full}</span>
             </div>
-            <div className="flex justify-between gap-3 items-baseline">
+            <div className="flex flex-wrap justify-between gap-x-3 items-baseline">
               <span className="text-sm text-gray-900 font-medium">
                 With Bitcoin{pay.discount_label ? ` (${pay.discount_label} off)` : ""}
               </span>
-              <span className="text-xl font-semibold text-gray-900 tabular-nums">{btc}</span>
+              <span className="ml-auto whitespace-nowrap text-xl font-semibold text-gray-900 tabular-nums">{btc}</span>
             </div>
             {Number(pay.paid_amount) > 0 && (
               <p className="text-xs text-gray-400">

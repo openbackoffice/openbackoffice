@@ -122,7 +122,7 @@ export default function PosWidget() {
                 <span className="block text-sm font-medium text-gray-900 leading-snug truncate">
                   {p.name}
                 </span>
-                <span className="flex items-baseline justify-between gap-1.5 mt-0.5 min-w-0">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-1.5 mt-0.5 min-w-0">
                   <span className="text-sm text-gray-500 tabular-nums">
                     {formatMoney(p.price, currencyOf(p.tenant_id))}
                   </span>

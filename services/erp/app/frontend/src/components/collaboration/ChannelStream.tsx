@@ -1093,7 +1093,9 @@ export default function ChannelStream({
               <span className="truncate">
                 Replying to {replyTo.author_name ?? "(removed user)"}
               </span>
-              <Button size="sm" variant="ghost" className="max-md:-my-2" onClick={() => setReplyTo(null)}>
+              {/* No less room below: it lay over the field there, and a tap to
+                  write cancelled the reply. */}
+              <Button size="sm" variant="ghost" className="max-md:-mt-2" onClick={() => setReplyTo(null)}>
                 Cancel
               </Button>
             </div>

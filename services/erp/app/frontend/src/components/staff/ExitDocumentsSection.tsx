@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import type { Employee, PowcPrefill, ProofOfWorkCertificate } from "@/lib/types";
 import { RATING_SCALE, RATING_LABELS } from "@/lib/types";
 import Icon from "@/components/Icon";
-import { Badge, Button, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
+import { Badge, Button, EmptyState, Field, Input, Select, Textarea, TEXT_ACTION, cx } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
 import { fetchBlob, formatDate } from "@/lib/staffFormat";
@@ -93,7 +93,7 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
           <Input type="text" placeholder="Reason for leaving" value={reason} onChange={(e) => setReason(e.target.value)} />
         )}
         <div className="flex items-center gap-1 flex-wrap">
-          <button onClick={openCertificateOfService} className="text-xs text-accent-500 hover:underline">
+          <button onClick={openCertificateOfService} className={TEXT_ACTION}>
             Certificate of Service (PDF) <Icon name="external" inline />
           </button>
           {/* Same query string as the link above — the "include reason" choice is
@@ -142,7 +142,7 @@ export default function ExitDocumentsSection({ employee }: { employee: Employee 
               <span className="text-gray-500">
                 {formatDate(c.period_from)} → {formatDate(c.period_to)}
               </span>
-              <button onClick={() => openPowcPdf(c)} className="ml-auto text-accent-500 hover:underline">
+              <button onClick={() => openPowcPdf(c)} className={cx("ml-auto", TEXT_ACTION)}>
                 PDF <Icon name="external" inline />
               </button>
               <PrintPdfButton
@@ -295,21 +295,23 @@ function PowcDocumentLink({ employee, cert }: { employee: Employee; cert: ProofO
 
   if (editing) {
     return (
-      <div className="flex gap-2 mt-1 items-center">
-        <OneDriveLinkField className="flex-1" placeholder="OneDrive link to the signed copy"
+      <div className="flex flex-wrap gap-2 mt-1 items-center">
+        <OneDriveLinkField className="grow basis-56" placeholder="OneDrive link to the signed copy"
                            value={url} onChange={setUrl} />
-        <button onClick={save} className="text-xs text-accent-500 hover:underline">Save</button>
-        <button onClick={() => setEditing(false)} className="text-xs text-gray-400">Cancel</button>
+        <span className="flex gap-1">
+          <Button size="sm" onClick={save}>Save</Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+        </span>
       </div>
     );
   }
   return (
-    <p className="text-gray-400 mt-1">
+    <p className="text-gray-400 mt-1 max-md:mt-2.5">
       {cert.document_url ? (
         <>
-          <a href={cert.document_url} target="_blank" rel="noreferrer" className="text-accent-500 hover:underline">Signed copy <Icon name="external" inline /></a>
+          <a href={cert.document_url} target="_blank" rel="noreferrer" className={TEXT_ACTION}>Signed copy <Icon name="external" inline /></a>
           {" · "}
-          <button onClick={() => setEditing(true)} className="text-accent-500 hover:underline">edit link</button>
+          <button onClick={() => setEditing(true)} className={TEXT_ACTION}>edit link</button>
         </>
       ) : (
         <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setEditing(true)}>Link signed copy</Button>

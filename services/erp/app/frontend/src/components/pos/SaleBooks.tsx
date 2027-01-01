@@ -44,7 +44,12 @@ export function useSaleBooks(onChanged?: (sale: PosSale) => void) {
   };
 }
 
-export function SaleBooks({ sale, onChanged }: { sale: PosSale; onChanged?: (sale: PosSale) => void }) {
+export function SaleBooks({ sale, lead, onChanged }: {
+  sale: PosSale;
+  /** Said before the answer where no table column asks the question. */
+  lead?: string;
+  onChanged?: (sale: PosSale) => void;
+}) {
   const { can } = useAuth();
   const save = useSaleBooks(onChanged);
   const [busy, setBusy] = useState(false);
@@ -60,6 +65,7 @@ export function SaleBooks({ sale, onChanged }: { sale: PosSale; onChanged?: (sal
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <span className={recorded ? "text-gray-700" : sale.recorded_via ? "text-gray-500" : "text-amber-700"}>
+        {lead && <span className="text-gray-500">{lead} </span>}
         {recorded ? "Yes" : sale.recorded_via ? "No" : "Not recorded yet"}
         {sale.recorded_via && `, ${WHY[sale.recorded_via]}`}
       </span>

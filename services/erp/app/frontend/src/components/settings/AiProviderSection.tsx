@@ -138,7 +138,7 @@ function TaskCard({ task, presets }: { task: AiTaskConfig; presets: AiProvider["
     <div className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <h4 className="text-sm font-medium text-gray-900">{task.label}</h4>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {task.local && <Badge tone="info">Self-hosted</Badge>}
           {task.stored_key_unreadable && <Badge tone="warning">Saved key unreadable</Badge>}
           {task.configured ? (

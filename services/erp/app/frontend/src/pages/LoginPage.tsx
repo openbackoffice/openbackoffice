@@ -151,7 +151,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-card-raised border border-border-strong rounded-lg px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-accent-500"
+                  className="w-full bg-card-raised border border-border-strong rounded-lg px-3 py-2 min-h-[44px] text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-accent-500"
                 />
               </div>
               <div>
@@ -164,7 +164,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500"
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500"
                   />
                   {/* 49x20 before 23-B, sitting inside the field it belongs to, so
                       both halves of WCAG 2.5.8 failed at once. It cannot simply
@@ -193,7 +193,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-accent-fill text-accent-fg rounded-lg py-2 text-sm font-medium hover:bg-accent-fill-hover transition-colors disabled:opacity-50"
+                className="w-full min-h-[44px] bg-accent-fill text-accent-fg rounded-lg py-2 text-sm font-medium hover:bg-accent-fill-hover transition-colors disabled:opacity-50"
               >
                 {loading ? "Signing in…" : "Sign in"}
               </button>
@@ -226,7 +226,7 @@ export default function LoginPage() {
                 inputMode={useRecovery ? "text" : "numeric"}
                 autoComplete={useRecovery ? "off" : "one-time-code"}
                 placeholder={useRecovery ? "XXXXX-XXXXX" : "123456"}
-                className="w-full bg-card-raised border border-border-strong rounded-lg px-3 py-2 text-sm text-gray-900 tracking-widest focus:outline-none focus:ring-2 focus:ring-accent-500"
+                className="w-full bg-card-raised border border-border-strong rounded-lg px-3 py-2 min-h-[44px] text-sm text-gray-900 tracking-widest focus:outline-none focus:ring-2 focus:ring-accent-500"
               />
               <p className="text-xs text-gray-400 mt-1">
                 {useRecovery
@@ -263,7 +263,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-accent-fill text-accent-fg rounded-lg py-2 text-sm font-medium hover:bg-accent-fill-hover transition-colors disabled:opacity-50"
+              className="w-full min-h-[44px] bg-accent-fill text-accent-fg rounded-lg py-2 text-sm font-medium hover:bg-accent-fill-hover transition-colors disabled:opacity-50"
             >
               {loading ? "Checking…" : "Verify"}
             </button>

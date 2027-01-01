@@ -256,7 +256,13 @@ const FIELD_BASE =
   // `dense` select is 35px and even the default is 36px at 100% text scale.
   // `min-height` beats `height`, so the size variants below still own the
   // desktop geometry unchanged.
-  TOUCH_TARGET;
+  "min-h-[44px] md:min-h-0 " +
+  // Not `TOUCH_TARGET`, whose `min-w-[44px] md:min-w-0` Tailwind emits after a
+  // caller's `min-w-40` (2026-12-31). A dozen rows asked for a floor under their
+  // field, so that the button beside it would wrap, and none of them had one: a
+  // field that said 160px was 79. The named steps are emitted in order of size, so
+  // against this one a larger floor wins.
+  "min-w-11";
 
 // Size, padding and width live here rather than in FIELD_BASE because Tailwind
 // emits `.h-7` before `.h-9`, `.text-xs` before `.text-sm` and `.w-auto` before
@@ -595,7 +601,7 @@ export function Modal({
         </div>
         <div className="p-4 overflow-y-auto">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-border flex-shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-border flex-shrink-0">
             {footer}
           </div>
         )}
@@ -777,9 +783,11 @@ function PhoneHeader({ title, subtitle, actions, scope, meta }: PageHeaderProps)
           {title}
         </h1>
         {back
-          ? meta && <span className="mt-3.5 flex-shrink-0">{meta}</span>
+          ? meta && <span className="ml-2 mt-3.5 flex-shrink-0">{meta}</span>
           : scope && <div className="flex min-w-0 items-center pl-1">{scope}</div>}
-        <div className={cx("-mr-2.5 ml-auto flex flex-shrink-0 items-center", back ? "pt-1.5" : "")}>
+        {/* The margin is the air inside an icon. Without one it pulled the badge
+            to the edge of the screen. */}
+        <div className={cx("ml-auto flex flex-shrink-0 items-center", back ? "pt-1.5" : "", (!back || folded > 0) && "-mr-2.5")}>
           <span ref={setOptions} className="contents" />
           {folded > 0 && (
             <button
@@ -1068,7 +1076,10 @@ export function QuietSelect({
         aria-label={ariaLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 cursor-pointer opacity-0"
+        // 44px for a finger. With a mouse no higher than it looks: in the mail
+        // window it reached over the lines above and below, and a click on the
+        // edge of "Cc" opened the list of senders.
+        className="absolute inset-x-0 top-1/2 h-11 md:h-full w-full -translate-y-1/2 cursor-pointer opacity-0"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -1546,6 +1557,24 @@ export const ROW =
   "transition-colors hover:bg-card-raised active:bg-card-raised " +
   "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500";
 
+/** Words that are a control of their own, not part of a sentence: "Review PDF",
+ *  "edit link". Small to look at, and still room for a thumb. */
+export const TEXT_ACTION = cx("inline-flex items-center gap-1 text-xs text-accent-500 hover:underline", TOUCH_HIT);
+
+/** The text in a row that has badges, an amount or buttons beside it
+ *  (2026-12-31). The row itself gets `flex-wrap`, and what stands beside the text
+ *  gets ONE element around it, so that it moves as one.
+ *
+ *  `flex-1` starts from a width of zero. As long as the neighbours fit there is
+ *  nothing to wrap for, so the text gives way to them until "J…" is left of a
+ *  guest's name. The list of users had that, an employee's documents, the overview
+ *  of the rentals. Each time it was explained in a comment and mended in that one
+ *  place, and then a phone showed it in the bookings. Starting from 14rem, what
+ *  does not fit beside the text goes below it; where everything fits, the row looks
+ *  the same as with `flex-1`. A list of short things may start from less
+ *  (`min-w-0 grow basis-40`), never from nothing: `rowsThatWrap.test.ts`. */
+export const ROW_LEAD = "min-w-0 grow basis-56";
+
 /** The inside of a row. */
 export function RowText({
   title,
@@ -1885,7 +1914,7 @@ export function DraftRecoveryBar({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-      <p className="text-sm text-amber-800 flex-1 min-w-0">
+      <p className={cx(ROW_LEAD, "text-sm text-amber-800")}>
         Unsaved draft from{" "}
         {formatDateTime(savedAt.toISOString())}
         .

@@ -33,6 +33,7 @@ import {
   TOOLBAR_CLEARANCE,
   TOUCH_TARGET,
   cx,
+  TEXT_ACTION,
 } from "@/components/ui";
 
 /* Profit and loss of one company (FIN-PL-1).
@@ -168,7 +169,7 @@ export default function ProfitLossSection({
   return (
     <div className={cx("space-y-4", TOOLBAR_CLEARANCE)}>
       <StickyToolbar>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:gap-y-4">
           {tabs}
           {tenantParam !== "all" &&
             (isMobile ? <FilterSheet activeCount={month ? 1 : 0}>{filters}</FilterSheet> : filters)}
@@ -338,7 +339,7 @@ function Notes({ data }: { data: ProfitLoss }) {
   const [busy, setBusy] = useState(false);
   if (data.notes.length === 0) return null;
   return (
-    <ul className="space-y-1 rounded-lg border border-border bg-card p-3">
+    <ul className="space-y-1 max-md:space-y-2 rounded-lg border border-border bg-card p-3">
       {data.notes.map((n, i) => (
         <li key={`${n.code}-${i}`} className="flex gap-2 text-xs">
           <span className={cx("font-medium flex-shrink-0", n.level === "warning" ? "text-amber-700" : "text-gray-500")}>
@@ -347,17 +348,17 @@ function Notes({ data }: { data: ProfitLoss }) {
           <div className="min-w-0 text-gray-700">
             {n.text}{" "}
             {n.link && (
-              <Link to={n.link} className="whitespace-nowrap text-accent-600 hover:underline">
+              <Link to={n.link} className={cx(TEXT_ACTION, "whitespace-nowrap")}>
                 Open
               </Link>
             )}
             {n.items.length > 0 && (
-              <ul className="mt-1 space-y-1">
+              <ul className="mt-1 space-y-1 max-md:space-y-2">
                 {n.items.map((item, at) => (
-                  <li key={at} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <li key={at} className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:gap-y-2">
                     <span className="min-w-0">{item.text}</span>
                     {item.link && (
-                      <Link to={item.link} className="whitespace-nowrap text-accent-600 hover:underline">
+                      <Link to={item.link} className={cx(TEXT_ACTION, "whitespace-nowrap")}>
                         Open
                       </Link>
                     )}
@@ -414,7 +415,8 @@ function MonthBars({
             </span>
           ))}
         </div>
-        <div className="flex items-end gap-0.5 sm:gap-1">
+        {/* A year side by side; the filter picks a month too. */}
+        <div data-dense className="flex items-end gap-0.5 sm:gap-1">
           {MONTHS.map((name, i) => {
             const active = month === i + 1;
             const said = `${name}: income ${formatMoney(cur.income_months[i], cur.currency)}, expenses ${formatMoney(cur.expense_months[i], cur.currency)}, result ${formatMoney(cur.result_months[i], cur.currency)}`;
@@ -717,7 +719,7 @@ function Lines({
             className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border py-2 pl-8 pr-4 text-sm"
           >
             <span className="w-24 flex-shrink-0 whitespace-nowrap text-xs text-gray-500">{formatDate(line.day)}</span>
-            <span className="min-w-0 flex-1 truncate" title={`${line.party} ${line.reference}`}>
+            <span className="min-w-0 grow basis-24 truncate" title={`${line.party} ${line.reference}`}>
               {href ? (
                 <Link to={href} className="font-medium text-gray-900 hover:text-accent-500">
                   {line.party || line.reference}

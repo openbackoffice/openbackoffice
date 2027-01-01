@@ -144,7 +144,7 @@ export function MonthGrid({
   const total = rows.reduce((n, r) => n + r.layout.spans.length, 0);
 
   return (
-    <div className="border border-border rounded-xl bg-card">
+    <div data-dense className="border border-border rounded-xl bg-card">
       <div className="grid grid-cols-7 border-b border-border bg-card-raised rounded-t-xl">
         {WEEKDAYS.map((w) => (
           <div key={w} className="px-1 py-1 text-xs font-medium text-gray-500 text-center truncate">

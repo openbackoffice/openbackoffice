@@ -258,7 +258,7 @@ export default function ExpensesSection({
           /* A bar per month, as a grid rather than a chart: twelve numbers
            * with one comparison in them do not need Recharts, and this one
            * stays readable at 335px where a chart's axis labels do not. */
-          <div className="flex h-[72px] items-end gap-1 md:max-w-2xl">
+          <div data-dense className="flex h-[72px] items-end gap-1 md:max-w-2xl">
             {MONTHS_SHORT.map((label, i) => {
               const total = Number(monthTotals.find((t) => t.month === i + 1)?.amount ?? 0);
               const share = maxMonth > 0 ? total / maxMonth : 0;
@@ -367,61 +367,59 @@ export default function ExpensesSection({
         </RowList>
       ) : (
         <TableWrap>
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                <Th>Date</Th>
-                <Th>Paid to</Th>
-                <Th>Category</Th>
-                <Th>Paid with</Th>
-                <Th className="text-right">Amount</Th>
-                <Th>Receipt</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((e) => (
-                <tr key={e.id} className="transition-colors hover:bg-card-raised">
-                  <Td className="whitespace-nowrap text-gray-500">{formatDate(e.spent_on)}</Td>
-                  <Td className="max-w-48">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Link
-                        to={`/finance/incoming/${e.id}`}
-                        className="truncate font-medium text-gray-900 hover:text-accent-500"
-                      >
-                        {e.paid_to}
-                      </Link>
-                      {tenantParam === "all" && <TenantBadge tenantId={e.tenant_id} short />}
-                    </span>
-                  </Td>
-                  <Td>
-                    <Select
-                      dense
-                      value={e.category ?? ""}
-                      onChange={(ev) => setRowCategory(e.id, ev.target.value)}
-                      aria-label="Category"
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              <Th>Paid to</Th>
+              <Th>Category</Th>
+              <Th>Paid with</Th>
+              <Th className="text-right">Amount</Th>
+              <Th>Receipt</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((e) => (
+              <tr key={e.id} className="transition-colors hover:bg-card-raised">
+                <Td className="whitespace-nowrap text-gray-500">{formatDate(e.spent_on)}</Td>
+                <Td className="max-w-48">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Link
+                      to={`/finance/incoming/${e.id}`}
+                      className="truncate font-medium text-gray-900 hover:text-accent-500"
                     >
-                      <option value="">Uncategorised</option>
-                      {categories.map((c) => (
-                        <option key={c.key} value={c.key}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Td>
-                  <Td className="text-gray-500">
-                    {e.paid_with_label ?? ""}
-                    {e.paid_by_person ? ` (${e.paid_by_person})` : ""}
-                  </Td>
-                  <Td className="whitespace-nowrap text-right font-medium text-gray-900 tabular-nums">
-                    {formatMoney(e.amount, e.currency)}
-                  </Td>
-                  <Td>
-                    {e.has_document ? <Badge>Filed</Badge> : <span className="text-gray-400">None</span>}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      {e.paid_to}
+                    </Link>
+                    {tenantParam === "all" && <TenantBadge tenantId={e.tenant_id} short />}
+                  </span>
+                </Td>
+                <Td>
+                  <Select
+                    dense
+                    value={e.category ?? ""}
+                    onChange={(ev) => setRowCategory(e.id, ev.target.value)}
+                    aria-label="Category"
+                  >
+                    <option value="">Uncategorised</option>
+                    {categories.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Td>
+                <Td className="text-gray-500">
+                  {e.paid_with_label ?? ""}
+                  {e.paid_by_person ? ` (${e.paid_by_person})` : ""}
+                </Td>
+                <Td className="whitespace-nowrap text-right font-medium text-gray-900 tabular-nums">
+                  {formatMoney(e.amount, e.currency)}
+                </Td>
+                <Td>
+                  {e.has_document ? <Badge>Filed</Badge> : <span className="text-gray-400">None</span>}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
         </TableWrap>
       )}
     </div>

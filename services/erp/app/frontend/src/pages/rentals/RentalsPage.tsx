@@ -227,7 +227,7 @@ function PropertyCard({ p, roi, stays, variant }: {
             {more > 0 && (
               <Link
                 to={`/rentals/${p.id}?tab=bookings`}
-                className="block text-xs text-gray-400 hover:text-accent-500 pt-1.5 transition-colors"
+                className={cx("flex items-center text-xs text-gray-400 hover:text-accent-500 md:pt-1.5 transition-colors", TOUCH_TARGET)}
               >
                 + {more} more
               </Link>

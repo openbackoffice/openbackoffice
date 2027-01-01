@@ -466,7 +466,7 @@ const ReplyEditor = forwardRef<ReplyEditorHandle, Props>(function ReplyEditor(
             ariaLabel="Send from"
             value={outgoingKey ?? ""}
             onChange={(account_key) => edit({ account_key })}
-            className="h-11 flex-1 !text-gray-800 md:h-8 md:text-xs"
+            className="!h-11 flex-1 !text-gray-800 md:!h-8 md:text-xs"
             options={sendable.map((a) => ({
               value: a.account_key,
               label: `${a.address}${a.scope === "personal" ? " (personal)" : ""}`,
@@ -494,7 +494,7 @@ const ReplyEditor = forwardRef<ReplyEditorHandle, Props>(function ReplyEditor(
             label="To"
           />
           {!showCc && !draft.cc && (
-            <button type="button" onClick={() => setShowCc(true)} className="px-1 py-2 text-sm text-gray-500 hover:text-gray-900 md:text-xs">
+            <button type="button" onClick={() => setShowCc(true)} className="px-1 py-2 max-md:min-h-[44px] max-md:min-w-[44px] text-sm text-gray-500 hover:text-gray-900 md:text-xs">
               Cc
             </button>
           )}
@@ -593,9 +593,10 @@ const ReplyEditor = forwardRef<ReplyEditorHandle, Props>(function ReplyEditor(
   );
 
   // One row under the text, on every screen: what can be done with it on the
-  // left, and on the right, by itself, the one thing that finishes it.
+  // left, and on the right, by itself, the one thing that finishes it. Two rows
+  // where one is too narrow: "Send" lay outside the frame there, out of reach.
   const tools = (
-    <div data-chrome="toolbar" className="flex flex-shrink-0 items-center px-1 py-1 md:gap-0.5">
+    <div data-chrome="toolbar" className="flex flex-shrink-0 items-center flex-wrap gap-y-2 px-1 py-1.5 md:gap-0.5 md:py-1">
       {attachInput}
       {!(isMobile && formatting) && (
         <ToolButton

@@ -146,7 +146,7 @@ export default function AddressField({
               type="button"
               onMouseEnter={() => setHighlight(idx)}
               onClick={() => choose(s)}
-              className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 ${
+              className={`w-full max-md:min-h-[44px] text-left px-3 py-2 text-sm flex items-center justify-between gap-2 ${
                 idx === highlight ? "bg-gray-100" : ""
               }`}
             >

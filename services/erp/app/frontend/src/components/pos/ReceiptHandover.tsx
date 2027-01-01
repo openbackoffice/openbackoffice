@@ -83,7 +83,7 @@ export function ReceiptHandover({
     if (requested.current) return;
     requested.current = true;
     api
-      .post(`/pos/sales/${sale.id}/receipt-link`)
+      .post<PosReceiptLink>(`/pos/sales/${sale.id}/receipt-link`)
       .then((res) => {
         setLink(res.data);
         onDelivery?.(res.data.delivery);
@@ -155,7 +155,7 @@ export function ReceiptHandover({
             </div>
           )}
         </div>
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 grow basis-32 space-y-2">
           <p className="text-sm text-gray-700">
             Let the guest scan this and the receipt is on their phone.
           </p>

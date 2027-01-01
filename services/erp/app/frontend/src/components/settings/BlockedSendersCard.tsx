@@ -66,13 +66,15 @@ export default function BlockedSendersCard() {
                 <p className="text-xs text-gray-500 break-all">in {b.mailbox}</p>
                 {b.server_error && <p className="text-xs text-red-600">{b.server_error}</p>}
               </div>
-              <Badge tone={b.server_state === "active" ? "success" : "warning"}>
-                {b.server_state === "active" ? "Mail server too" : "Only in this app"}
-              </Badge>
-              {b.server_state !== "active" && (
-                <Button size="sm" onClick={() => retry.mutate(b)} disabled={busy}>Try again</Button>
-              )}
-              <Button size="sm" onClick={() => unblock.mutate(b)} disabled={busy}>Unblock</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={b.server_state === "active" ? "success" : "warning"}>
+                  {b.server_state === "active" ? "Mail server too" : "Only in this app"}
+                </Badge>
+                {b.server_state !== "active" && (
+                  <Button size="sm" onClick={() => retry.mutate(b)} disabled={busy}>Try again</Button>
+                )}
+                <Button size="sm" onClick={() => unblock.mutate(b)} disabled={busy}>Unblock</Button>
+              </div>
             </li>
           ))}
         </ul>

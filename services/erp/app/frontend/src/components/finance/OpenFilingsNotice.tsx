@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import type { AccountingFiling } from "@/lib/types";
-import { Button, Modal, TableWrap, Td, Th } from "@/components/ui";
+import { Button, Modal, ROW_LEAD, RowList, TEXT_ACTION } from "@/components/ui";
 
 /* Filings that are stuck, on the Finance page (EXP-1 follow-up).
  *
@@ -121,69 +121,49 @@ export default function OpenFilingsNotice() {
           {filings.length === 0 ? (
             <p className="text-sm text-gray-500">Everything has gone through.</p>
           ) : (
-            <TableWrap>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr>
-                    <Th>Where it should go</Th>
-                    <Th>State</Th>
-                    <Th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filings.map((f) => (
-                    <tr key={f.id}>
-                      <Td>
-                        {/* The path is the only thing that identifies the
-                            year's sheet: it has no document to link to, so a
-                            row with no link is expected rather than broken. */}
-                        <span className="block break-all text-gray-900">{f.target}</span>
-                        {f.incoming_invoice_id && (
-                          <Link
-                            to={`/finance/incoming/${f.incoming_invoice_id}`}
-                            className="text-xs text-accent-500 hover:underline"
-                          >
-                            Open the document
-                          </Link>
-                        )}
-                        {f.invoice_id && (
-                          <Link
-                            to={`/finance/invoices/${f.invoice_id}`}
-                            className="text-xs text-accent-500 hover:underline"
-                          >
-                            Open the invoice
-                          </Link>
-                        )}
-                      </Td>
-                      <Td className={f.status === "failed" ? "text-red-700" : "text-gray-500"}>
-                        {f.status === "failed" ? f.error || "Failed" : "On its way"}
-                      </Td>
-                      <Td className="text-right">
-                        {f.status === "failed" && (
-                          <div className="flex flex-col items-stretch gap-1 sm:flex-row sm:justify-end">
-                            <Button
-                              size="sm"
-                              disabled={busyId === f.id}
-                              onClick={() => retry(f.id)}
-                            >
-                              {busyId === f.id ? "Sending…" : "Try again"}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={busyId === f.id}
-                              onClick={() => leaveIt(f.id)}
-                            >
-                              Leave it
-                            </Button>
-                          </div>
-                        )}
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableWrap>
+            <RowList label="Filings">
+              {filings.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
+                  <div className={ROW_LEAD}>
+                    {/* The path is the only thing that identifies the year's
+                        sheet: it has no document to link to, so a row with no
+                        link is expected rather than broken. */}
+                    <p className="break-words font-medium text-gray-900">{f.target}</p>
+                    <p className={f.status === "failed" ? "text-red-700" : "text-gray-500"}>
+                      {f.status === "failed" ? f.error || "Failed" : "On its way"}
+                    </p>
+                    <p className="flex flex-wrap gap-x-4 gap-y-2">
+                      {f.incoming_invoice_id && (
+                        <Link
+                          to={`/finance/incoming/${f.incoming_invoice_id}`}
+                          className={TEXT_ACTION}
+                        >
+                          Open the document
+                        </Link>
+                      )}
+                      {f.invoice_id && (
+                        <Link
+                          to={`/finance/invoices/${f.invoice_id}`}
+                          className={TEXT_ACTION}
+                        >
+                          Open the invoice
+                        </Link>
+                      )}
+                    </p>
+                  </div>
+                  {f.status === "failed" && (
+                    <div className="ml-auto flex gap-1">
+                      <Button size="sm" disabled={busyId === f.id} onClick={() => retry(f.id)}>
+                        {busyId === f.id ? "Sending…" : "Try again"}
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={busyId === f.id} onClick={() => leaveIt(f.id)}>
+                        Leave it
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </RowList>
           )}
           {filings.some((f) => f.status === "failed") && (
             <p className="mt-3 text-xs text-gray-500">

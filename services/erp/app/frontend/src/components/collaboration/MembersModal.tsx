@@ -118,24 +118,26 @@ export default function MembersModal({
                 </span>
                 {member.role === "admin" && <Badge tone="accent">channel admin</Badge>}
                 {member.user_id === user?.id && <Badge>you</Badge>}
-                <span className="ml-auto text-xs text-gray-400">
-                  joined {formatDateTime(member.joined_at, { day: "2-digit", month: "short", year: "numeric" })}
-                </span>
-                {isChannelAdmin && member.user_id !== user?.id && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => setRole(member, member.role === "admin" ? "member" : "admin")}
-                  >
-                    {member.role === "admin" ? "Make member" : "Make admin"}
-                  </Button>
-                )}
-                {(isChannelAdmin || member.user_id === user?.id) && (
-                  <Button size="sm" variant="danger-ghost" disabled={busy} onClick={() => remove(member)}>
-                    {member.user_id === user?.id ? "Leave" : "Remove"}
-                  </Button>
-                )}
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                  <span className="text-xs text-gray-400">
+                    joined {formatDateTime(member.joined_at, { day: "2-digit", month: "short", year: "numeric" })}
+                  </span>
+                  {isChannelAdmin && member.user_id !== user?.id && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => setRole(member, member.role === "admin" ? "member" : "admin")}
+                    >
+                      {member.role === "admin" ? "Make member" : "Make admin"}
+                    </Button>
+                  )}
+                  {(isChannelAdmin || member.user_id === user?.id) && (
+                    <Button size="sm" variant="danger-ghost" disabled={busy} onClick={() => remove(member)}>
+                      {member.user_id === user?.id ? "Leave" : "Remove"}
+                    </Button>
+                  )}
+                </div>
               </li>
             ))}
             {members.length === 0 && (

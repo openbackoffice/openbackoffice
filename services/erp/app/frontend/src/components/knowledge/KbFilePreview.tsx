@@ -163,13 +163,13 @@ export default function KbFilePreview({
         {data && data.backlinks.length > 0 && (
           <div className="pt-2 border-t border-border">
             <p className="text-xs text-gray-400 mb-1">Mentioned in</p>
-            <div className="space-y-1">
+            <div className="md:space-y-1">
               {data.backlinks.map((b) => (
                 <button
                   key={b.path}
                   onClick={() => onNavigate(b.path)}
                   title={b.path}
-                  className="block text-xs text-accent-600 hover:underline truncate max-w-full text-left"
+                  className="block max-md:min-h-[44px] text-xs text-accent-600 hover:underline truncate max-w-full text-left"
                 >
                   {b.title}
                 </button>

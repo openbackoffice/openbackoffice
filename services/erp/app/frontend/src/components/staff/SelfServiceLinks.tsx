@@ -142,9 +142,9 @@ export default function SelfServiceLinks({ employeeId, purpose, reviewId, disabl
                 Link created, valid until {formatDate(freshLink.expires_at)}. Copy it NOW: it cannot be shown again.
               </p>
               <p className="text-xs text-emerald-800 break-all font-mono bg-card/60 rounded px-1.5 py-1">{freshLink.url}</p>
-              <div className="flex gap-3">
-                <button onClick={() => copy(freshLink.url)} className="text-xs font-medium text-emerald-700 hover:underline">Copy link</button>
-                <button onClick={() => setFreshLink(null)} className="text-xs text-gray-400 hover:text-gray-600">Done</button>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => copy(freshLink.url)}>Copy link</Button>
+                <Button size="sm" variant="ghost" onClick={() => setFreshLink(null)}>Done</Button>
               </div>
             </div>
           ) : (
@@ -180,14 +180,15 @@ export default function SelfServiceLinks({ employeeId, purpose, reviewId, disabl
           )}
 
           {relevant.length > 0 && (
-            <ul className="space-y-1">
+            <ul className="space-y-1 max-md:space-y-2">
               {relevant.map((t) => (
-                <li key={t.id} className="flex items-center gap-2 text-xs text-gray-500">
+                <li key={t.id} className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
                   <Badge tone={STATE_TONES[t.state] ?? "neutral"}>{t.state}</Badge>
-                  <span>created {formatDate(t.created_at)}</span>
-                  <span>· expires {formatDate(t.expires_at)}</span>
-                  {t.include_competency_check && <span>· with skills check</span>}
-                  {t.used_at && <span>· used {formatDate(t.used_at)}</span>}
+                  <span className="min-w-0 grow basis-40">
+                    created {formatDate(t.created_at)} · expires {formatDate(t.expires_at)}
+                    {t.include_competency_check && " · with skills check"}
+                    {t.used_at && ` · used ${formatDate(t.used_at)}`}
+                  </span>
                   {t.state === "active" && (
                     <Button variant="danger-ghost" size="sm" className="ml-auto" onClick={() => revoke(t.id)}>
                       Revoke

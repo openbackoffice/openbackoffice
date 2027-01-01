@@ -90,7 +90,7 @@ export default function KbBranchPicker({
                   }}
                   aria-pressed={isPicked}
                   className={cx(
-                    "w-full text-left px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
+                    "w-full max-md:min-h-[44px] text-left px-3 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
                     isPicked ? "bg-card-raised" : "hover:bg-gray-100",
                   )}
                 >

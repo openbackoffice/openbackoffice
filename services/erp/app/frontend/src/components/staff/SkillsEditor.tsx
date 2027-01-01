@@ -24,14 +24,16 @@ export default function SkillsEditor({
 
   return (
     <div className="space-y-2">
-      {/* `minmax(0,1fr)` on both flexible tracks (23-D): a bare `1fr` never
-          shrinks below its content's min-content width, so a long skill name
-          pushes this row — and with it the page — sideways. */}
+      {/* Both texts have a width to start from, so on a phone the note goes to the
+          next line. As two tracks of a grid they were 58px wide there, six
+          letters each (2026-12-31). `min-w-0`, because a long skill name would
+          push the row, and with it the page, sideways (23-D). */}
       {skills.map((s, i) => (
-        <div key={i} className="grid grid-cols-[minmax(0,1fr)_130px_minmax(0,1fr)_auto] gap-2 items-start">
+        <div key={i} className="flex flex-wrap gap-2 items-start">
           <Input
             dense
             fluid
+            className="min-w-0 grow basis-40"
             placeholder="Skill, e.g. Tiling"
             value={s.skill}
             onChange={(e) => update(i, { skill: e.target.value })}
@@ -40,12 +42,14 @@ export default function SkillsEditor({
             dense
             fluid
             type="date"
+            className="w-36"
             value={s.acquired_on ?? ""}
             onChange={(e) => update(i, { acquired_on: e.target.value || null })}
           />
           <Input
             dense
             fluid
+            className="min-w-0 grow basis-40"
             placeholder="Note (optional)"
             value={s.note ?? ""}
             onChange={(e) => update(i, { note: e.target.value || null })}

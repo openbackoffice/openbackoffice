@@ -92,7 +92,7 @@ export default function PhoneNav({ main }: { main: RefObject<HTMLElement> }) {
                     to={item.to}
                     onClick={() => setMore(false)}
                     aria-current={active ? "page" : undefined}
-                    className={cx(SHEET_ROW, active && "font-medium text-accent-700")}
+                    className={cx(SHEET_ROW, "pr-1.5", active && "font-medium text-accent-700")}
                   >
                     <ModuleIcon className={cx("h-5 w-5", !active && "text-gray-500")} />
                     <span className="min-w-0 truncate">{item.label}</span>

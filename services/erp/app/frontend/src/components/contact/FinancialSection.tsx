@@ -38,12 +38,13 @@ function InvoiceRow({
       to={to}
       className="block w-full text-sm py-1.5 px-2 bg-card-raised rounded-lg hover:bg-gray-100 transition-colors"
     >
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 min-w-0">
+      {/* The number is never shortened: what does not fit beside it wraps. */}
+      <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="flex max-w-full items-center gap-2">
           <span className="text-gray-900 font-medium truncate">{title}</span>
           {status}
         </span>
-        <span className="flex items-center gap-2 flex-shrink-0">
+        <span className="ml-auto flex items-center gap-2 flex-shrink-0">
           <span className="text-gray-700 tabular-nums">{amount}</span>
           {action}
         </span>
@@ -187,7 +188,7 @@ export default function FinancialSection({
                 <button
                   type="button"
                   onClick={() => setShowDrafts((v) => !v)}
-                  className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+                  className="max-md:min-h-[44px] text-left text-xs text-gray-400 hover:text-gray-600 transition-colors"
                   aria-expanded={showDrafts}
                 >
                   {showDrafts ? "Hide" : "Show"} {draftInvoices.length} scheduled draft

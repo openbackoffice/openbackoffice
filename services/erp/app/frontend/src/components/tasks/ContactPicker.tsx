@@ -52,7 +52,7 @@ export default function ContactPicker({ value, onChange }: { value: ContactRef; 
                   onChange({ id: p.id, type: "person", label: `${p.first_name} ${p.last_name}` });
                   setQuery(""); setOpen(false);
                 }}
-                className="w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 flex items-center gap-2"
+                className="w-full max-md:min-h-[44px] text-left px-3 py-1.5 text-sm hover:bg-gray-100 flex items-center gap-2"
               >
                 <Badge tone="neutral">Person</Badge> <span className="truncate">{p.first_name} {p.last_name}</span>
               </button>
@@ -65,7 +65,7 @@ export default function ContactPicker({ value, onChange }: { value: ContactRef; 
                   onChange({ id: c.id, type: "company", label: c.name });
                   setQuery(""); setOpen(false);
                 }}
-                className="w-full text-left px-3 py-1.5 text-sm hover:bg-gray-100 flex items-center gap-2"
+                className="w-full max-md:min-h-[44px] text-left px-3 py-1.5 text-sm hover:bg-gray-100 flex items-center gap-2"
               >
                 <Badge tone="neutral">Company</Badge> <span className="truncate">{c.name}</span>
               </button>

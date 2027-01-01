@@ -37,6 +37,7 @@ import {
   PageState,
   Select,
   cx,
+  TEXT_ACTION,
 } from "@/components/ui";
 import { EMPLOYMENT_TYPES, EMPLOYMENT_TYPE_LABELS, fetchBlob, formatDate } from "@/lib/staffFormat";
 import { formatWithSign } from "@/lib/regional";
@@ -148,7 +149,7 @@ function InformationFormButton({ employee }: { employee: Employee }) {
             toast("Could not open the information form.", "error");
           }
         }}
-        className="text-xs text-accent-500 hover:underline"
+        className={TEXT_ACTION}
       >
         Employee Information Form (PDF) <Icon name="external" inline />
       </button>
@@ -998,15 +999,17 @@ export default function EmployeeDetailPage() {
       </div>
 
       <SectionHeading title="Compensation (current snapshot)" />
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <EditField label={`Monthly salary (${company.currency})`} name="salary_amount" value={form.salary_amount} onChange={handleChange} type="number" />
         <EditField label={`Hourly rate (${company.currency})`} name="hourly_rate" value={form.hourly_rate} onChange={handleChange} type="number" />
         <EditField label={`Daily rate (${company.currency})`} name="daily_rate" value={form.daily_rate} onChange={handleChange} type="number" />
       </div>
 
       <SectionHeading title="Bank details (salary account)" />
-      <div className="grid grid-cols-3 gap-4">
-        <EditField label="Bank" name="bank_name" value={form.bank_name} onChange={handleChange} />
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div className="max-md:col-span-2">
+          <EditField label="Bank" name="bank_name" value={form.bank_name} onChange={handleChange} />
+        </div>
         <EditField label="Account number" name="bank_account_number" value={form.bank_account_number} onChange={handleChange} />
         <EditField label="Branch code" name="bank_branch_code" value={form.bank_branch_code} onChange={handleChange} />
         <div className="col-span-2">
@@ -1149,7 +1152,7 @@ export default function EmployeeDetailPage() {
                     )}
                     {isAdmin && (
                       confirmDelete ? (
-                        <span className="ml-auto flex items-center gap-2 text-xs">
+                        <span className="ml-auto flex flex-wrap items-center justify-end gap-2 text-xs">
                           <span className="text-gray-500">Delete permanently, incl. documents, contracts and history?</span>
                           <Button variant="danger" size="sm" onClick={deleteEmployee}>Confirm delete</Button>
                           <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>

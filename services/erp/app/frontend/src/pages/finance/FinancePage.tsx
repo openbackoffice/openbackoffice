@@ -566,8 +566,9 @@ function InvoiceCard({
   return (
     <Card className="hover:border-border-strong transition-colors">
       <Link to={`/finance/invoices/${invoice.id}`} className="block p-3 space-y-1.5 rounded-xl">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-sm font-medium text-gray-900 truncate">
+        {/* Side by side where both fit in full, otherwise one below the other. */}
+        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+          <span className="min-w-0 max-w-full truncate text-sm font-medium text-gray-900">
             {invoice.invoice_number}
             {/* One row per invoice, with a mark when it is not the version that
                 first went out (extra round, 2026-07-29). A pencil rather than a
@@ -1392,9 +1393,9 @@ function IncomingSection({ tenantParam, tabs, newHref }: { tenantParam: string; 
             return (
               <Card key={inv.id} className="hover:border-border-strong transition-colors">
                 <Link to={`/finance/incoming/${inv.id}`} className="block p-3 space-y-1.5 rounded-xl">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm font-medium text-gray-900 truncate">{inv.counterparty_name}</span>
-                    <span className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                    <span className="min-w-0 max-w-full truncate text-sm font-medium text-gray-900">{inv.counterparty_name}</span>
+                    <span className="flex flex-wrap items-center gap-1">
                       {/* Two badges, because they answer two questions: how far
                           along the workflow is, and how much money has moved.
                           Only showing the first is what sent the operator into the

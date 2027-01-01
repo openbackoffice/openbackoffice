@@ -11,7 +11,7 @@ import type {
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import RichTextArea, { type RichTextAreaHandle } from "@/components/rentals/RichTextArea";
-import { Button, Card, Field, Input, Segmented, Select, TOUCH_TARGET, cx } from "@/components/ui";
+import { Button, Card, Field, Input, Segmented, Select, TOUCH_TARGET, cx, ROW_LEAD } from "@/components/ui";
 import { SUGGESTED_FALLBACK, TOUCHPOINT_LABELS } from "@/lib/rentalsFormat";
 
 /** Guest email templates (Session 9, D30): ONE default set for all
@@ -87,7 +87,7 @@ export default function GuestTemplatesPage() {
         </Card>
 
         <Field label="Editing scope">
-          <Select fluid value={scope} onChange={(e) => setScope(e.target.value)}>
+          <Select fluid className="max-w-full" value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="">Default (all properties)</option>
             {properties.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
@@ -285,7 +285,7 @@ function TouchpointEditor({
       </div>
 
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-xs text-gray-400 flex-1">
+        <span className={cx(ROW_LEAD, "text-xs text-gray-400")}>
           The team signature is appended automatically (Company settings).
         </span>
         {suggestion && (

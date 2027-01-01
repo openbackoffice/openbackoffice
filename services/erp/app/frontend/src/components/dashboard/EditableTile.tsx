@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { Select, cx } from "@/components/ui";
+import { Select, cx, TOUCH_HIT } from "@/components/ui";
 import type { WidgetDef } from "@/components/dashboard/registry";
 import type { WidgetPref } from "@/lib/types";
 
@@ -63,7 +63,8 @@ export default function EditableTile({
       }}
       onDragEnd={onDragEnd}
       className={cx(
-        "relative h-full min-w-0 rounded-xl transition-opacity",
+        // Room for its own controls: the counters are lower than those are on a phone.
+        "relative h-full min-w-0 rounded-xl transition-opacity max-md:min-h-32",
         isDragging && "opacity-40",
         dragEnabled && "cursor-grab active:cursor-grabbing",
       )}
@@ -77,12 +78,12 @@ export default function EditableTile({
         )}
       >
         <div
-          className="flex items-center gap-2 flex-wrap px-3 py-2 bg-card rounded-t-lg border-b border-border"
+          className="flex items-center gap-2 flex-wrap px-3 py-2 max-md:pb-3 bg-card rounded-t-lg border-b border-border"
           onMouseEnter={() => setDragEnabled(false)}
           onMouseLeave={() => setDragEnabled(true)}
         >
           <span aria-hidden className="text-gray-400 text-sm leading-none">⠿</span>
-          <span className="text-sm text-gray-900 truncate min-w-0 flex-1">{def.title}</span>
+          <span className="min-w-0 grow basis-32 truncate text-sm text-gray-900">{def.title}</span>
 
           {def.SettingsEditor && (
             <def.SettingsEditor settings={pref.settings ?? {}} onChange={onSettings} />
@@ -106,7 +107,7 @@ export default function EditableTile({
             onClick={onHide}
             title={`Hide ${def.title}`}
             aria-label={`Hide ${def.title}`}
-            className="text-xs text-gray-400 hover:text-red-500 rounded px-1.5 py-0.5 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+            className={cx("text-xs text-gray-400 hover:text-red-500 rounded px-1.5 py-0.5 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500", TOUCH_HIT)}
           >
             Hide
           </button>

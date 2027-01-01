@@ -5,9 +5,10 @@ import { api } from "@/lib/api";
 import type { Booking, LedgerEntry, LedgerEntryType, Property, PropertyRoiScope, Roi } from "@/lib/types";
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { Button, EmptyState, Eyebrow, Input, Select, Stat, TableWrap, Td, Th } from "@/components/ui";
+import { Button, EmptyState, Eyebrow, Input, Select, Stat, TableWrap, Td, Th, cx } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 import { formatWithSign } from "@/lib/regional";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { LEDGER_CATEGORIES, LEDGER_CATEGORY_LABELS, LEDGER_TYPE_LABELS, formatPct, unitLabel } from "@/lib/rentalsFormat";
 
 // Asset-local ledger, deliberately decoupled from Finance (Session 5): payouts
@@ -240,6 +241,7 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
 }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const isMobile = useIsMobile();
   const [showAdd, setShowAdd] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const scope = bookableProperties;
@@ -288,6 +290,67 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
     }
   }
 
+  const form = (e: LedgerEntry) => (
+    <EntryForm
+      currency={currency}
+      propertyId={propertyId}
+      bookings={bookings}
+      bookableProperties={scope}
+      entry={e}
+      onDone={refresh}
+    />
+  );
+
+  /** What an entry is about, and where the figure comes from. */
+  const what = (e: LedgerEntry) => (
+    <>
+      {LEDGER_CATEGORY_LABELS[e.category] ?? e.category}
+      {/* Whose row this is, when it is not the building's own. Without it a
+          unit's entries disappear into a total and the reader has no way to
+          tell which apartment earned or cost the money (Session RS, A.4). */}
+      {e.property_id !== propertyId && nameById.has(e.property_id) && (
+        <span className="ml-1.5 text-xs text-gray-400">· {nameById.get(e.property_id)}</span>
+      )}
+      {e.booking_id !== null && (
+        <Link to={`/rentals/bookings/${e.booking_id}`} className="ml-1.5 whitespace-nowrap text-xs text-accent-500 hover:underline">
+          booking →
+        </Link>
+      )}
+      {/* The receipt behind the figure (FB10, IMP3). Same shape as the booking
+          link above: an amount in this table used to be a number somebody typed,
+          with nothing to check it against. */}
+      {e.incoming_invoice_id !== null && (
+        <Link
+          to={`/finance/incoming/${e.incoming_invoice_id}`}
+          className="ml-1.5 whitespace-nowrap text-xs text-accent-500 hover:underline"
+        >
+          invoice →
+        </Link>
+      )}
+    </>
+  );
+
+  const amount = (e: LedgerEntry) => (
+    <span className={cx("font-medium whitespace-nowrap", TYPE_AMOUNT_STYLE[e.entry_type])}>
+      {TYPE_SIGN[e.entry_type]}{formatWithSign(e.amount, currency)}
+    </span>
+  );
+
+  const actions = (e: LedgerEntry) =>
+    e.is_auto ? (
+      <span
+        className="text-xs text-gray-400 cursor-help"
+        title="Derived from meter readings; correct the readings on the booking instead."
+      >
+        <Icon name="lock" inline /> auto
+      </span>
+    ) : (
+      <>
+        <Button variant="ghost" size="sm" onClick={() => { setEditId(e.id); setShowAdd(false); }}>Edit</Button>
+        <Button variant="danger-ghost" size="sm" onClick={() => remove(e)}>Delete</Button>
+      </>
+    );
+
   return (
     <div className="space-y-5">
       {roi && <RoiTiles roi={roi} currency={currency} />}
@@ -320,6 +383,29 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
           title="No entries yet"
           hint="Record the acquisition as an investment to start the ROI clock."
         />
+      ) : isMobile ? (
+        // On a phone the table ended before the amount, the one thing it is for.
+        <ul className="divide-y divide-border border-y border-border">
+          {entries.map((e) => (
+            <li key={e.id} className="py-2.5">
+              {editId === e.id ? form(e) : (
+                <>
+                  <div className="flex items-baseline gap-3">
+                    <p className="min-w-0 flex-1 text-base text-gray-900">{what(e)}</p>
+                    {amount(e)}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3">
+                    <p className="min-w-0 grow basis-40 text-sm text-gray-500">
+                      {formatDate(e.entry_date)} · {LEDGER_TYPE_LABELS[e.entry_type]}
+                      {e.note && ` · ${e.note}`}
+                    </p>
+                    <div className="flex items-center">{actions(e)}</div>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
       ) : (
         <TableWrap>
           <thead>
@@ -333,75 +419,18 @@ export default function FinanceTab({ propertyId, currency, bookableProperties = 
             {entries.map((e) => (
               editId === e.id ? (
                 <tr key={e.id}>
-                  <td colSpan={6} className="px-3 py-2 border-b border-border">
-                    <EntryForm
-                      currency={currency}
-                      propertyId={propertyId}
-                      bookings={bookings}
-                      bookableProperties={scope}
-                      entry={e}
-                      onDone={refresh}
-                    />
-                  </td>
+                  <td colSpan={6} className="px-3 py-2 border-b border-border">{form(e)}</td>
                 </tr>
               ) : (
                 <tr key={e.id} className="hover:bg-gray-50">
                   <Td className="text-gray-500 whitespace-nowrap">{formatDate(e.entry_date)}</Td>
                   <Td>{LEDGER_TYPE_LABELS[e.entry_type]}</Td>
-                  <Td>
-                    {LEDGER_CATEGORY_LABELS[e.category] ?? e.category}
-                    {/* Whose row this is, when it is not the building's own.
-                        Without it a unit's entries disappear into a total and
-                        the reader has no way to tell which apartment earned or
-                        cost the money (Session RS, A.4). */}
-                    {e.property_id !== propertyId && nameById.has(e.property_id) && (
-                      <span className="ml-1.5 text-xs text-gray-400">
-                        · {nameById.get(e.property_id)}
-                      </span>
-                    )}
-                    {e.booking_id !== null && (
-                      <Link to={`/rentals/bookings/${e.booking_id}`} className="ml-1.5 text-xs text-accent-500 hover:underline">
-                        booking →
-                      </Link>
-                    )}
-                    {/* The receipt behind the figure (FB10, IMP3). Same shape as
-                        the booking link above: an amount in this table used to
-                        be a number somebody typed, with nothing to check it
-                        against. */}
-                    {e.incoming_invoice_id !== null && (
-                      <Link
-                        to={`/finance/incoming/${e.incoming_invoice_id}`}
-                        className="ml-1.5 text-xs text-accent-500 hover:underline"
-                      >
-                        invoice →
-                      </Link>
-                    )}
-                  </Td>
-                  <Td className={`font-medium whitespace-nowrap ${TYPE_AMOUNT_STYLE[e.entry_type]}`}>
-                    {TYPE_SIGN[e.entry_type]}{formatWithSign(e.amount, currency)}
-                  </Td>
+                  <Td>{what(e)}</Td>
+                  <Td>{amount(e)}</Td>
                   <Td className="text-gray-400 max-w-52 truncate" title={e.note ?? undefined}>
                     {e.note ?? ""}
                   </Td>
-                  <Td className="text-right whitespace-nowrap">
-                    {e.is_auto ? (
-                      <span
-                        className="text-xs text-gray-400 cursor-help"
-                        title="Derived from meter readings; correct the readings on the booking instead."
-                      >
-                        <Icon name="lock" inline /> auto
-                      </span>
-                    ) : (
-                      <>
-                        <button onClick={() => { setEditId(e.id); setShowAdd(false); }} className="text-xs text-gray-400 hover:text-accent-600 mr-2">
-                          Edit
-                        </button>
-                        <button onClick={() => remove(e)} className="text-xs text-gray-400 hover:text-red-500">
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </Td>
+                  <Td className="text-right whitespace-nowrap">{actions(e)}</Td>
                 </tr>
               )
             ))}

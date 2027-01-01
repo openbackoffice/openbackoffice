@@ -132,11 +132,11 @@ export default function KbSection({
         {links.map((lnk) => (
           <div
             key={lnk.id}
-            className="flex items-center justify-between gap-2 text-xs py-1.5 px-2 bg-accent-50 rounded-lg group"
+            className="flex flex-wrap items-center justify-between gap-x-2 text-xs py-1.5 px-2 bg-accent-50 rounded-lg group"
           >
             <button
               onClick={() => setPreview(lnk.kb_path)}
-              className="text-accent-700 font-medium truncate text-left hover:underline min-w-0"
+              className="min-w-0 grow basis-40 max-md:min-h-[44px] text-accent-700 font-medium truncate text-left hover:underline"
               title="Preview"
             >
               {lnk.title}
@@ -146,7 +146,7 @@ export default function KbSection({
               {mayLink && (
                 <button
                   onClick={() => removeLink(lnk.id)}
-                  className={cx("text-gray-400 hover:text-red-600 max-md:-my-1.5 max-md:-mr-2", TOUCH_TARGET, REVEAL_ON_HOVER)}
+                  className={cx("text-gray-400 hover:text-red-600 max-md:-mb-1.5 max-md:-mr-2", TOUCH_TARGET, REVEAL_ON_HOVER)}
                   aria-label={`Unlink ${lnk.title}`}
                   title="Unlink"
                 >

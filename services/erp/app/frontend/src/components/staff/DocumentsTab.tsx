@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { EmployeeDocument, LeaveRequest } from "@/lib/types";
 import { useToast } from "@/components/Toast";
-import { Button, EmptyState, Eyebrow, Input, Select } from "@/components/ui";
+import { Button, EmptyState, Eyebrow, Input, Select, ROW_LEAD } from "@/components/ui";
 import { DOC_TYPES, DOC_TYPE_LABELS, fetchBlob, formatBytes, formatDateTime } from "@/lib/staffFormat";
 import { useSelectableUsers } from "@/lib/useSelectableUsers";
 import OneDriveLinkField, { OneDriveDocumentOpener } from "@/components/OneDriveLinkField";
@@ -218,7 +218,7 @@ export default function DocumentsTab({ employeeId }: { employeeId: number }) {
             // overflowing, which is a gap no amount of overflow checking sees.
             <li key={d.id} className="flex items-center gap-3 px-4 py-3 flex-wrap">
               <Icon name={typeIcon(d)} className="h-5 w-5 text-gray-500" />
-              <div className="min-w-0 flex-1">
+              <div className={ROW_LEAD}>
                 <p className="text-sm font-medium text-gray-900 truncate">{d.filename}</p>
                 <p className="text-xs text-gray-400">
                   {DOC_TYPE_LABELS[d.doc_type] ?? d.doc_type}
@@ -250,9 +250,9 @@ export default function DocumentsTab({ employeeId }: { employeeId: number }) {
                   </>
                 )}
                 {confirmDeleteId === d.id ? (
-                  <span className="text-xs">
-                    <button onClick={() => remove(d)} className="text-red-600 font-medium hover:underline">Confirm delete</button>
-                    <button onClick={() => setConfirmDeleteId(null)} className="ml-2 text-gray-400 hover:text-gray-600">Cancel</button>
+                  <span className="flex gap-1">
+                    <Button size="sm" variant="danger" onClick={() => remove(d)}>Confirm delete</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(null)}>Cancel</Button>
                   </span>
                 ) : (
                   <button onClick={() => setConfirmDeleteId(d.id)} className="text-xs text-gray-400 hover:text-red-500">

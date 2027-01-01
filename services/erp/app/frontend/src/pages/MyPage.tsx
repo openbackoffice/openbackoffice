@@ -4,7 +4,22 @@ import axios from "axios";
 import { formatDate } from "@/lib/datetime";
 import { api } from "@/lib/api";
 import Icon from "@/components/Icon";
-import { EmptyState, PageHeader } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  FLAT_ON_PHONE,
+  Input,
+  PageHeader,
+  ROW_LEAD,
+  Segmented,
+  Select,
+  Textarea,
+  TOUCH_TARGET,
+  cx,
+} from "@/components/ui";
 import { FieldGrid, SectionHeading } from "@/components/DetailPrimitives";
 import { useToast } from "@/components/Toast";
 import { DOC_TYPE_LABELS, fetchBlob, formatBytes } from "@/lib/staffFormat";
@@ -29,20 +44,33 @@ import type {
  * in the personnel file.
  */
 
-const inputCls =
-  "w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent-500";
+/** An entry in a list of this page: the text first, and what stands beside it goes
+ *  below it where there is no room. */
+const ENTRY =
+  "flex flex-wrap items-center gap-x-3 gap-y-1 border border-gray-100 rounded-lg px-3 py-2 bg-gray-50";
+
+type Section = "profile" | "documents" | "leave" | "review";
+
+const SECTIONS: { value: Section; label: string }[] = [
+  { value: "profile", label: "My details" },
+  { value: "documents", label: "Documents" },
+  { value: "leave", label: "Leave" },
+  { value: "review", label: "Annual review" },
+];
 
 function StatusBadge({ status }: { status: string }) {
   const tone =
     status === "approved"
-      ? "bg-green-50 text-green-700"
+      ? "success"
       : status === "rejected"
-      ? "bg-red-50 text-red-700"
+      ? "danger"
       : status === "cancelled"
-      ? "bg-gray-100 text-gray-500"
-      : "bg-amber-50 text-amber-700";
+      ? "neutral"
+      : "warning";
   return (
-    <span className={`text-xs px-1.5 py-0.5 rounded-full capitalize ${tone}`}>{status}</span>
+    <Badge tone={tone} className="capitalize">
+      {status}
+    </Badge>
   );
 }
 
@@ -161,38 +189,47 @@ function LeaveSection({ employeeId }: { employeeId: number }) {
 
       <div className="border-t border-gray-100 pt-4">
         <h2 className="text-sm font-semibold text-gray-900">Request leave</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-2">
-          <select
-            className={inputCls}
-            value={form.leave_type_id}
-            onChange={(e) => update({ leave_type_id: Number(e.target.value) })}
-          >
-            <option value={0}>Select leave type…</option>
-            {data.types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name_display}
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
-            className={inputCls}
-            value={form.start_date}
-            onChange={(e) => update({ start_date: e.target.value })}
-          />
-          <input
-            type="date"
-            className={inputCls}
-            value={form.end_date}
-            onChange={(e) => update({ end_date: e.target.value })}
-          />
+        {/* The dates carry labels: an iPhone draws an empty date field as an
+            empty box, and nothing said which of the two was the first day. */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+          <Field label="Type of leave" htmlFor="leave-type" className="max-md:col-span-2">
+            <Select
+              id="leave-type"
+              value={form.leave_type_id}
+              onChange={(e) => update({ leave_type_id: Number(e.target.value) })}
+            >
+              <option value={0}>Select leave type…</option>
+              {data.types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name_display}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="First day" htmlFor="leave-start">
+            <Input
+              id="leave-start"
+              type="date"
+              value={form.start_date}
+              onChange={(e) => update({ start_date: e.target.value })}
+            />
+          </Field>
+          <Field label="Last day" htmlFor="leave-end">
+            <Input
+              id="leave-end"
+              type="date"
+              value={form.end_date}
+              onChange={(e) => update({ end_date: e.target.value })}
+            />
+          </Field>
         </div>
-        <input
-          className={`${inputCls} mt-2`}
-          placeholder="Reason (optional)"
-          value={form.reason}
-          onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-        />
+        <Field label="Reason (optional)" htmlFor="leave-reason" className="mt-2">
+          <Input
+            id="leave-reason"
+            value={form.reason}
+            onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
+          />
+        </Field>
 
         {preview && (
           <div className="mt-2 space-y-1">
@@ -220,13 +257,9 @@ function LeaveSection({ employeeId }: { employeeId: number }) {
           </div>
         )}
 
-        <button
-          onClick={submit}
-          disabled={!canSubmit}
-          className="mt-2 bg-accent-fill text-accent-fg px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-accent-fill-hover disabled:opacity-40"
-        >
+        <Button variant="primary" className="mt-3" onClick={submit} disabled={!canSubmit}>
           {submitting ? "Submitting…" : "Submit request"}
-        </button>
+        </Button>
       </div>
 
       <div className="border-t border-gray-100 pt-4">
@@ -240,30 +273,24 @@ function LeaveSection({ employeeId }: { employeeId: number }) {
         ) : (
           <div className="space-y-1.5 mt-2">
             {data.requests.map((req) => (
-              <div
-                key={req.id}
-                className="flex items-center gap-3 border border-gray-100 rounded-lg px-3 py-2 bg-gray-50"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-900">{req.leave_type_name}</p>
-                  <p className="text-xs text-gray-500">
+              <div key={req.id} className={ENTRY}>
+                <div className={ROW_LEAD}>
+                  <p className="text-base md:text-sm text-gray-900">{req.leave_type_name}</p>
+                  <p className="text-sm md:text-xs text-gray-500">
                     {formatDate(req.start_date)} to {formatDate(req.end_date)} · {req.workdays_count} day
                     {req.workdays_count === "1" ? "" : "s"}
                     {req.half_day && " (half day)"}
                   </p>
                   {req.decision_note && (
-                    <p className="text-xs text-gray-500 mt-0.5">Note: {req.decision_note}</p>
+                    <p className="text-sm md:text-xs text-gray-500 mt-0.5">Note: {req.decision_note}</p>
                   )}
                 </div>
-                <StatusBadge status={req.status} />
-                {req.status === "submitted" && (
-                  <button
-                    onClick={() => withdraw(req.id)}
-                    className="text-xs border border-gray-200 text-gray-700 px-2 py-1 rounded-lg hover:bg-gray-100"
-                  >
-                    Withdraw
-                  </button>
-                )}
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={req.status} />
+                  {req.status === "submitted" && (
+                    <Button size="sm" onClick={() => withdraw(req.id)}>Withdraw</Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -324,7 +351,7 @@ function ReviewSection({ employeeId }: { employeeId: number }) {
         const locked = review.employee_input_released || review.status === "completed";
         return (
           <div key={review.id} className="border border-gray-100 rounded-lg p-4 space-y-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold text-gray-900">Review {review.year}</h3>
               <StatusBadge status={review.status} />
               {review.employee_input_released && (
@@ -334,16 +361,19 @@ function ReviewSection({ employeeId }: { employeeId: number }) {
 
             {(["employee_highlights", "employee_lowlights", "employee_general"] as const).map(
               (field) => (
-                <div key={field}>
-                  <label className="text-xs text-gray-500">
-                    {field === "employee_highlights"
+                <Field
+                  key={field}
+                  htmlFor={`${field}-${review.id}`}
+                  label={
+                    field === "employee_highlights"
                       ? "What went well"
                       : field === "employee_lowlights"
                       ? "What was difficult"
-                      : "Anything else"}
-                  </label>
-                  <textarea
-                    className={`${inputCls} min-h-[70px]`}
+                      : "Anything else"
+                  }
+                >
+                  <Textarea
+                    id={`${field}-${review.id}`}
                     disabled={locked}
                     value={value(field)}
                     onChange={(e) =>
@@ -353,24 +383,14 @@ function ReviewSection({ employeeId }: { employeeId: number }) {
                       }))
                     }
                   />
-                </div>
+                </Field>
               )
             )}
 
             {!locked && (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => save(review, false)}
-                  className="text-xs border border-gray-200 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100"
-                >
-                  Save draft
-                </button>
-                <button
-                  onClick={() => save(review, true)}
-                  className="text-xs bg-gray-900 text-bg px-3 py-1.5 rounded-lg"
-                >
-                  Share with manager
-                </button>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => save(review, false)}>Save draft</Button>
+                <Button variant="primary" onClick={() => save(review, true)}>Share with manager</Button>
               </div>
             )}
 
@@ -453,41 +473,20 @@ function ContactSection({ employeeId, profile }: { employeeId: number; profile: 
       <SectionHeading title="Contact" />
       {editing ? (
         <div className="space-y-2">
-          <label className="block">
-            <span className="block text-xs font-medium text-gray-500 mb-1">Address</span>
-            <input
-              className={inputCls}
-              value={address}
-              onChange={(ev) => setAddress(ev.target.value)}
-            />
-          </label>
-          <label className="block">
-            <span className="block text-xs font-medium text-gray-500 mb-1">Phone</span>
-            <input
-              type="tel"
-              className={inputCls}
-              value={phone}
-              onChange={(ev) => setPhone(ev.target.value)}
-            />
-          </label>
+          <Field label="Address" htmlFor="me-address">
+            <Input id="me-address" value={address} onChange={(ev) => setAddress(ev.target.value)} />
+          </Field>
+          <Field label="Phone" htmlFor="me-phone">
+            <Input id="me-phone" type="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} />
+          </Field>
           <p className="text-xs text-gray-400">
             Your email address is how you sign in, so the office changes that one.
           </p>
           <div className="flex gap-2 pt-1">
-            <button
-              onClick={save}
-              disabled={busy}
-              className="bg-accent-fill text-accent-fg px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-accent-fill-hover disabled:opacity-40"
-            >
+            <Button variant="primary" onClick={save} disabled={busy}>
               {busy ? "Saving…" : "Save"}
-            </button>
-            <button
-              onClick={() => setEditing(false)}
-              disabled={busy}
-              className="text-sm border border-gray-200 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100"
-            >
-              Cancel
-            </button>
+            </Button>
+            <Button onClick={() => setEditing(false)} disabled={busy}>Cancel</Button>
           </div>
         </div>
       ) : (
@@ -505,7 +504,7 @@ function ContactSection({ employeeId, profile }: { employeeId: number; profile: 
               setPhone(profile.phone ?? "");
               setEditing(true);
             }}
-            className="text-xs text-accent-500 hover:underline"
+            className={cx("text-left text-sm md:text-xs text-accent-500 hover:underline", TOUCH_TARGET)}
           >
             Moved or got a new number? Update it here
           </button>
@@ -644,40 +643,40 @@ function DocumentsSection({ employeeId }: { employeeId: number }) {
   return (
     <div className="space-y-1.5">
       {data.map((doc) => (
-        <div
-          key={doc.id}
-          className="flex items-center gap-3 border border-gray-100 rounded-lg px-3 py-2 bg-gray-50"
-        >
-          <span className="text-xs px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500 shrink-0">
-            {DOC_TYPE_LABELS[doc.doc_type] ?? doc.doc_type}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-gray-900 truncate" title={doc.filename}>
+        <div key={doc.id} className={ENTRY}>
+          <div className={ROW_LEAD}>
+            <p
+              className="text-base md:text-sm text-gray-900 break-words max-md:line-clamp-2 md:truncate"
+              title={doc.filename}
+            >
               {doc.filename}
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-sm md:text-xs text-gray-400">
               {formatDate(doc.uploaded_at)}
               {doc.size_bytes != null && ` · ${formatBytes(doc.size_bytes)}`}
               {doc.description && ` · ${doc.description}`}
             </p>
           </div>
-          {doc.external_url ? (
-            <a
-              href={doc.external_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-accent-500 hover:underline shrink-0"
-            >
-              Open <Icon name="external" inline />
-            </a>
-          ) : (
-            <button
-              onClick={() => download(doc)}
-              className="text-xs text-accent-500 hover:underline shrink-0"
-            >
-              Download
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            <Badge>{DOC_TYPE_LABELS[doc.doc_type] ?? doc.doc_type}</Badge>
+            {doc.external_url ? (
+              <a
+                href={doc.external_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cx("inline-flex items-center gap-1 text-sm md:text-xs text-accent-500 hover:underline", TOUCH_TARGET)}
+              >
+                Open <Icon name="external" inline />
+              </a>
+            ) : (
+              <button
+                onClick={() => download(doc)}
+                className={cx("text-sm md:text-xs text-accent-500 hover:underline", TOUCH_TARGET)}
+              >
+                Download
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </div>
@@ -688,7 +687,7 @@ export default function MyPage() {
   // FB6 added the first two. the operator’s brief was "eigenes profil / stammdaten,
   // eigene dokumente, abwesenheiten und anträge"; the page had the third only,
   // which is why a fresh employee account looked empty to him.
-  const [tab, setTab] = useState<"profile" | "documents" | "leave" | "review">("profile");
+  const [tab, setTab] = useState<Section>("profile");
   const [selected, setSelected] = useState<number | null>(null);
 
   const { data = [], isLoading } = useQuery<MyEmployee[]>({
@@ -743,9 +742,9 @@ export default function MyPage() {
           // Two records only when the same person is employed by both
           // companies — rare, so the switch stays out of the way until needed.
           data.length > 1 ? (
-            <select
+            <Select
+              dense
               aria-label="Employment record"
-              className={`${inputCls} w-auto`}
               value={active.employee_id}
               onChange={(e) => setSelected(Number(e.target.value))}
             >
@@ -754,40 +753,19 @@ export default function MyPage() {
                   {e.company_name}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : undefined
         }
       />
 
-      <div className="bg-card rounded-xl border border-gray-200 p-6 space-y-4">
-        <div className="flex gap-1 border-b border-gray-100 overflow-x-auto">
-          {(
-            [
-              ["profile", "My details"],
-              ["documents", "Documents"],
-              ["leave", "Leave"],
-              ["review", "Annual review"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`text-sm px-3 py-2 border-b-2 -mb-px whitespace-nowrap ${
-                tab === key
-                  ? "border-accent-500 text-accent-900 font-medium"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <Card className={cx("p-6 space-y-5", FLAT_ON_PHONE)}>
+        <Segmented tabs ariaLabel="Sections" value={tab} options={SECTIONS} onChange={setTab} />
 
         {tab === "profile" && <ProfileSection employeeId={active.employee_id} />}
         {tab === "documents" && <DocumentsSection employeeId={active.employee_id} />}
         {tab === "leave" && <LeaveSection employeeId={active.employee_id} />}
         {tab === "review" && <ReviewSection employeeId={active.employee_id} />}
-      </div>
+      </Card>
     </div>
   );
 }

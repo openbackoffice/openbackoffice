@@ -697,7 +697,7 @@ export default function RentalDetailPage() {
                     </Button>
                     {isAdmin && (
                       confirmDelete ? (
-                        <span className="ml-auto flex items-center gap-2 text-xs">
+                        <span className="ml-auto flex flex-wrap items-center justify-end gap-2 text-xs">
                           <span className="text-gray-500">Delete permanently? Only possible without booking or ledger history.</span>
                           <Button variant="danger" size="sm" onClick={deleteProperty}>Confirm delete</Button>
                           <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>

@@ -9,6 +9,8 @@ import { useToast } from "@/components/Toast";
 import TenantBadge from "@/components/TenantBadge";
 import {
   Badge, Button, Card, CardBody, EmptyState, Field, FilePicker, Input, Segmented, SkeletonList,
+  TEXT_ACTION,
+  cx,
 } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 
@@ -78,9 +80,9 @@ function DocumentRow({ doc, onChange }: { doc: RentalDocument; onChange: () => v
           : <>Closed {doc.closed_at ? formatDate(doc.closed_at.slice(0, 10)) : ""}{doc.note && <> · {doc.note}</>}</>}
       </p>
       {doc.bookings.length > 0 && (
-        <p className="text-sm text-gray-700 flex flex-wrap gap-x-3">
+        <p className="text-sm text-gray-700 flex flex-wrap gap-x-3 max-md:gap-y-2">
           {doc.bookings.map((b) => (
-            <Link key={b.id} to={`/rentals/bookings/${b.id}#payments`} className="text-accent-600 hover:underline">
+            <Link key={b.id} to={`/rentals/bookings/${b.id}#payments`} className={cx(TEXT_ACTION, "!text-sm")}>
               {b.label} <Icon name="external" inline />
             </Link>
           ))}
@@ -115,7 +117,7 @@ function DocumentRow({ doc, onChange }: { doc: RentalDocument; onChange: () => v
           <Button size="sm" variant="ghost" onClick={() => patch("reopen", "Reopened.")}>Reopen</Button>
         )}
         {doc.mail_id && (
-          <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${doc.mail_id}`}>Mail <Icon name="external" inline /></Link>
+          <Link className={cx(TEXT_ACTION, "!text-sm")} to={`/mail?mail=${doc.mail_id}`}>Mail <Icon name="external" inline /></Link>
         )}
       </div>
     </li>

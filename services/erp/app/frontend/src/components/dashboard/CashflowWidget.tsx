@@ -3,10 +3,10 @@ import { shortCompanyName } from "@/lib/tenantFormat";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
-import { formatWithSign } from "@/lib/regional";
+import { currencySymbol, formatAmount, formatWithSign } from "@/lib/regional";
 import WidgetCard from "@/components/dashboard/WidgetCard";
 import { MENU_BACKDROP_Z, MENU_Z, ScrollArea, TOUCH_TARGET, cx } from "@/components/ui";
-import { useIsTouchDevice } from "@/lib/useIsMobile";
+import { useIsMobile, useIsTouchDevice } from "@/lib/useIsMobile";
 import type { CashflowItem, CashflowOut } from "@/lib/types";
 import { formatDayShort } from "@/lib/datetime";
 
@@ -30,6 +30,7 @@ function FlowFigure({ label, total, currency, items, tone, size, align = "left" 
   size: string;
   align?: "left" | "right";
 }) {
+  const isMobile = useIsMobile();
   const amount = formatWithSign(total, currency);
   // A finger opens the list with a tap and closes it with one beside it; without
   // a mouse the hover never came (MOB-MAIL, 2026-12-29).
@@ -42,6 +43,7 @@ function FlowFigure({ label, total, currency, items, tone, size, align = "left" 
       <p
         title={amount ?? undefined}
         role={onTouch && hasItems ? "button" : undefined}
+        aria-haspopup={onTouch && hasItems ? "menu" : undefined}
         aria-expanded={onTouch && hasItems ? open : undefined}
         onClick={onTouch && hasItems ? () => setOpen((v) => !v) : undefined}
         className={cx(
@@ -51,7 +53,7 @@ function FlowFigure({ label, total, currency, items, tone, size, align = "left" 
           hasItems && "cursor-help underline decoration-dotted decoration-gray-300 underline-offset-2",
         )}
       >
-        {amount}
+        {isMobile ? formatAmount(total, 0) : amount}
       </p>
       {onTouch && open && (
         <div className={cx("fixed inset-0", MENU_BACKDROP_Z)} onClick={() => setOpen(false)} />
@@ -108,6 +110,7 @@ export default function CashflowWidget({ span = 1, settings = {} }: {
   span?: 1 | 2;
   settings?: Record<string, unknown>;
 }) {
+  const isMobile = useIsMobile();
   const { data } = useQuery<CashflowOut>({
     queryKey: ["dashboard-cashflow"],
     queryFn: () => api.get("/dashboard/cashflow").then((r) => r.data),
@@ -138,6 +141,9 @@ export default function CashflowWidget({ span = 1, settings = {} }: {
               <div key={t.tenant_id} className="min-w-0">
                 <p className="text-xs font-medium text-gray-700 mb-1.5 truncate">
                   {shortCompanyName(t.tenant_name)}
+                  {/* On a phone the currency stands here once instead of in front
+                      of three figures: "CHF 12 500.00" ended in an ellipsis. */}
+                  {isMobile && ` · ${currencySymbol(t.currency)}`}
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <FlowFigure
@@ -167,7 +173,7 @@ export default function CashflowWidget({ span = 1, settings = {} }: {
                         net >= 0 ? "text-gray-900" : "text-red-600",
                       )}
                     >
-                      {formatWithSign(t.net, t.currency)}
+                      {isMobile ? formatAmount(t.net, 0) : formatWithSign(t.net, t.currency)}
                     </p>
                   </div>
                 </div>

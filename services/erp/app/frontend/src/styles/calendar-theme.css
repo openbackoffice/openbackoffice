@@ -88,6 +88,12 @@
 }
 
 .rbc-header,
+.rbc-header + .rbc-header,
+.rbc-time-header.rbc-overflowing,
+.rbc-time-view .rbc-allday-cell + .rbc-allday-cell,
+/* Every half hour of the week. Left out until 2026-12-31, it stood in the
+   library's near-white across the dark theme. */
+.rbc-day-slot .rbc-time-slot,
 .rbc-month-row + .rbc-month-row,
 .rbc-day-bg + .rbc-day-bg,
 .rbc-time-header-content,
@@ -95,7 +101,9 @@
 .rbc-time-content > * + * > *,
 .rbc-timeslot-group,
 .rbc-agenda-view table.rbc-agenda-table thead > tr > th,
-.rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
+.rbc-agenda-view table.rbc-agenda-table tbody > tr > td,
+.rbc-agenda-view table.rbc-agenda-table tbody > tr > td + td,
+.rbc-agenda-view table.rbc-agenda-table tbody > tr + tr {
   border-color: var(--border);
 }
 
@@ -160,6 +168,40 @@
   line-height: 1rem;
 }
 
+/* A week on a phone is seven columns of 38px (2026-12-31). The library keeps 10px
+   of each free and the padding above took 10 more, so an arrival had 13px for its
+   text and "In 14:00" stood there letter by letter. */
+@media (max-width: 767.98px), (max-height: 479.98px) and (pointer: coarse) {
+  .rbc-day-slot .rbc-events-container {
+    margin-right: 1px;
+  }
+  .rbc-day-slot .rbc-event {
+    padding: 1px 2px;
+  }
+  .rbc-day-slot .rbc-event-content {
+    overflow-wrap: normal;
+  }
+  .rbc-header {
+    padding: 0.5rem 0;
+    font-size: 0.75rem;
+  }
+  .rbc-time-header-cell {
+    flex-shrink: 0;
+  }
+  /* "29" above "Tue": side by side they are wider than a seventh of a phone. The
+     button is as wide as its column, since a tap opens that day. */
+  .rbc-time-header .rbc-header .rbc-button-link {
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    word-spacing: 100vw;
+    text-align: center;
+  }
+  .rbc-agenda-view .rbc-agenda-event-cell {
+    overflow-wrap: anywhere;
+  }
+}
+
 .rbc-event:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 1px;
@@ -194,6 +236,13 @@
 
 .rbc-agenda-view table.rbc-agenda-table tbody > tr > td {
   color: var(--fg-secondary);
+}
+
+/* Only the absences use this view, and an absence lasts whole days: the column
+   said "All Day" on every line. */
+.rbc-agenda-view .rbc-agenda-time-cell,
+.rbc-agenda-view thead th:nth-child(2) {
+  display: none;
 }
 
 .rbc-agenda-empty {

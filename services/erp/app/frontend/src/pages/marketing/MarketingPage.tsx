@@ -526,7 +526,7 @@ function IntakeSection({ open, onShowSubscriber }: { open: boolean; onShowSubscr
             {formatDateTime(when)} · {intakeNote(row)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 max-md:gap-2">
           {row.mail_id && (
             <Button variant="ghost" size="sm" onClick={() => navigate(`/mail?mail=${row.mail_id}`)}>
               Open mail

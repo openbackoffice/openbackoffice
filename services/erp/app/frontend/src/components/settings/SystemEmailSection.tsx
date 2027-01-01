@@ -153,12 +153,13 @@ export default function SystemEmailSection() {
               placeholder={data.host ?? "mail.example.com"}
             />
           </Field>
-          {/* One column below sm: the Encryption select's longest option is
-              "From .env (STARTTLS)" and a <select> is as wide as its longest
-              option, so at half of a 293px column it had 240px of content in
-              129. Port and Encryption belong side by side where there is room
-              and under each other where there is not. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* The Encryption select's longest option is "From .env (STARTTLS)" and
+              a <select> is as wide as its longest option, so at half of a 293px
+              column it had 240px of content in 129. Port and Encryption belong
+              side by side where there is room and under each other where there is
+              not. The room is this CARD's: on a phone on its side the screen is
+              wide enough for two and the card, beside another one, is not. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))] gap-3">
             <Field label="Port" hint={`In effect: ${data.port}`}>
               <Input
                 type="number"
@@ -172,7 +173,6 @@ export default function SystemEmailSection() {
                 checkbox tied to the port. */}
             <Field label="Encryption" hint="465 uses implicit TLS regardless.">
               <Select
-                fluid
                 value={form.use_tls}
                 onChange={(e) => update("use_tls", e.target.value)}
               >

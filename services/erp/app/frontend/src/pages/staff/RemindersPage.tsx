@@ -8,7 +8,7 @@ import TenantBadge from "@/components/TenantBadge";
 import { useToast } from "@/components/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  Button, Card, CardBody, CardHeader, Field, Input, REVEAL_ON_HOVER, Select, TOUCH_TARGET, cx,
+  Button, Card, CardBody, CardHeader, Field, Input, REVEAL_ON_HOVER, ROW_LEAD, Select, TOUCH_TARGET, cx,
 } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 
@@ -200,8 +200,8 @@ export default function RemindersPage() {
     const due = t.effective_due_date ?? t.due_date;
     const moved = Boolean(t.due_date && t.effective_due_date && t.effective_due_date !== t.due_date);
     return (
-      <div className="flex items-start justify-between gap-3 py-2.5 px-3 bg-card-raised border border-border rounded-lg group">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 py-2.5 px-3 bg-card-raised border border-border rounded-lg group">
+        <div className={ROW_LEAD}>
           <p className="text-sm font-medium text-gray-900">{t.title}</p>
           <p className="text-xs text-gray-500">
             {due ? formatDate(due.slice(0, 10)) : "No date"}
@@ -222,11 +222,9 @@ export default function RemindersPage() {
             Done
           </button>
           {confirmDelete === t.id ? (
-            <span className="text-xs">
-              <span className="text-gray-500">Stop this reminder?</span>{" "}
-              <button onClick={() => remove(t.id)} className="text-red-500 hover:underline">Yes</button>
-              {" · "}
-              <button onClick={() => setConfirmDelete(null)} className="text-gray-400 hover:underline">No</button>
+            <span className="flex items-center gap-1">
+              <Button size="sm" variant="danger" onClick={() => remove(t.id)}>Stop reminder</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(null)}>Keep</Button>
             </span>
           ) : (
             <button

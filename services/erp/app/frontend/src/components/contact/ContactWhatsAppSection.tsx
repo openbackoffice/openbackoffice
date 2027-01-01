@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/datetime";
 import { useAuth } from "@/contexts/AuthContext";
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { Badge, Button, Card, CardBody, CardHeader, Modal, ScrollArea, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, Modal, ScrollArea, Textarea, ROW_LEAD } from "@/components/ui";
 
 // WA-FWD-1 (2026-10-25), the contact side of the WhatsApp forwarding: what the
 // tenant B phone received from this person, next to their mail.
@@ -274,14 +274,14 @@ export default function ContactWhatsAppSection({ personId, personName }: Props) 
               <ul className="space-y-1">
                 {unassigned.data.map((m) => (
                   <li key={m.id} className="py-1.5 px-2 bg-card-raised rounded-lg">
-                    <span className="flex items-start justify-between gap-3">
-                      <span className="min-w-0">
+                    <span className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                      <span className={ROW_LEAD}>
                         <span className="block text-xs text-gray-500 truncate">
                           {sender(m)} · {formatDateTime(m.occurred_at)}
                         </span>
                         <MessageText m={m} />
                       </span>
-                      <span className="flex gap-1 flex-shrink-0">
+                      <span className="ml-auto flex gap-1">
                         {replyFor !== m.id && (
                           <Button size="sm" variant="ghost" onClick={() => openReply(m.id)}>
                             Add our reply

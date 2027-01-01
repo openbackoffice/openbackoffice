@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
 import TenantBadge from "@/components/TenantBadge";
-import { Badge, Button, Card, CardBody, EmptyState, Select, SkeletonList } from "@/components/ui";
+import { Badge, Button, Card, CardBody, EmptyState, Select, SkeletonList, TEXT_ACTION, cx } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 import { formatWithSign } from "@/lib/regional";
 import { RentalDocumentsCard, RentalExportCard } from "@/components/rentals/RentalDocuments";
@@ -113,7 +113,7 @@ function TodoRow({ item, onDone }: { item: RentalPaymentTodo; onDone: () => void
         <Badge tone={k.tone}>{k.label}</Badge>
         <TenantBadge tenantId={item.tenant_id} short />
         {item.booking_id ? (
-          <Link to={`/rentals/bookings/${item.booking_id}#payments`} className="text-sm text-accent-600 hover:underline">
+          <Link to={`/rentals/bookings/${item.booking_id}#payments`} className={cx(TEXT_ACTION, "!text-sm")}>
             {item.label} <Icon name="external" inline />
           </Link>
         ) : (
@@ -128,7 +128,7 @@ function TodoRow({ item, onDone }: { item: RentalPaymentTodo; onDone: () => void
       {(item.kind === "check" || item.kind === "unreadable_mail" || item.mail_id || item.payment_id) && (
         <div className="flex items-center gap-2 flex-wrap">
           {item.mail_id && (
-            <Link className="text-sm text-accent-600 hover:underline" to={`/mail?mail=${item.mail_id}`}>Mail <Icon name="external" inline /></Link>
+            <Link className={cx(TEXT_ACTION, "!text-sm")} to={`/mail?mail=${item.mail_id}`}>Mail <Icon name="external" inline /></Link>
           )}
           {item.payment_id && <AssignStay paymentId={item.payment_id} onDone={onDone} />}
           {item.kind === "check" && item.review_id && (

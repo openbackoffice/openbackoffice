@@ -51,6 +51,7 @@ import {
   PageState,
   Select,
   Td,
+  ROW_LEAD,
 } from "@/components/ui";
 import { appLocale } from "@/lib/regional";
 
@@ -223,7 +224,7 @@ function CounterpartyPicker({ type, label, suggestedName, prefill, tenantId, onC
                     ? blockDeactivated(`/contacts/persons/${p.id}`)
                     : select("person", p.id, `${p.first_name} ${p.last_name}`)
                 }
-                className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-center justify-between gap-2 ${p.is_archived ? "text-gray-400" : "text-gray-700"}`}
+                className={`w-full max-md:min-h-[44px] text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-center justify-between gap-2 ${p.is_archived ? "text-gray-400" : "text-gray-700"}`}
               >
                 <span className="flex items-center gap-2 min-w-0 truncate">
                   {p.first_name} {p.last_name}
@@ -240,7 +241,7 @@ function CounterpartyPicker({ type, label, suggestedName, prefill, tenantId, onC
                     ? blockDeactivated(`/contacts/companies/${c.id}`)
                     : select("company", c.id, c.name)
                 }
-                className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-center justify-between gap-2 ${c.status === "archived" ? "text-gray-400" : "text-gray-700"}`}
+                className={`w-full max-md:min-h-[44px] text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-center justify-between gap-2 ${c.status === "archived" ? "text-gray-400" : "text-gray-700"}`}
               >
                 <span className="flex items-center gap-2 min-w-0 truncate">
                   {c.name}
@@ -1304,14 +1305,14 @@ export default function IncomingInvoiceDetailPage() {
                 <p className="text-sm text-gray-400">No line items.</p>
               ) : (
                 lineItems.map((li, idx) => (
-                  <div key={idx} className="flex gap-2 items-start">
+                  <div key={idx} className="flex flex-wrap gap-2 items-start">
                     <Input
                       fluid
                       type="text"
                       placeholder="Description"
                       value={li.description}
                       onChange={(e) => updateLine(idx, "description", e.target.value)}
-                      className="flex-1 min-w-0"
+                      className={ROW_LEAD}
                     />
                     <Input
                       fluid
@@ -1321,7 +1322,7 @@ export default function IncomingInvoiceDetailPage() {
                       min="0"
                       step="0.01"
                       onChange={(e) => updateLine(idx, "amount", e.target.value)}
-                      className="w-32 flex-shrink-0"
+                      className="min-w-0 grow basis-24 md:grow-0 md:basis-32"
                     />
                     <Button
                       variant="ghost"

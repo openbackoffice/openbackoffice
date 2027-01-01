@@ -5,7 +5,7 @@ import type { ChecklistAnchor, ChecklistItemKind, ChecklistTemplate, ChecklistTe
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { RentalsShell } from "@/components/rentals/RentalsNav";
-import { Badge, Button, Card, EmptyState, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, Select, TEXT_ACTION } from "@/components/ui";
 import { CHECKLIST_ANCHOR_LABELS, CHECKLIST_KIND_LABELS } from "@/lib/rentalsFormat";
 
 // Admin-only (matching the backend gates): templates describe the recurring
@@ -111,12 +111,12 @@ function TemplateEditor({ template, properties, onDone }: {
           <label className="block text-xs text-gray-500 mb-1">Template name *</label>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div>
+        <div className="max-w-full">
           <label className="block text-xs text-gray-500 mb-1">Applies to</label>
           {/* Both kinds support a default: a "Default — all properties"
               standalone list shows on every property's Checklist tab (fix
               2026-07-23 — before, defaults appeared nowhere). */}
-          <Select fluid value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
+          <Select fluid className="max-w-full" value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
             <option value="">
               {kind === "booking"
                 ? "Default (all properties without their own)"
@@ -125,9 +125,9 @@ function TemplateEditor({ template, properties, onDone }: {
             {properties.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
         </div>
-        <div>
+        <div className="max-w-full">
           <label className="block text-xs text-gray-500 mb-1">Type</label>
-          <Select fluid value={kind} onChange={(e) => setKind(e.target.value as ChecklistTemplateKind)}>
+          <Select fluid className="max-w-full" value={kind} onChange={(e) => setKind(e.target.value as ChecklistTemplateKind)}>
             <option value="booking">Booking flow (runs per stay)</option>
             <option value="standalone">Standalone list (rounds)</option>
           </Select>
@@ -169,6 +169,7 @@ function TemplateEditor({ template, properties, onDone }: {
             />
             <Select
               fluid
+              className="max-w-full"
               value={item.kind}
               onChange={(e) => patchItem(idx, { kind: e.target.value as ChecklistItemKind })}
               title="Meter-reading items offer the reading input right on the checklist"
@@ -321,20 +322,14 @@ export default function TemplatesPage() {
                     <Badge tone="success">Booking flow</Badge>
                   )}
                   <span className="ml-auto flex items-center gap-3">
-                    <button onClick={() => setEditingId(t.id)} className="text-xs text-accent-500 hover:underline">
-                      Edit
-                    </button>
+                    <button onClick={() => setEditingId(t.id)} className={TEXT_ACTION}>Edit</button>
                     {confirmDeleteId === t.id ? (
-                      <span className="text-xs">
-                        <button onClick={() => removeTemplate(t.id)} className="text-red-600 font-medium hover:underline">
-                          Confirm delete
-                        </button>
-                        <button onClick={() => setConfirmDeleteId(null)} className="ml-2 text-gray-400">Cancel</button>
+                      <span className="flex gap-1">
+                        <Button size="sm" variant="danger" onClick={() => removeTemplate(t.id)}>Confirm delete</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(null)}>Cancel</Button>
                       </span>
                     ) : (
-                      <button onClick={() => setConfirmDeleteId(t.id)} className="text-xs text-gray-400 hover:text-red-500">
-                        Delete…
-                      </button>
+                      <Button size="sm" variant="ghost" onClick={() => setConfirmDeleteId(t.id)}>Delete…</Button>
                     )}
                   </span>
                 </div>
@@ -343,17 +338,19 @@ export default function TemplatesPage() {
                 ) : (
                   <ul className="text-sm text-gray-600 space-y-1">
                     {t.items.map((i) => (
-                      <li key={i.id} className="flex items-center gap-2">
-                        <span className="w-1 h-1 rounded-full bg-gray-300 inline-block" />
-                        {i.title}
-                        {i.kind !== "generic" && (
-                          <Badge tone="info">{CHECKLIST_KIND_LABELS[i.kind]}</Badge>
-                        )}
-                        {t.kind === "booking" && (
-                          <span className="text-xs text-gray-400 ml-auto">
-                            {describeDue(i.anchor ?? "", String(i.offset_days))}
-                          </span>
-                        )}
+                      <li key={i.id} className="flex gap-2">
+                        <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-gray-300" />
+                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                          <span className="min-w-0 break-words">{i.title}</span>
+                          {i.kind !== "generic" && (
+                            <Badge tone="info">{CHECKLIST_KIND_LABELS[i.kind]}</Badge>
+                          )}
+                          {t.kind === "booking" && (
+                            <span className="text-xs text-gray-400 md:ml-auto">
+                              {describeDue(i.anchor ?? "", String(i.offset_days))}
+                            </span>
+                          )}
+                        </span>
                       </li>
                     ))}
                   </ul>

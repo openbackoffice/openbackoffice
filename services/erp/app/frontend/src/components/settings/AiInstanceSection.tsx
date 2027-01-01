@@ -114,7 +114,6 @@ export default function AiInstanceSection() {
               </dl>
 
               <TableWrap>
-                <table className="w-full text-sm">
                   <thead>
                     <tr>
                       <Th>Job</Th>
@@ -126,8 +125,8 @@ export default function AiInstanceSection() {
                   <tbody>
                     {data.local_lanes.map((l) => (
                       <tr key={l.lane}>
-                        <Td className="text-gray-500">{l.lane}</Td>
-                        <Td title={l.model}>{l.label}</Td>
+                        <Td className="min-w-40 text-gray-500">{l.lane}</Td>
+                        <Td className="min-w-40" title={l.model}>{l.label}</Td>
                         <Td>{PLACEMENT_TEXT[l.placement] ?? "?"}</Td>
                         <Td className="text-right tabular-nums">
                           {l.error
@@ -141,7 +140,6 @@ export default function AiInstanceSection() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
               </TableWrap>
             </div>
           )}

@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toast";
 import { useTenants } from "@/components/TenantBadge";
 import { formatMoney } from "@/lib/invoiceFormat";
 import { formatTime } from "@/lib/datetime";
+import { useIsMobile } from "@/lib/useIsMobile";
 import { fetchBlob } from "@/lib/staffFormat";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
 import {
@@ -28,6 +29,8 @@ import {
   Td,
   TableWrap,
   Th,
+  TEXT_ACTION,
+  cx,
 } from "@/components/ui";
 
 // Day end. The question this screen answers is "does the cash in the drawer
@@ -77,7 +80,7 @@ function GroupTable({
                   </Td>
                 )}
                 <Td className="text-right tabular-nums">{row.count}</Td>
-                <Td className="text-right tabular-nums" title={formatMoney(row.total, currency)}>
+                <Td className="text-right tabular-nums whitespace-nowrap" title={formatMoney(row.total, currency)}>
                   {formatMoney(row.total, currency)}
                 </Td>
               </tr>
@@ -238,14 +241,14 @@ function BitcoinPaymentLinks({ sale }: { sale: PosSale }) {
       target="_blank"
       rel="noopener noreferrer"
       title={title}
-      className="block text-xs text-accent-500 hover:underline whitespace-nowrap"
+      className={cx(TEXT_ACTION, "whitespace-nowrap")}
     >
       {children}
     </a>
   );
   if (sale.remote_payments.length === 0) return link("Invoice in BTCPay", "invoice");
   return (
-    <>
+    <span className="flex flex-wrap gap-x-4 max-md:gap-y-2 md:flex-col">
       {sale.remote_payments.map((p) => {
         // On-chain ids are `<txid>-<vout>`; a wallet shows the bare txid, so
         // the short form is cut from that, not from the output number.
@@ -256,12 +259,17 @@ function BitcoinPaymentLinks({ sale }: { sale: PosSale }) {
           `${p.id} (${p.status}). Opens the invoice in BTCPay.`,
         );
       })}
-    </>
+    </span>
   );
+}
+
+function soldItems(sale: PosSale): string {
+  return sale.lines.map((l) => `${Number(l.quantity)}× ${l.description}`).join(", ");
 }
 
 export default function JournalPage() {
   const toast = useToast();
+  const isMobile = useIsMobile();
   const queryClient = useQueryClient();
   const book = useSaleBooks();
   const tenants = useTenants();
@@ -302,6 +310,22 @@ export default function JournalPage() {
       toast("Could not open the receipt.", "error");
     }
   }
+
+  const saleActions = (sale: PosSale) => (
+    <>
+      <Button size="sm" onClick={() => setHanding(sale)}>QR</Button>
+      <Button size="sm" onClick={() => openReceipt(sale)}>Receipt</Button>
+      <PrintPdfButton
+        url={`/pos/sales/${sale.id}/receipt`}
+        label=""
+        title="Print the receipt"
+        onPrinted={() => void book(sale, "printed")}
+      />
+      {!sale.voided_at && (
+        <Button size="sm" variant="danger-ghost" onClick={() => setVoiding(sale)}>Void</Button>
+      )}
+    </>
+  );
 
   // Built here, not read from Content-Disposition: that header is not exposed to
   // JS cross-origin unless the server opts in, so in dev (Vite on :5173, API on
@@ -497,6 +521,32 @@ export default function JournalPage() {
               <CardBody className="p-0">
                 {sales.length === 0 ? (
                   <EmptyState title="Nothing sold in this period" />
+                ) : isMobile ? (
+                  <ul className="divide-y divide-border">
+                    {sales.map((sale) => (
+                      <li key={sale.id} className="px-4 py-2.5">
+                        <div className="flex items-baseline gap-3">
+                          <p className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-base text-gray-900">
+                            {sale.receipt_number}
+                            <SaleStateBadges sale={sale} />
+                          </p>
+                          <span className="whitespace-nowrap font-medium tabular-nums text-gray-900">
+                            {formatMoney(sale.total_amount, sale.currency)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-gray-500">
+                          {[formatTime(sale.sold_at), sale.payment_label, sale.seller_name].filter(Boolean).join(" · ")}
+                        </p>
+                        <p className="text-sm text-gray-500">{soldItems(sale)}</p>
+                        <div className="text-xs text-gray-500">
+                          <SaleBooks sale={sale} lead="In the books:" />
+                          <p>Guest copy: <DeliveryLine delivery={sale.delivery} /></p>
+                          <BitcoinPaymentLinks sale={sale} />
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-2">{saleActions(sale)}</div>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
                   <TableWrap>
                     <thead>
@@ -531,17 +581,13 @@ export default function JournalPage() {
                           <Td className="text-xs">
                             <SaleBooks sale={sale} />
                           </Td>
-                          <Td className="text-gray-500">
-                            {sale.lines
-                              .map((l) => `${Number(l.quantity)}× ${l.description}`)
-                              .join(", ")}
-                          </Td>
+                          <Td className="min-w-48 text-gray-500">{soldItems(sale)}</Td>
                           <Td className="text-gray-500">
                             {sale.payment_label}
                             <BitcoinPaymentLinks sale={sale} />
                           </Td>
                           <Td className="text-gray-500">{sale.seller_name ?? "—"}</Td>
-                          <Td className="text-xs">
+                          <Td className="min-w-40 text-xs">
                             <DeliveryLine delivery={sale.delivery} />
                           </Td>
                           <Td
@@ -551,29 +597,7 @@ export default function JournalPage() {
                             {formatMoney(sale.total_amount, sale.currency)}
                           </Td>
                           <Td className="text-right whitespace-nowrap">
-                            <span className="inline-flex gap-1.5">
-                              <Button size="sm" onClick={() => setHanding(sale)}>
-                                QR
-                              </Button>
-                              <Button size="sm" onClick={() => openReceipt(sale)}>
-                                Receipt
-                              </Button>
-                              <PrintPdfButton
-                                url={`/pos/sales/${sale.id}/receipt`}
-                                label=""
-                                title="Print the receipt"
-                                onPrinted={() => void book(sale, "printed")}
-                              />
-                              {!sale.voided_at && (
-                                <Button
-                                  size="sm"
-                                  variant="danger-ghost"
-                                  onClick={() => setVoiding(sale)}
-                                >
-                                  Void
-                                </Button>
-                              )}
-                            </span>
+                            <span className="inline-flex gap-1.5">{saleActions(sale)}</span>
                           </Td>
                         </tr>
                       ))}

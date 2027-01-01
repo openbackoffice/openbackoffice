@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { api } from "@/lib/api";
+import { formatDate } from "@/lib/datetime";
 import { Button, Field, Input } from "@/components/ui";
 
 // Shared edit form for a relationship's details (role, start/end date, note).
@@ -118,8 +119,8 @@ export default function RelationshipEditForm({
 }
 
 export function formatRelSpan(start: string | null, end: string | null): string | null {
-  if (start && end) return `${start} to ${end}`;
-  if (start) return `since ${start}`;
-  if (end) return `until ${end}`;
+  if (start && end) return `${formatDate(start)} to ${formatDate(end)}`;
+  if (start) return `since ${formatDate(start)}`;
+  if (end) return `until ${formatDate(end)}`;
   return null;
 }

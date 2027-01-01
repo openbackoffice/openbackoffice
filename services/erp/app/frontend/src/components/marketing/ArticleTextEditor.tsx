@@ -1,6 +1,6 @@
 import { useState, type RefObject } from "react";
 import { insertBlock, insertInline, markdownLink, youtubeId, youtubeMarker } from "@/lib/textInsert";
-import { Badge, Button, Field, Input, Segmented, Textarea } from "@/components/ui";
+import { Badge, Button, Field, Input, Segmented, Textarea, ROW_LEAD, cx } from "@/components/ui";
 
 export type Lang = "en" | "de";
 
@@ -130,7 +130,7 @@ export default function ArticleTextEditor({
 
       {emptyTranslation && !locked && (
         <div className="flex flex-wrap items-center gap-2 rounded border border-border bg-card-raised p-2">
-          <p className="flex-1 text-sm text-gray-500">
+          <p className={cx(ROW_LEAD, "text-sm text-gray-500")}>
             The {LABEL[active]} version is empty. It is translated from the {LABEL[sourceLang]} original.
           </p>
           {onTranslate && (

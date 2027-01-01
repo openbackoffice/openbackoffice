@@ -10,7 +10,7 @@ import { useToast } from "@/components/Toast";
 import { AccrualShortfallBadge, HistoricBadge, LeaveStatusBadge, PeakSeasonBadge, SelfServiceBadge } from "@/components/staff/StaffBadges";
 import SelfServiceLinks from "@/components/staff/SelfServiceLinks";
 import TimeOffCredits from "@/components/staff/TimeOffCredits";
-import { Badge, Button, Eyebrow, Input } from "@/components/ui";
+import { Badge, Button, Eyebrow, Input, TEXT_ACTION } from "@/components/ui";
 import { formatDate, leaveTypeColor } from "@/lib/staffFormat";
 import { PrintPdfButton } from "@/components/PrintPdfButton";
 
@@ -241,11 +241,11 @@ function SignedDocuments({ employeeId, request }: { employeeId: number; request:
   }
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1 max-md:space-y-2">
       {mine.map((d) => (
         <div key={d.id} className="flex items-center gap-2 flex-wrap">
           {d.external_url ? (
-            <a href={d.external_url} target="_blank" rel="noreferrer" className="text-xs text-accent-500 hover:underline">
+            <a href={d.external_url} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
               Signed document <Icon name="external" inline />
             </a>
           ) : (
@@ -260,13 +260,9 @@ function SignedDocuments({ employeeId, request }: { employeeId: number; request:
             value=""
             onChange={(v) => { if (v) void attach(v); }}
           />
-          <button
-            onClick={() => setAttaching(false)}
-            disabled={busy}
-            className="text-xs text-gray-400 hover:text-gray-600"
-          >
+          <Button size="sm" variant="ghost" onClick={() => setAttaching(false)} disabled={busy}>
             Cancel
-          </button>
+          </Button>
         </div>
       ) : (
         // Drafts excluded on purpose: there is nothing signed yet, and offering
@@ -274,7 +270,7 @@ function SignedDocuments({ employeeId, request }: { employeeId: number; request:
         request.status !== "draft" && (
           <button
             onClick={() => setAttaching(true)}
-            className="text-xs text-accent-500 hover:underline"
+            className={TEXT_ACTION}
           >
             {mine.length > 0 ? "Attach another signed document…" : "Attach signed document…"}
           </button>

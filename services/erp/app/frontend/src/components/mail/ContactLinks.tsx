@@ -141,18 +141,18 @@ export default function ContactLinks({ mail }: Props) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 max-md:gap-2">
         {mail.contact_links.map((l) => {
           const label = l.person_name ?? l.company_name ?? "Unknown";
           return (
             <span
               key={l.id}
-              className="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-700 rounded-full pl-2.5 pr-1 py-0.5"
+              className="inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-700 rounded-full pl-2.5 md:pr-1 md:py-0.5"
               title={`CRM link (${l.match_type})`}
             >
               <Link
                 to={l.person_id ? `/contacts/persons/${l.person_id}` : `/contacts/companies/${l.company_id}`}
-                className="inline-flex items-center gap-1 hover:underline"
+                className={cx("inline-flex items-center gap-1 hover:underline", TOUCH_HIT)}
               >
                 {l.person_id && <Icon name="user" className="h-3.5 w-3.5 text-gray-500" />}
                 {label}
@@ -162,7 +162,10 @@ export default function ContactLinks({ mail }: Props) {
                 disabled={busy}
                 title="Detach from this contact"
                 aria-label={`Detach from ${label}`}
-                className="flex h-6 w-6 items-center justify-center rounded-full text-gray-400 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500"
+                className={cx(
+                  "flex h-6 w-6 items-center justify-center rounded-full text-gray-400 hover:text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-500",
+                  TOUCH_HIT,
+                )}
               >
                 <Icon name="close" className="h-3.5 w-3.5" />
               </button>
@@ -205,7 +208,7 @@ export default function ContactLinks({ mail }: Props) {
                   <button
                     onClick={() => attach(c)}
                     disabled={busy}
-                    className="w-full text-left px-3 py-2 text-xs hover:bg-gray-100 disabled:opacity-50"
+                    className="w-full max-md:min-h-[44px] text-left px-3 py-2 text-xs hover:bg-gray-100 disabled:opacity-50"
                   >
                     {c.label}
                     {c.sub && <span className="text-gray-400 ml-1">{c.sub}</span>}

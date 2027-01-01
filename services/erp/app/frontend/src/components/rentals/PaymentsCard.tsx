@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -6,9 +6,10 @@ import type { Booking, BookingMoney, RentalCollection, RentalPaymentLine, Rental
 import Icon from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { SectionHeading } from "@/components/DetailPrimitives";
-import { Badge, Button, Field, Input, Select, TableWrap, Td, Th } from "@/components/ui";
+import { Badge, Button, Field, Input, Select, TOUCH_TARGET, TableWrap, Td, Th, cx, TEXT_ACTION } from "@/components/ui";
 import { formatDate } from "@/lib/staffFormat";
 import { formatWithSign } from "@/lib/regional";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 /** RENT-FIN-1: what was paid for this stay, row by row, and the status in
  *  words. The rows come from the payment mails (PayBridge, Airbnb), the
@@ -166,6 +167,7 @@ function PaymentRow({ line, currency, onChanged }: {
   line: RentalPaymentLine; currency: string; onChanged: () => void;
 }) {
   const toast = useToast();
+  const isMobile = useIsMobile();
   const confirmed = line.state === "bank_confirmed";
 
   async function toggleBank() {
@@ -191,17 +193,15 @@ function PaymentRow({ line, currency, onChanged }: {
   // out; the fee lives on the payment, not on its share of this booking.
   const feeValue = line.fee ?? (line.source === "paybridge_card" ? line.payment_fee : null);
   const fee = feeValue != null ? formatWithSign(feeValue, currency) : null;
-  return (
-    <tr className={line.counts_as_paid ? "" : "text-gray-500"}>
-      <Td className="whitespace-nowrap">{formatDate(line.paid_on)}</Td>
-      <Td>
-        <div>{SOURCE_LABEL[line.source]}</div>
+  const feeByHand = line.payment_fee === null && FEE_BY_HAND.includes(line.source);
+  const details = (
+      <>
         {line.external_id && <div className="text-xs text-gray-400">{line.external_id}</div>}
         {line.shared_with_booking_ids.length > 0 && (
-          <div className="text-xs text-gray-400">
-            Also covers{" "}
-            {line.shared_with_booking_ids.map((id, i) => (
-              <span key={id}>{i > 0 && ", "}<Link className="text-accent-600 hover:underline" to={`/rentals/bookings/${id}`}>#{id}</Link></span>
+          <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-gray-400">
+            Also covers
+            {line.shared_with_booking_ids.map((id) => (
+              <Link key={id} className={TEXT_ACTION} to={`/rentals/bookings/${id}`}>#{id}</Link>
             ))}
           </div>
         )}
@@ -212,38 +212,82 @@ function PaymentRow({ line, currency, onChanged }: {
           <div className="text-xs text-gray-400">Settles card payments already counted; shows the fee</div>
         )}
         {line.note && <div className="text-xs text-gray-400">{line.note}</div>}
+      </>
+  );
+  const bank = (
+    <button
+      type="button"
+      onClick={toggleBank}
+      className={cx("text-left", TOUCH_TARGET)}
+      title={confirmed ? "Found on the bank statement. Click to undo." : "Tick when it is on the bank statement"}
+    >
+      <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? <>Bank <Icon name="check" inline /></> : "Announced"}</Badge>
+    </button>
+  );
+  const actions = (
+    <>
+      {line.mail_id && (
+        <Link className="inline-flex items-center gap-1 text-sm text-accent-600 hover:underline mr-3" to={`/mail?mail=${line.mail_id}`}>Mail <Icon name="external" inline /></Link>
+      )}
+      {line.editable && (
+        <Button size="sm" variant="ghost" onClick={remove}>Remove</Button>
+      )}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <PaymentItem source={SOURCE_LABEL[line.source]} amount={formatWithSign(line.amount, currency)} quiet={!line.counts_as_paid}>
+        <p className="text-sm text-gray-500">
+          {formatDate(line.paid_on)} · {fee ? `Fee ${fee}` : "Fee not known yet"}
+        </p>
+        {details}
+        <div className="flex flex-wrap items-center gap-x-3">
+          {bank}
+          {!fee && feeByHand && <FeeEntry paymentId={line.id} onChanged={onChanged} />}
+          {actions}
+        </div>
+      </PaymentItem>
+    );
+  }
+  return (
+    <tr className={line.counts_as_paid ? "" : "text-gray-500"}>
+      <Td className="whitespace-nowrap">{formatDate(line.paid_on)}</Td>
+      <Td className="min-w-40">
+        <div>{SOURCE_LABEL[line.source]}</div>
+        {details}
       </Td>
       <Td className="text-right whitespace-nowrap">{formatWithSign(line.amount, currency)}</Td>
       <Td className="text-right whitespace-nowrap">
-        {fee ?? (line.payment_fee === null && FEE_BY_HAND.includes(line.source)
+        {fee ?? (feeByHand
           ? <FeeEntry paymentId={line.id} onChanged={onChanged} />
           : <span className="text-gray-400">not known yet</span>)}
       </Td>
-      <Td>
-        <button
-          type="button"
-          onClick={toggleBank}
-          className="text-left"
-          title={confirmed ? "Found on the bank statement. Click to undo." : "Tick when it is on the bank statement"}
-        >
-          <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? <>Bank <Icon name="check" inline /></> : "Announced"}</Badge>
-        </button>
-      </Td>
-      <Td className="whitespace-nowrap">
-        {line.mail_id && (
-          <Link className="text-sm text-accent-600 hover:underline mr-3" to={`/mail?mail=${line.mail_id}`}>Mail <Icon name="external" inline /></Link>
-        )}
-        {line.editable && (
-          <Button size="sm" variant="ghost" onClick={remove}>Remove</Button>
-        )}
-      </Td>
+      <Td>{bank}</Td>
+      <Td className="whitespace-nowrap">{actions}</Td>
     </tr>
+  );
+}
+
+/** A payment on a phone. In the table there, the amount was off the screen. */
+function PaymentItem({ source, amount, quiet = false, children }: {
+  source: string; amount: string | null; quiet?: boolean; children: ReactNode;
+}) {
+  return (
+    <li className="py-2.5">
+      <div className="flex items-baseline gap-3">
+        <span className={cx("min-w-0 flex-1 text-base", quiet ? "text-gray-500" : "text-gray-900")}>{source}</span>
+        <span className={cx("whitespace-nowrap font-medium tabular-nums", quiet ? "text-gray-500" : "text-gray-900")}>{amount}</span>
+      </div>
+      {children}
+    </li>
   );
 }
 
 export default function PaymentsCard({ booking, tenantId }: { booking: Booking; tenantId: number | undefined }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const isMobile = useIsMobile();
   const [adding, setAdding] = useState(false);
   const key = ["booking-payments", booking.id];
   const { data: money } = useQuery<BookingMoney>({
@@ -352,6 +396,16 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
       </div>
 
       {money.payments.length > 0 || money.bitcoin.length > 0 ? (
+        isMobile ? (
+          <ul className="divide-y divide-border border-y border-border">
+            {money.payments.map((l) => <PaymentRow key={l.id} line={l} currency={cur} onChanged={refresh} />)}
+            {money.bitcoin.map((b) => (
+              <PaymentItem key={`btc-${b.id}`} source="Bitcoin (pay page)" amount={formatWithSign(b.amount, cur)}>
+                <p className="text-sm text-gray-500">{formatDate(b.paid_on)} · See the Bitcoin card</p>
+              </PaymentItem>
+            ))}
+          </ul>
+        ) : (
         <TableWrap>
             <thead>
               <tr>
@@ -371,6 +425,7 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
               ))}
             </tbody>
         </TableWrap>
+        )
       ) : (
         <p className="text-sm text-gray-500">
           {money.collection === "platform_collects"

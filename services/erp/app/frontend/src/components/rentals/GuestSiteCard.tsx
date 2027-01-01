@@ -101,7 +101,7 @@ export default function GuestSiteCard({ booking }: { booking: Booking }) {
           <p className="text-xs text-gray-400">
             The guest emails carry these links already. Copy one to send it by WhatsApp or in the platform chat.
           </p>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1.5 max-md:space-y-2">
             {links.map((l) => (
               <li key={l.label} className="flex items-center gap-2 min-w-0">
                 <span className="text-xs text-gray-400 w-28 shrink-0">{l.label}</span>

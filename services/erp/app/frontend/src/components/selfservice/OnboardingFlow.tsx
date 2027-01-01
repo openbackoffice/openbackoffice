@@ -1,6 +1,7 @@
 import Icon from "@/components/Icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { formatDate } from "@/lib/datetime";
 import { splitScanResult } from "@/lib/scanMerge";
 import type { ScanConflict } from "@/lib/scanMerge";
 import type {
@@ -367,7 +368,7 @@ function WelcomeStep({ context, companyName, expiresAt }: {
       <p className="text-xs text-gray-400">
         If anything above is wrong, you can correct it on the next screens — the office
         checks everything before it goes into your file. This link works until{" "}
-        {expiresAt ? expiresAt.split("T")[0] : "shortly"}.
+        {expiresAt ? formatDate(expiresAt) : "shortly"}.
       </p>
     </div>
   );
@@ -573,7 +574,7 @@ function SummaryStep({ draft, photos }: {
 }) {
   const rows: [string, string | null | undefined][] = [
     ["Name", [draft.first_name, draft.last_name].filter(Boolean).join(" ") || null],
-    ["Date of birth", draft.date_of_birth],
+    ["Date of birth", draft.date_of_birth ? formatDate(draft.date_of_birth) : null],
     ["ID / passport", draft.id_number],
     ["Address", draft.address],
     ["Phone", draft.phone],
@@ -588,9 +589,9 @@ function SummaryStep({ draft, photos }: {
       <p className="text-sm text-gray-700">Please confirm everything is correct.</p>
       <dl className="rounded-lg border border-border bg-card-raised p-3 space-y-1.5 text-sm">
         {rows.filter(([, v]) => v).map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-3">
+          <div key={label} className="flex flex-wrap gap-x-3">
             <dt className="text-gray-500">{label}</dt>
-            <dd className="text-gray-900 text-right break-words">{value}</dd>
+            <dd className="ml-auto min-w-0 text-gray-900 text-right break-words">{value}</dd>
           </div>
         ))}
       </dl>

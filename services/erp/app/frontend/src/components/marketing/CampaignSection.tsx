@@ -679,7 +679,7 @@ function CampaignEditor({
               />
               <Stat
                 size="xs"
-                label="Readers who clicked"
+                label="Who clicked"
                 value={`${clicks.human_people} of ${clicks.recipients}`}
               />
               <Stat size="xs" label="Links" value={String(clicks.links.length)} />

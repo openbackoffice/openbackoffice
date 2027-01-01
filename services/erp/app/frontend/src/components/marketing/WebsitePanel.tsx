@@ -11,7 +11,7 @@ import type {
   ContentWebsiteBuild,
   ContentWebsiteState,
 } from "@/lib/types";
-import { Badge, Button, Card, CardBody, Eyebrow, Field, Input, ScrollArea, Textarea, cx } from "@/components/ui";
+import { Badge, Button, Card, CardBody, Eyebrow, Field, Input, ScrollArea, Textarea, cx, ROW_LEAD } from "@/components/ui";
 
 function errorText(error: unknown, fallback: string): string {
   const detail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
@@ -248,7 +248,7 @@ export default function WebsitePanel({
 
             {s.can_move_company && (
               <div className="flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 p-2">
-                <p className="flex-1 text-sm text-gray-700">
+                <p className={cx(ROW_LEAD, "text-sm text-gray-700")}>
                   This article belongs to {s.company_name}; the website belongs to {s.website_company_name}.
                 </p>
                 <Button size="sm" onClick={() => move.mutate()} disabled={busy}>

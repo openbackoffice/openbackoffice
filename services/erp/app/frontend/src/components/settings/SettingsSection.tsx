@@ -41,15 +41,15 @@ export function SettingsSection({
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => onToggle(id)}
-        className="w-full flex items-start justify-between gap-3 py-3 border-b border-border text-left rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+        className="w-full flex flex-wrap items-start justify-between gap-x-3 py-3 border-b border-border text-left rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 grow basis-40">
           <span id={`${bodyId}-title`} className="block text-lg font-medium text-gray-900">
             {title}
           </span>
           {description && <span className="block text-xs text-gray-500 mt-0.5">{description}</span>}
         </span>
-        <span className="flex items-center gap-2 flex-wrap justify-end flex-shrink-0 pt-1">
+        <span className="ml-auto flex items-center gap-2 flex-wrap justify-end pt-1">
           {summary}
           <svg
             aria-hidden="true"

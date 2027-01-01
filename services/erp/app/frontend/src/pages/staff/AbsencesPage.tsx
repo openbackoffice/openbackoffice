@@ -130,6 +130,26 @@ function absenceStyle(b: AbsenceBlock) {
   };
 }
 
+/** A line of the agenda: the colour as a dot. The library paints the whole line in
+ *  it, the date included, and the list's grey text on that was not readable. */
+function AgendaLine({ event }: { event: CalendarEvent }) {
+  const color = event.reminder
+    ? REMINDER_COLOR
+    : event.holiday
+      ? HOLIDAY_COLOR
+      : leaveTypeColor(event.block!.leave_type_code);
+  const requested = event.block?.status === "submitted";
+  return (
+    <span className="flex items-baseline gap-2">
+      <span
+        className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+        style={{ border: `1.5px solid ${color}`, backgroundColor: requested ? "transparent" : color }}
+      />
+      <span className="min-w-0">{event.title}</span>
+    </span>
+  );
+}
+
 export default function AbsencesPage() {
   const [params, setParams] = useSearchParams();
   const employeeFilter = params.get("employee") ? Number(params.get("employee")) : null;
@@ -402,7 +422,9 @@ export default function AbsencesPage() {
                   onView={(v: View) => setParam("view", v)}
                   onNavigate={(d) => setParam("date", format(d, "yyyy-MM-dd"))}
                   popup
-                  components={{ toolbar: () => null }}
+                  // The 24-hour clock, as in the booking calendar.
+                  formats={{ timeGutterFormat: "HH:mm", agendaDateFormat: "EEE d MMM" }}
+                  components={{ toolbar: () => null, agenda: { event: AgendaLine } }}
                   onSelectEvent={(ev: CalendarEvent) => ev.block && setSelected(ev.block)}
                   dayPropGetter={(d: Date) =>
                     holidayDates.has(format(d, "yyyy-MM-dd"))
@@ -413,6 +435,7 @@ export default function AbsencesPage() {
                   // literal is the one size the text scale cannot grow.
                   // `.rbc-event` owns it, in rem.
                   eventPropGetter={(ev: CalendarEvent) => {
+                    if (view === "agenda") return {};
                     if (ev.reminder) {
                       return {
                         style: {
@@ -438,7 +461,7 @@ export default function AbsencesPage() {
             )}
           </div>
           <p className="text-xs text-gray-500">
-            {absenceCount} absence{absenceCount !== 1 ? "s" : ""}. Dashed is requested, solid is approved. Public
+            {absenceCount} absence{absenceCount !== 1 ? "s" : ""}. {view === "agenda" ? "A ring is requested, a dot is approved." : "Dashed is requested, solid is approved."} Public
             holidays cost no leave quota; "(observed)" marks the Monday off after a holiday falls on a Sunday (Public
             Holidays Act §2(1)).
           </p>

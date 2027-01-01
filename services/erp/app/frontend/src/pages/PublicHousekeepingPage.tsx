@@ -125,7 +125,7 @@ export default function PublicHousekeepingPage() {
 
   useEffect(() => {
     pub
-      .get(`/housekeeping/${token}`)
+      .get<HkPage>(`/housekeeping/${token}`)
       .then((r) => setPage(r.data))
       .catch((err: unknown) =>
         setFailed(detail(err) ?? "This page could not be loaded. Check the connection and try again."),

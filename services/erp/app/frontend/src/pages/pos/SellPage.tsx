@@ -308,16 +308,21 @@ export default function SellPage() {
         <p className="text-sm text-gray-400">Tap a product to start.</p>
       ) : (
         <ScrollArea max="lg" className="-mx-1 px-1">
-          <div className="space-y-2">
+          <div className="space-y-3">
+            {/* The name in full: with the buttons beside it, two products that begin
+                alike were both "Replace th…". */}
             {lines.map((p) => (
-              <div key={p.id} className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-gray-900 truncate">{p.name}</p>
-                  <p className="text-xs text-gray-400 tabular-nums">
+              <div key={p.id} className="space-y-1">
+                <div className="flex items-baseline gap-3 text-sm">
+                  <p className="min-w-0 flex-1 break-words text-gray-900">{p.name}</p>
+                  <span className="whitespace-nowrap tabular-nums text-gray-700">
+                    {formatMoney(String(cart[p.id] * Number(p.price)), currencyOf(p.tenant_id))}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <p className="min-w-0 flex-1 text-xs text-gray-400 tabular-nums">
                     {formatMoney(p.price, currencyOf(p.tenant_id))} each
                   </p>
-                </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
                   <Button size="sm" onClick={() => add(p.id, -1)} aria-label={`One less ${p.name}`}>
                     −
                   </Button>
@@ -328,9 +333,6 @@ export default function SellPage() {
                     <Icon name="plus" inline />
                   </Button>
                 </div>
-                <span className="w-20 text-right text-sm tabular-nums text-gray-700 flex-shrink-0">
-                  {formatMoney(String(cart[p.id] * Number(p.price)), currencyOf(p.tenant_id))}
-                </span>
               </div>
             ))}
           </div>

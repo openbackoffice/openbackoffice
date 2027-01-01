@@ -10,7 +10,7 @@ import PermissionEditor, {
   StaffListingPicker,
   usePermissionRegistry,
 } from "@/components/settings/PermissionEditor";
-import { Badge, Button, Card, CardBody, CardHeader, Eyebrow, Field, Input, Select, cx } from "@/components/ui";
+import { Badge, Button, Card, CardBody, CardHeader, Eyebrow, Field, Input, Select, cx, TEXT_ACTION } from "@/components/ui";
 import type { ModuleGrants, UserAdmin, Tenant } from "@/lib/types";
 import { useInstanceBranding } from "@/lib/useInstanceBranding";
 
@@ -167,7 +167,7 @@ function UserRow({ u, tenants, isSelf }: { u: UserAdmin; tenants: Tenant[]; isSe
     <div className="p-3 rounded-lg border border-border bg-card-raised space-y-2">
       {editing ? (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(13rem,100%),1fr))] gap-3">
             <Field label="Name">
               <Input placeholder="Name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
             </Field>
@@ -213,18 +213,19 @@ function UserRow({ u, tenants, isSelf }: { u: UserAdmin; tenants: Tenant[]; isSe
         </div>
       ) : (
         <>
-          {/* `flex-wrap` and a basis for the name block: the buttons on the
-              right are `flex-shrink-0` and this column is `min-w-0 flex-1`, so
-              on a phone the actions took the row and every user's NAME rendered
-              at zero width. Nothing overflowed, so the sweep called the page
-              clean while the list showed no names at all. */}
+          {/* `flex-wrap` and a basis for the name block: this column was
+              `min-w-0 flex-1`, so on a phone the actions took the row and every
+              user's NAME rendered at zero width. Nothing overflowed, so the
+              sweep called the page clean while the list showed no names at all.
+              The basis is for every width: with it on phones only, a tablet
+              still had 21px for the name. */}
           <div className="flex items-center gap-3 flex-wrap">
             <Avatar name={u.name} url={u.avatar_url} className={cx("h-8 w-8 text-xs", !u.is_active && "opacity-50")} />
-            <div className="flex-1 min-w-0 max-md:basis-[60%]">
+            <div className="min-w-0 grow basis-56 max-md:basis-[60%]">
               <p className={cx("text-sm font-medium break-words", u.is_active ? "text-gray-900" : "text-gray-400 line-through")}>{u.name}</p>
               <div className="flex items-center gap-2 flex-wrap">
                 <RoleBadge role={u.role} />
-                <span className="text-xs text-gray-500">{u.email}</span>
+                <span className="min-w-0 break-words text-xs text-gray-500">{u.email}</span>
                 <span className="text-xs text-gray-400">·</span>
                 <span className="text-xs text-gray-500" title="Active company (membership is under Permissions)">
                   {tenantName}
@@ -240,30 +241,29 @@ function UserRow({ u, tenants, isSelf }: { u: UserAdmin; tenants: Tenant[]; isSe
                 )}
               </div>
             </div>
-            <button onClick={() => setEditing(true)} className="text-xs text-accent-500 hover:underline flex-shrink-0">
-              Edit
-            </button>
-            <button
-              onClick={() => setShowPermissions((v) => !v)}
-              className="text-xs text-accent-500 hover:underline flex-shrink-0"
-            >
-              {showPermissions ? "Hide permissions" : "Permissions"}
-            </button>
-            {!isSelf && (
-              <Button size="sm" onClick={toggleActive}>
-                {u.is_active ? "Deactivate" : "Reactivate"}
-              </Button>
-            )}
-            {/* Delete only appears once an account is deactivated — the
-                two-step is deliberate, this cannot be undone (2026-07-25).
-                Service accounts never reach here: they return their own row
-                above, which is also why no `role !== "service"` guard is
-                needed (and TypeScript rejects one as dead code). */}
-            {!isSelf && !u.is_active && (
-              <Button variant="danger-ghost" size="sm" onClick={loadPurgePreview}>
-                Delete permanently…
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => setEditing(true)} className={TEXT_ACTION}>
+                Edit
+              </button>
+              <button onClick={() => setShowPermissions((v) => !v)} className={TEXT_ACTION}>
+                {showPermissions ? "Hide permissions" : "Permissions"}
+              </button>
+              {!isSelf && (
+                <Button size="sm" onClick={toggleActive}>
+                  {u.is_active ? "Deactivate" : "Reactivate"}
+                </Button>
+              )}
+              {/* Delete only appears once an account is deactivated — the
+                  two-step is deliberate, this cannot be undone (2026-07-25).
+                  Service accounts never reach here: they return their own row
+                  above, which is also why no `role !== "service"` guard is
+                  needed (and TypeScript rejects one as dead code). */}
+              {!isSelf && !u.is_active && (
+                <Button variant="danger-ghost" size="sm" onClick={loadPurgePreview}>
+                  Delete permanently…
+                </Button>
+              )}
+            </div>
           </div>
 
           {purgePlan && (

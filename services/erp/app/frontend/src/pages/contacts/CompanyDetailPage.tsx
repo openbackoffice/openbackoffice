@@ -163,7 +163,7 @@ function AddPersonForm({ companyId, onDone }: { companyId: number; onDone: () =>
                 <button
                   key={p.id}
                   onClick={() => setSelected(p)}
-                  className="w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                  className="w-full max-md:min-h-[44px] text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                 >
                   {p.first_name} {p.last_name}
                   {p.primary_email && <span className="text-gray-400"> · {p.primary_email}</span>}
@@ -323,7 +323,7 @@ function PeopleSection({ companyId }: { companyId: number }) {
                     as the same category anchor as everywhere else. */}
                 <div className="flex items-start gap-2 min-w-0">
                   <ContactTypeIcon kind="person" size="sm" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 break-words">
                     <Link
                       to={`/contacts/persons/${r.person_id}`}
                       className="text-sm font-medium text-gray-900 hover:text-accent-500"

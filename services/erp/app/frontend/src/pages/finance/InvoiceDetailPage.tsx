@@ -48,8 +48,9 @@ import {
   PageHeader,
   PageState,
   Select,
-  Td,
   Textarea,
+  ROW_LEAD,
+  cx,
 } from "@/components/ui";
 import { appLocale } from "@/lib/regional";
 
@@ -134,7 +135,7 @@ function RecipientPicker({ type, label, onChange }: {
                     ? blockDeactivated(`/contacts/persons/${p.id}`)
                     : select("person", p.id, `${p.first_name} ${p.last_name}`)
                 }
-                className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 hover:bg-gray-100 ${p.is_archived ? "text-gray-400" : "text-gray-700"}`}
+                className={`w-full max-md:min-h-[44px] text-left px-3 py-2 text-sm flex items-center justify-between gap-2 hover:bg-gray-100 ${p.is_archived ? "text-gray-400" : "text-gray-700"}`}
               >
                 <span className="flex items-center gap-2 min-w-0 truncate">
                   {p.first_name} {p.last_name}
@@ -151,7 +152,7 @@ function RecipientPicker({ type, label, onChange }: {
                     ? blockDeactivated(`/contacts/companies/${c.id}`)
                     : select("company", c.id, c.name)
                 }
-                className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 hover:bg-gray-100 ${c.status === "archived" ? "text-gray-400" : "text-gray-700"}`}
+                className={`w-full max-md:min-h-[44px] text-left px-3 py-2 text-sm flex items-center justify-between gap-2 hover:bg-gray-100 ${c.status === "archived" ? "text-gray-400" : "text-gray-700"}`}
               >
                 <span className="flex items-center gap-2 min-w-0 truncate">
                   {c.name}
@@ -447,8 +448,8 @@ function RecurringModal({ invoice, onClose, onGenerated }: {
         {valid && preview.length > 0 && (
           <div className={`border border-border rounded-lg divide-y divide-border max-h-64 overflow-y-auto ${isFetching ? "opacity-60" : ""}`}>
             {preview.map((row, idx) => (
-              <div key={idx} className="px-3 py-2 flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0">
+              <div key={idx} className="px-3 py-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="min-w-0 grow basis-40">
                   <span className="text-gray-900">{formatDate(row.issue_date)}</span>
                   <span className="text-gray-400"> · due {formatDate(row.due_date)}</span>
                   <span className="block text-xs text-gray-400 truncate">
@@ -1122,16 +1123,16 @@ export default function InvoiceDetailPage() {
               title="Line items"
               actions={<Button size="sm" onClick={addLine}>Add line</Button>}
             />
-            <CardBody className="space-y-2">
+            <CardBody className="space-y-2 max-md:space-y-4">
               {lineItems.map((li, idx) => (
-                <div key={idx} className="flex gap-2 items-start">
+                <div key={idx} className="flex flex-wrap gap-2 items-start">
                   <Input
                     fluid
                     type="text"
                     placeholder="Description"
                     value={li.description}
                     onChange={(e) => updateLine(idx, "description", e.target.value)}
-                    className="flex-1 min-w-0"
+                    className={ROW_LEAD}
                   />
                   <Input
                     fluid
@@ -1151,7 +1152,7 @@ export default function InvoiceDetailPage() {
                     min="0"
                     step="0.01"
                     onChange={(e) => updateLine(idx, "unit_price", e.target.value)}
-                    className="w-32 flex-shrink-0"
+                    className="min-w-0 grow basis-24 md:grow-0 md:basis-32"
                   />
                   <Button
                     variant="ghost"
@@ -1278,32 +1279,34 @@ export default function InvoiceDetailPage() {
 
           <Card>
             <CardHeader title="Line items" />
-            <table className="w-full text-sm">
-              <tbody>
-                {inv.line_items.map((li) => (
-                  <tr key={li.id}>
-                    <Td>{li.description}</Td>
-                    <Td className="text-gray-400 text-right w-16 tabular-nums">{li.quantity}</Td>
-                    <Td className="text-gray-500 text-right w-32 tabular-nums">{formatMoney(li.unit_price, inv.currency)}</Td>
-                    <Td className="text-gray-900 text-right w-32 font-medium tabular-nums">{formatMoney(li.line_total, inv.currency)}</Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {/* A list, not a table: three columns of figures left 79px for the
+                description on a phone, and the total ran out of the card. */}
+            <ul className="divide-y divide-border border-b border-border text-sm">
+              {inv.line_items.map((li) => (
+                <li key={li.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2">
+                  <span className={cx(ROW_LEAD, "text-gray-700")}>{li.description}</span>
+                  <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-3 text-right tabular-nums">
+                    <span className="min-w-8 text-gray-400">{li.quantity}</span>
+                    <span className="min-w-24 text-gray-500 md:min-w-28">{formatMoney(li.unit_price, inv.currency)}</span>
+                    <span className="min-w-24 font-medium text-gray-900 md:min-w-28">{formatMoney(li.line_total, inv.currency)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
             <CardBody className="flex flex-col items-end gap-1">
               <div className="flex gap-4 text-sm">
                 <span className="text-gray-400">Subtotal</span>
-                <span className="text-gray-700 w-32 text-right tabular-nums">{formatMoney(inv.subtotal_amount, inv.currency)}</span>
+                <span className="text-gray-700 min-w-32 whitespace-nowrap text-right tabular-nums">{formatMoney(inv.subtotal_amount, inv.currency)}</span>
               </div>
               {Number(inv.vat_amount) > 0 && (
                 <div className="flex gap-4 text-sm">
                   <span className="text-gray-400">VAT</span>
-                  <span className="text-gray-700 w-32 text-right tabular-nums">{formatMoney(inv.vat_amount, inv.currency)}</span>
+                  <span className="text-gray-700 min-w-32 whitespace-nowrap text-right tabular-nums">{formatMoney(inv.vat_amount, inv.currency)}</span>
                 </div>
               )}
               <div className="flex gap-4 text-base">
                 <span className="text-gray-900 font-semibold">Total</span>
-                <span className="text-gray-900 font-semibold w-32 text-right tabular-nums">
+                <span className="text-gray-900 font-semibold min-w-32 whitespace-nowrap text-right tabular-nums">
                   {formatMoney(inv.total_amount, inv.currency)}
                 </span>
               </div>

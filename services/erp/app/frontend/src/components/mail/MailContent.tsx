@@ -206,7 +206,7 @@ export default function MailContent({
                   holdKeyboard();
                   onAnswer(mail, "reply");
                 }}
-                className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border-strong bg-card-raised px-4 text-left text-sm text-gray-500"
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-border-strong bg-card-raised px-4 text-left text-sm text-gray-500"
               >
                 <Icon name="reply" className="h-4 w-4 text-accent-700" />
                 <span className="truncate">

@@ -160,7 +160,7 @@ export function BitcoinPayment({
     cardBusy.current = true;
     setCard({ busy: true, message: null });
     try {
-      const res = await api.post(`/pos/sales/${sale.id}/payment/boltcard`, { link });
+      const res = await api.post<PosSalePayment>(`/pos/sales/${sale.id}/payment/boltcard`, { link });
       queryClient.setQueryData(["pos-sale-payment", sale.id], res.data);
       setCard({ busy: false, message: null });
     } catch (err: unknown) {
@@ -182,7 +182,7 @@ export function BitcoinPayment({
   async function act(kind: "cancel" | "release") {
     setBusy(kind);
     try {
-      const res = await api.post(`/pos/sales/${sale.id}/payment/${kind}`);
+      const res = await api.post<PosSalePayment>(`/pos/sales/${sale.id}/payment/${kind}`);
       // The action answers with the fresh state — straight into the cache the
       // poll reads, so the screen moves now rather than two seconds later.
       queryClient.setQueryData(["pos-sale-payment", sale.id], res.data);

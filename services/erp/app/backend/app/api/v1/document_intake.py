@@ -38,12 +38,16 @@ from app.core.database import get_session
 from app.models.document_intake import (
     BOX_SCHEME,
     INTAKE_STATUSES,
+    PURPOSE_DOCUMENTS,
+    PURPOSE_INVOICES,
+    PURPOSES,
     DocumentIntakeFile,
     DocumentIntakeFolder,
     is_box_path,
 )
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services import rental_doc_inbox
 from app.services.document_intake import (
     CONTROL_FILE,
     FIRST_SCAN_CONFIRM_LIMIT,
@@ -77,6 +81,9 @@ class FolderIn(BaseModel):
     #: Set for a folder of receipts that are already paid, e.g. "tenant A card"
     #: (BOT-BELEG-1). Blank or absent: an ordinary to-pay folder.
     receipts_paid_by: Optional[str] = None
+    #: invoices | documents (RENT-FIN-5): documents are recognised and MOVED to
+    #: their month. Fixed after create, like the company.
+    purpose: str = PURPOSE_INVOICES
 
 
 class FolderUpdate(BaseModel):
@@ -99,6 +106,7 @@ class FolderOut(BaseModel):
     enabled: bool
     initial_scan_done: bool
     receipts_paid_by: Optional[str]
+    purpose: str
     #: A `box:` folder (BOT-BELEG-1): its files arrive on the server itself,
     #: there is nothing in OneDrive to sync, so "Not synced yet" would be wrong.
     on_box: bool
@@ -157,6 +165,10 @@ class ScanResultOut(BaseModel):
     #: run for them. Reported separately so "the timer is not set up" cannot
     #: masquerade as "no invoices arrived".
     not_mirrored: int
+    #: A folder for documents: recognised and on their way to their month, and
+    #: those left for a person.
+    filed: int = 0
+    unknown: int = 0
     #: Did the host actually fetch from OneDrive before this scan (FB1)?
     #:
     #: False means the local mirror was read but the refresh request went
@@ -178,11 +190,11 @@ class InitialScanDecision(BaseModel):
 
 def _folder_out(f: DocumentIntakeFolder) -> FolderOut:
     root = intake_root()
-    state, pending = mirror_state(root, f.id)
+    state, pending = mirror_state(root, f)
     return FolderOut(
         id=f.id, tenant_id=f.tenant_id, remote_path=f.remote_path, label=f.label,
         enabled=f.enabled, initial_scan_done=f.initial_scan_done,
-        receipts_paid_by=f.receipts_paid_by, on_box=is_box_path(f.remote_path),
+        receipts_paid_by=f.receipts_paid_by, purpose=f.purpose, on_box=is_box_path(f.remote_path),
         last_scan_at=f.last_scan_at, last_error=f.last_error, created_at=f.created_at,
         local_dir=str(root / str(f.id)) if root else None,
         mirror_state=state, pending_count=pending,
@@ -214,6 +226,18 @@ def _checked_path(raw: str) -> str:
             400, "A folder on the server is 'box:' and a plain name, e.g. 'box:card-receipts'."
         )
     return path
+
+
+def _check_purpose(purpose: str, path: str, tenant: Optional[Tenant], receipts: Optional[str]) -> None:
+    if purpose not in PURPOSES:
+        raise HTTPException(422, f"purpose must be one of {', '.join(PURPOSES)}")
+    if purpose != PURPOSE_DOCUMENTS:
+        return
+    reason = rental_doc_inbox.refusal(path, tenant)
+    if reason is None and _paid_by(receipts):
+        reason = "A folder for documents is not one of paid receipts."
+    if reason:
+        raise HTTPException(422, reason)
 
 
 def _paid_by(raw: Optional[str]) -> Optional[str]:
@@ -273,6 +297,7 @@ async def create_folder(
     if not perms.may_use_tenant(tenant.id):
         raise HTTPException(403, "You do not have access to this company")
     path = _checked_path(body.remote_path)
+    _check_purpose(body.purpose, path, tenant, body.receipts_paid_by)
     existing = (
         await session.exec(
             select(DocumentIntakeFolder)
@@ -289,6 +314,7 @@ async def create_folder(
         label=(body.label or "").strip() or None,
         enabled=body.enabled,
         receipts_paid_by=_paid_by(body.receipts_paid_by),
+        purpose=body.purpose,
         created_by_user_id=user.id,
     )
     session.add(folder)
@@ -308,6 +334,7 @@ async def update_folder(
 ):
     folder = await _load_folder(session, folder_id, perms)
     path = _checked_path(body.remote_path)
+    _check_purpose(folder.purpose, path, await session.get(Tenant, folder.tenant_id), body.receipts_paid_by)
     # Repointing the folder somewhere else means the mirror will hold different
     # files, so the count guard has to apply again — repointing an eight-file
     # queue at a 124-file archive is exactly the mistake it is there to catch.

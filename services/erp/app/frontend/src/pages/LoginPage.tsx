@@ -164,7 +164,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 min-h-[44px] pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-accent-500"
+                    className="w-full bg-card-raised border border-border-strong rounded-lg px-3 py-2 min-h-[44px] pr-10 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-accent-500"
                   />
                   {/* 49x20 before 23-B, sitting inside the field it belongs to, so
                       both halves of WCAG 2.5.8 failed at once. It cannot simply

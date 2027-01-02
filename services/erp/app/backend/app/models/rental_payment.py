@@ -141,6 +141,9 @@ class RentalPayment(SQLModel, table=True):
     state: str = Field(default=STATE_ANNOUNCED, index=True)   # see STATES
     bank_confirmed_at: Optional[datetime] = None
     bank_confirmed_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    #: The line of the bank statement that proves it (RENT-FIN-5). A tick
+    #: without one was set by a person.
+    bank_transaction_id: Optional[int] = _set_null_fk("bank_transactions_raw.id")
     #: The booking number as the mail or sheet named it ("NB-123…", "HM…",
     #: a Booking.com number), kept so an unmatched movement is matched on the
     #: next pass once the booking exists.
@@ -151,7 +154,7 @@ class RentalPayment(SQLModel, table=True):
     #: A refund: the card payment it reverses.
     reverses_payment_id: Optional[int] = _set_null_fk("rental_payments.id")
     mail_id: Optional[int] = _set_null_fk("mails.id")
-    #: "mail", "sheet", "manual", "conversion".
+    #: "mail", "sheet", "manual", "conversion", "document", "bank".
     origin: str = Field(default="manual")
     note: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
@@ -240,16 +243,23 @@ class RentalPaymentReview(SQLModel, table=True):
     tenant_id: int = Field(foreign_key="tenants.id", index=True)
     booking_id: Optional[int] = _set_null_fk("bookings.id")
     payment_id: Optional[int] = _set_null_fk("rental_payments.id")
-    #: "sheet" | "conversion"
+    #: The bank line it is about. A line nothing explains (bank_in_unknown) may
+    #: be anything on the company's account, so the API shows it with `finance`
+    #: only.
+    bank_transaction_id: Optional[int] = _set_null_fk("bank_transactions_raw.id")
+    #: "sheet" | "conversion" | "document" | "bank"
     origin: str
     #: value_differs | status_differs | to_clarify | no_booking | unmatched_payment
-    #: | record_in_finance | legacy_amount
+    #: | record_in_finance | legacy_amount, and since RENT-FIN-5
+    #: bank_amount_differs | bank_in_unknown | transfer_unsolved | payout_missing
+    #: | payout_differs | invoice_total_differs | dates_differ
     kind: str
     dedupe_key: str
     message: str = Field(sa_column=Column(Text, nullable=False))
     erp_value: Optional[str] = None
     sheet_value: Optional[str] = None
-    #: value_differs on the booking value: the number "Apply" would write.
+    #: value_differs: the booking value "Apply" would write. bank_amount_differs:
+    #: the amount the bank shows.
     proposed_value: Optional[Decimal] = _money(nullable=True)
     status: str = Field(default="open", index=True)    # see REVIEW_STATUSES
     resolved_at: Optional[datetime] = None

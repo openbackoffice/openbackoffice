@@ -90,6 +90,10 @@ class Property(SQLModel, table=True):
     # 2026-07-19), the iCal feed is the only machine channel we get.
     listing_url_airbnb: Optional[str] = None
     listing_url_booking: Optional[str] = None
+    # Booking.com's own number of this listing, as its statements and invoices
+    # print it. Learned from the first payout statement whose reservations are
+    # all stays of this property (RENT-FIN-5), never typed.
+    booking_com_ref: Optional[str] = Field(default=None, index=True)
     ical_url_airbnb: Optional[str] = None
     ical_url_booking: Optional[str] = None
 

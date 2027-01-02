@@ -11,7 +11,9 @@ Routes:
   GET    /rental-payments/{id}/stays      the bookings an unmatched payment could belong to
   POST   /rental-payments/{id}/attach     put it on one of them
   GET    /rental-payments/review          the check list, unattached payments, unreadable mails
-  PATCH  /rental-payments/review/{id}     done / dismiss / apply the sheet's value
+  PATCH  /rental-payments/review/{id}     done / keep / apply the proposed value
+  GET    /rental-payments/review/{id}/stays    stays a bank line could belong to
+  POST   /rental-payments/review/{id}/assign   put a bank line on a stay
   PATCH  /rental-payments/mail-reads/{id} set an unreadable mail aside
   POST   /rental-payments/scan            read the payment mails now
   GET    /rental-payments/todo            what needs doing: overdue, due soon, payouts late, check list
@@ -22,7 +24,7 @@ every list filters on them, every by-id read checks them (404 otherwise).
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field as PydField
@@ -38,9 +40,11 @@ from app.api.v1.deps import (
     user_permissions,
 )
 from app.core.database import get_session
+from app.models.bank_transaction import BankTransactionRaw
 from app.models.booking import Booking
 from app.models.mail import Mail
 from app.models.rental_payment import (
+    SOURCE_EFT,
     SOURCE_LABELS,
     STATE_ANNOUNCED,
     STATE_BANK_CONFIRMED,
@@ -51,7 +55,8 @@ from app.models.rental_payment import (
     RentalPaymentReview,
 )
 from app.models.user import User
-from app.services import booking_bitcoin, rental_payment_mail, rental_payments as rp
+from app.services import booking_bitcoin, rental_bank_match, rental_doc_inbox, rental_payment_mail
+from app.services import rental_payments as rp
 
 router = APIRouter(tags=["rental-payments"])
 
@@ -87,6 +92,10 @@ class PaymentLineOut(BaseModel):
     mail_id: Optional[int]
     note: Optional[str]
     bank_confirmed_at: Optional[datetime]
+    #: The line of the bank statement behind the tick: its day and amount. A
+    #: tick without one was set by a person.
+    bank_line_on: Optional[date] = None
+    bank_line_amount: Optional[Decimal] = None
     editable: bool
 
 
@@ -118,6 +127,9 @@ class BookingMoneyOut(BaseModel):
     payout_expected_on: Optional[date]
     link_sent_at: Optional[datetime]
     open_reviews: int
+    #: The transfer that can take what is open as bank charges:
+    #: PUT /rental-payments/{id}/bank-charges.
+    charges_payment_id: Optional[int] = None
     payments: list[PaymentLineOut]
     bitcoin: list[BitcoinLineOut]
 
@@ -144,6 +156,12 @@ class PaymentPatch(BaseModel):
     external_id: Optional[str] = PydField(default=None, max_length=80)
 
 
+class BankChargesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    #: What the banks kept on the way; 0 takes it back.
+    amount: Decimal = PydField(ge=0, max_digits=12, decimal_places=2)
+
+
 class ReviewOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: int
@@ -151,6 +169,7 @@ class ReviewOut(BaseModel):
     booking_id: Optional[int]
     booking_label: Optional[str] = None
     payment_id: Optional[int]
+    bank_transaction_id: Optional[int]
     origin: str
     kind: str
     message: str
@@ -195,8 +214,9 @@ class ReviewListOut(BaseModel):
 
 class ReviewPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    #: done = handled elsewhere; dismiss = nothing to do; apply = write the
-    #: sheet's value to the booking (value_differs only); reopen = back to open.
+    #: done = handled elsewhere; keep (or dismiss) = it is right as it is, and
+    #: the same question does not come back; apply = write the proposed value
+    #: (value_differs, bank_amount_differs); reopen = back to open.
     action: str
     note: Optional[str] = PydField(default=None, max_length=500)
 
@@ -210,6 +230,7 @@ async def _money_out(session: AsyncSession, booking: Booking) -> BookingMoneyOut
     from app.models.invoice import Invoice
 
     money = await rp.money_for(session, booking, booking_bitcoin.local_today())
+    charges = rp.charges_payment(money)
     currency, _t, _p = await booking_bitcoin.currency_of(session, booking)
     lines = []
     for line in money.lines:
@@ -218,6 +239,7 @@ async def _money_out(session: AsyncSession, booking: Booking) -> BookingMoneyOut
         if p.settled_by_payment_id:
             settled = await session.get(RentalPayment, p.settled_by_payment_id)
             settled_ext = settled.external_id if settled else None
+        tx = await session.get(BankTransactionRaw, p.bank_transaction_id) if p.bank_transaction_id else None
         lines.append(PaymentLineOut(
             id=p.id, source=p.source, external_id=p.external_id, paid_on=p.paid_on, state=p.state,
             origin=p.origin, amount=a.amount, fee=a.fee, amount_gross=p.amount_gross,
@@ -226,7 +248,9 @@ async def _money_out(session: AsyncSession, booking: Booking) -> BookingMoneyOut
             shared_with_booking_ids=line.shared_with,
             settled_by_payment_id=p.settled_by_payment_id, settled_by_external_id=settled_ext,
             reverses_payment_id=p.reverses_payment_id, mail_id=p.mail_id, note=p.note,
-            bank_confirmed_at=p.bank_confirmed_at, editable=p.origin == "manual",
+            bank_confirmed_at=p.bank_confirmed_at,
+            bank_line_on=tx.date if tx else None, bank_line_amount=tx.amount if tx else None,
+            editable=p.origin == "manual",
         ))
     btc = (await session.exec(
         select(BookingPayment).where(BookingPayment.booking_id == booking.id,
@@ -244,7 +268,8 @@ async def _money_out(session: AsyncSession, booking: Booking) -> BookingMoneyOut
         value=money.value, paid=money.paid, open=money.open, fees=money.fees,
         net_received=money.net_received, status=money.status, status_text=money.status_text,
         due_on=money.due_on, payout_expected_on=money.payout_expected_on,
-        link_sent_at=money.link_sent_at, open_reviews=money.open_reviews, payments=lines,
+        link_sent_at=money.link_sent_at, open_reviews=money.open_reviews,
+        charges_payment_id=charges.id if charges else None, payments=lines,
         bitcoin=[BitcoinLineOut(
             id=b.id, paid_on=b.settled_at.date() if b.settled_at else None,
             amount=b.list_amount, invoice_id=b.invoice_id,
@@ -340,6 +365,8 @@ async def patch_payment(
     if "state" in changes:
         if changes["state"] not in STATES:
             raise HTTPException(422, f"state must be one of: {', '.join(STATES)}")
+        if payment.bank_transaction_id is not None and changes["state"] != STATE_BANK_CONFIRMED:
+            raise HTTPException(409, "The bank statement shows this payment, so its tick stays.")
         payment.state = changes["state"]
         confirmed = payment.state == STATE_BANK_CONFIRMED
         payment.bank_confirmed_at = datetime.utcnow() if confirmed else None
@@ -377,6 +404,36 @@ async def patch_payment(
     )
 
 
+@router.put("/rental-payments/{payment_id}/bank-charges", response_model=BookingMoneyOut)
+async def set_bank_charges(
+    payment_id: int,
+    body: BankChargesIn,
+    perms: Permissions = Depends(user_permissions),
+    session: AsyncSession = Depends(get_session),
+):
+    """The guest sent the full amount and banks on the way kept a part: book that
+    part as a fee of this transfer, so nothing is open any more."""
+    payment = await _require_payment(session, payment_id, perms)
+    stays = (await session.exec(
+        select(RentalPaymentAllocation.booking_id).where(RentalPaymentAllocation.payment_id == payment.id)
+    )).all()
+    if payment.source != SOURCE_EFT or len(stays) != 1:
+        raise HTTPException(409, "Bank charges belong to a transfer that pays one stay.")
+    booking = await _require_booking(session, stays[0], perms)
+    if body.amount > 0:
+        if payment.state != STATE_BANK_CONFIRMED:
+            raise HTTPException(409, "The bank has not confirmed this transfer yet, so what arrived is not known.")
+        money = await rp.money_for(session, booking, booking_bitcoin.local_today())
+        missing = (money.open or Decimal("0")) + Decimal(payment.fee or 0)
+        if body.amount > missing:
+            raise HTTPException(409, f"Only {missing:,.2f} is missing on this stay.")
+        if body.amount > (money.value or Decimal("0")) * rp.MAX_CHARGES_SHARE:
+            raise HTTPException(409, "That is too much for bank charges. The guest still owes it.")
+    await rp.set_bank_charges(session, payment, body.amount)
+    await session.commit()
+    return await _money_out(session, booking)
+
+
 class StayChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     booking_id: int
@@ -407,27 +464,34 @@ async def stays_for_payment(
 ):
     """The bookings an unmatched payment could belong to: the same company's,
     the guest named in the mail first, then the nearest stay."""
-    from app.models.property import Property
-
     payment = await _unattached(session, payment_id, perms)
     mail = await session.get(Mail, payment.mail_id) if payment.mail_id else None
     said = " ".join((mail.body_text or mail.body_html or "").lower().split()) if mail else ""
-    rows = (await session.exec(
-        select(Booking, Property.name)
-        .join(Property, Property.id == Booking.property_id)  # type: ignore[arg-type]
-        .where(Property.tenant_id == payment.tenant_id,
-               Booking.check_out >= payment.paid_on - timedelta(days=90),
-               Booking.check_in <= payment.paid_on + timedelta(days=400))
-    )).all()
 
     def named(b: Booking) -> bool:
         name = " ".join((b.guest_name or "").lower().split())
         return len(name) > 4 and name in said
 
+    return await _stay_choices(session, payment.tenant_id, payment.paid_on, named)
+
+
+async def _stay_choices(
+    session: AsyncSession, tenant_id: int, day: date, named: Callable[[Booking], bool],
+) -> list[StayChoice]:
+    from app.models.property import Property
+
+    rows = (await session.exec(
+        select(Booking, Property.name)
+        .join(Property, Property.id == Booking.property_id)  # type: ignore[arg-type]
+        .where(Property.tenant_id == tenant_id,
+               Booking.check_out >= day - timedelta(days=90),
+               Booking.check_in <= day + timedelta(days=400))
+    )).all()
+
     def distance(b: Booking) -> int:
-        if b.check_in <= payment.paid_on <= b.check_out:
+        if b.check_in <= day <= b.check_out:
             return 0
-        return min(abs((b.check_in - payment.paid_on).days), abs((b.check_out - payment.paid_on).days))
+        return min(abs((b.check_in - day).days), abs((b.check_out - day).days))
 
     rows = sorted(rows, key=lambda r: (not named(r[0]), r[0].status == "cancelled", distance(r[0]), r[0].id))
     return [
@@ -472,12 +536,31 @@ async def delete_payment(
         select(RentalPaymentAllocation).where(RentalPaymentAllocation.payment_id == payment.id)
     )).all():
         await session.delete(alloc)
+    if payment.bank_transaction_id is not None:
+        tx = await session.get(BankTransactionRaw, payment.bank_transaction_id)
+        if tx is not None:  # the line is there to be explained again
+            tx.status = "pending"
+            session.add(tx)
     await session.flush()
     await session.delete(payment)
     await session.commit()
 
 
 # ── Check list ───────────────────────────────────────────────────
+
+
+def _may_see(review: RentalPaymentReview, perms: Permissions) -> bool:
+    """A bank line nothing explains may be a salary or a loan: `rentals` is not
+    enough to read it."""
+    return review.kind != "bank_in_unknown" or perms.has("finance")
+
+
+async def _require_review(session: AsyncSession, review_id: int, perms: Permissions) -> RentalPaymentReview:
+    review = await session.get(RentalPaymentReview, review_id)
+    if not review or not _may_see(review, perms):
+        raise HTTPException(404, "Not found")
+    assert_tenant_allowed(review.tenant_id, perms)
+    return review
 
 
 @router.get("/rental-payments/review", response_model=ReviewListOut)
@@ -492,6 +575,8 @@ async def review_list(
         q = q.where(RentalPaymentReview.status == "open")
     items = []
     for r in (await session.exec(q.order_by(RentalPaymentReview.id))).all():
+        if not _may_see(r, perms):
+            continue
         label = None
         if r.booking_id:
             b = await session.get(Booking, r.booking_id)
@@ -528,15 +613,26 @@ async def patch_review(
     perms: Permissions = Depends(user_permissions),
     session: AsyncSession = Depends(get_session),
 ):
-    review = await session.get(RentalPaymentReview, review_id)
-    if not review:
-        raise HTTPException(404, "Not found")
-    assert_tenant_allowed(review.tenant_id, perms)
-    if body.action not in ("done", "dismiss", "apply", "reopen"):
-        raise HTTPException(422, "action must be done, dismiss, apply or reopen")
-    if body.action == "apply":
+    review = await _require_review(session, review_id, perms)
+    if body.action not in ("done", "dismiss", "keep", "apply", "reopen"):
+        raise HTTPException(422, "action must be done, keep, dismiss, apply or reopen")
+    keep = body.action in ("dismiss", "keep")
+    if review.kind == "bank_amount_differs" and (keep or body.action == "apply"):
+        # Either way this line is this payment; the question is only which
+        # figure stands.
+        payment = await session.get(RentalPayment, review.payment_id) if review.payment_id else None
+        tx = await session.get(BankTransactionRaw, review.bank_transaction_id) if review.bank_transaction_id else None
+        if payment is None or tx is None:
+            raise HTTPException(409, "The payment or the bank line is gone. Close this item instead.")
+        if payment.bank_transaction_id not in (None, tx.id):
+            raise HTTPException(409, "This payment is already proven by another bank line.")
+        if keep:
+            rental_bank_match.prove(session, payment, tx)
+        else:
+            await rental_bank_match.use_bank_amount(session, payment, tx)
+    elif body.action == "apply":
         if review.kind != "value_differs" or review.proposed_value is None or not review.booking_id:
-            raise HTTPException(422, "Only a different booking value can be applied")
+            raise HTTPException(422, "Only a different value can be applied")
         booking = await _require_booking(session, review.booking_id, perms)
         from app.models.property import Property
         from app.services import property_finance
@@ -550,16 +646,64 @@ async def patch_review(
     if body.action == "reopen":
         review.status, review.resolved_at, review.resolved_by_user_id = "open", None, None
     else:
-        review.status = "dismissed" if body.action == "dismiss" else "done"
+        review.status = "dismissed" if keep else "done"
         review.resolved_at = datetime.utcnow()
         review.resolved_by_user_id = user.id
     review.resolution_note = body.note or (
-        "Sheet value applied" if body.action == "apply" else review.resolution_note
+        "Proposed value applied" if body.action == "apply" else
+        "Kept as is" if keep else review.resolution_note
     )
     session.add(review)
     await session.commit()
     await session.refresh(review)
     return ReviewOut(**review.model_dump(exclude={"dedupe_key", "resolved_by_user_id"}))
+
+
+async def _bank_line(session: AsyncSession, review_id: int, perms: Permissions) -> tuple[RentalPaymentReview, BankTransactionRaw]:
+    review = await _require_review(session, review_id, perms)
+    tx = await session.get(BankTransactionRaw, review.bank_transaction_id) if review.bank_transaction_id else None
+    if review.kind != "bank_in_unknown" or tx is None:
+        raise HTTPException(422, "Only a bank line nothing explains can be assigned")
+    if review.status != "open" or tx.status == "matched":
+        raise HTTPException(409, "This bank line is already settled")
+    return review, tx
+
+
+@router.get("/rental-payments/review/{review_id}/stays", response_model=list[StayChoice])
+async def stays_for_bank_line(
+    review_id: int,
+    perms: Permissions = Depends(user_permissions),
+    session: AsyncSession = Depends(get_session),
+):
+    """The bookings a bank line could belong to, a guest it names first."""
+    _review, tx = await _bank_line(session, review_id, perms)
+    return await _stay_choices(session, tx.tenant_id, tx.date,
+                               lambda b: rental_bank_match.names_guest(tx.counterparty, b.guest_name))
+
+
+@router.post("/rental-payments/review/{review_id}/assign", response_model=BookingMoneyOut)
+async def assign_bank_line(
+    review_id: int,
+    body: AttachIn,
+    user: User = Depends(current_user),
+    perms: Permissions = Depends(user_permissions),
+    session: AsyncSession = Depends(get_session),
+):
+    """This money is for that stay: the line becomes its payment, proven."""
+    review, tx = await _bank_line(session, review_id, perms)
+    booking = await _require_booking(session, body.booking_id, perms)
+    from app.models.property import Property
+
+    prop = await session.get(Property, booking.property_id)
+    if prop is None or prop.tenant_id != tx.tenant_id:
+        raise HTTPException(422, "That booking belongs to another company")
+    payment = await rental_bank_match.assign(session, tx, booking, user.id)
+    review.status, review.resolved_at, review.resolved_by_user_id = "done", datetime.utcnow(), user.id
+    review.payment_id, review.booking_id = payment.id, booking.id
+    review.resolution_note = f"Assigned to #{booking.id}"
+    session.add(review)
+    await session.commit()
+    return await _money_out(session, booking)
 
 
 @router.patch("/rental-payments/mail-reads/{read_id}", response_model=MailReadOut)
@@ -595,14 +739,17 @@ async def scan_payment_mails(
 
 # ── What needs doing ─────────────────────────────────────────────
 
-#: A balance due within this many days counts as "due soon".
+#: What is due, or a payout expected, within this many days is listed as waiting.
 DUE_SOON_DAYS = 14
 
 
 class TodoItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    #: overdue | due_soon | payout_late | check | unreadable_mail | unattached_payment
+    #: overdue | payout_late | check | unreadable_mail | unattached_payment | inbox_file
+    #: (a person has to act), and due_soon | payout_expected (`waiting`)
     kind: str
+    #: Nothing to do yet: the money is not due, or no document covers the day.
+    waiting: bool = False
     tenant_id: int
     booking_id: Optional[int] = None
     label: str
@@ -610,11 +757,18 @@ class TodoItem(BaseModel):
     amount: Optional[Decimal] = None
     currency: Optional[str] = None
     on: Optional[date] = None
-    #: For a check-list item: its id (done / dismiss on it).
+    #: For a check-list item: its id, what it is about, and the value "apply"
+    #: would write.
     review_id: Optional[int] = None
+    check_kind: Optional[str] = None
+    proposed_value: Optional[Decimal] = None
     mail_id: Optional[int] = None
     #: A payment without a booking: POST /rental-payments/{id}/attach.
     payment_id: Optional[int] = None
+    #: A balance that may be bank charges: PUT /rental-payments/{id}/bank-charges.
+    charges_payment_id: Optional[int] = None
+    #: A file in the accounting folder's inbox: POST /rental-documents/inbox/{id}.
+    inbox_file_id: Optional[int] = None
 
 
 @router.get("/rental-payments/todo", response_model=list[TodoItem])
@@ -624,9 +778,9 @@ async def payments_todo(
 ):
     """What a person has to chase, in one list (the operator, walk-through
     2026-12-02: "offenen Zahlungen nachrennen" — and what the platforms owe):
-    guest balances overdue or due soon, payouts later than expected, open
-    check-list items, payment mails the ERP could not read, payments no
-    booking was found for. Most urgent first."""
+    guest balances overdue, payouts a document proves late, open check-list
+    items, payment mails the ERP could not read, payments no booking was found
+    for. Most urgent first, and after them what only waits for its day."""
     from app.models.property import Property
 
     tenants = list(allowed_tenant_ids(perms))
@@ -644,29 +798,47 @@ async def payments_todo(
         money = await rp.money_for(session, booking, today)
         label = f"#{booking.id} {booking.guest_name or 'Guest'} · {prop.name} · {booking.check_in:%d.%m.%Y}"
         currency, _t, _p = await booking_bitcoin.currency_of(session, booking)
+        transfer = rp.charges_payment(money)
+        charges = transfer.id if transfer else None
         if money.status == rp.STATUS_OVERDUE and money.collection == rp.COLLECTION_PLATFORM:
             items.append(TodoItem(kind="payout_late", tenant_id=prop.tenant_id, booking_id=booking.id,
-                                  label=label, text="Payout expected but not in yet", amount=money.value,
+                                  label=label, text="Payout is late: the documents of its days do not show it", amount=money.value,
                                   currency=currency, on=money.payout_expected_on))
         elif money.status == rp.STATUS_OVERDUE:
             items.append(TodoItem(kind="overdue", tenant_id=prop.tenant_id, booking_id=booking.id,
                                   label=label, text="Balance overdue", amount=money.open,
-                                  currency=currency, on=money.due_on))
+                                  currency=currency, on=money.due_on, charges_payment_id=charges))
         elif (money.status in (rp.STATUS_DEPOSIT_PAID, rp.STATUS_PAYMENT_DUE) and money.due_on
               and money.due_on <= today + timedelta(days=DUE_SOON_DAYS)):
-            items.append(TodoItem(kind="due_soon", tenant_id=prop.tenant_id, booking_id=booking.id,
-                                  label=label, text="Balance due soon", amount=money.open,
-                                  currency=currency, on=money.due_on))
+            items.append(TodoItem(kind="due_soon", waiting=True, tenant_id=prop.tenant_id, booking_id=booking.id,
+                                  label=label, text="Balance due", amount=money.open,
+                                  currency=currency, on=money.due_on, charges_payment_id=charges))
+        elif (money.status == rp.STATUS_PAYOUT_EXPECTED and money.payout_expected_on
+              and money.payout_expected_on <= today + timedelta(days=DUE_SOON_DAYS)):
+            items.append(TodoItem(kind="payout_expected", waiting=True, tenant_id=prop.tenant_id,
+                                  booking_id=booking.id, label=label, text="Payout expected", amount=money.value,
+                                  currency=currency, on=money.payout_expected_on))
+    hidden: dict[int, int] = {}
     for r in (await session.exec(
         select(RentalPaymentReview).where(
             RentalPaymentReview.tenant_id.in_(tenants),  # type: ignore[attr-defined]
             RentalPaymentReview.status == "open",
         ).order_by(RentalPaymentReview.id)
     )).all():
+        if not _may_see(r, perms):
+            hidden[r.tenant_id] = hidden.get(r.tenant_id, 0) + 1
+            continue
         b = await session.get(Booking, r.booking_id) if r.booking_id else None
         items.append(TodoItem(
             kind="check", tenant_id=r.tenant_id, booking_id=r.booking_id, review_id=r.id,
-            label=f"#{b.id} {b.guest_name or 'Guest'}" if b else "Payments", text=r.message,
+            label=f"#{b.id} {b.guest_name or 'Guest'}" if b else
+                  "Bank account" if r.origin == "bank" else "Payments",
+            text=r.message, check_kind=r.kind, proposed_value=r.proposed_value,
+        ))
+    for tenant_id, n in hidden.items():
+        items.append(TodoItem(
+            kind="check", tenant_id=tenant_id, label="Bank account", check_kind="bank_in_unknown",
+            text=f"{n} bank {'line needs' if n == 1 else 'lines need'} somebody with access to Finance",
         ))
     for read, mail in (await session.exec(
         select(RentalMailRead, Mail)
@@ -689,7 +861,13 @@ async def payments_todo(
             text=f"No booking found for {p.booking_ref}" if p.booking_ref else "No booking found",
             amount=p.amount_gross, currency=p.currency, on=p.paid_on,
         ))
-    order = {"overdue": 0, "payout_late": 1, "due_soon": 2, "check": 3,
-             "unattached_payment": 4, "unreadable_mail": 5}
-    items.sort(key=lambda i: (order[i.kind], i.on or date.max))
+    for f in await rental_doc_inbox.waiting_for_a_person(session, tenants):
+        items.append(TodoItem(
+            kind="inbox_file", tenant_id=f.tenant_id, inbox_file_id=f.id, label=f.file_name,
+            text=f"{f.error or rental_doc_inbox.NOT_RECOGNISED} It lies in the inbox of the accounting folder.",
+            on=f.first_seen_at.date(),
+        ))
+    order = {"overdue": 0, "payout_late": 1, "check": 2, "inbox_file": 3, "unattached_payment": 4,
+             "unreadable_mail": 5}
+    items.sort(key=lambda i: (i.waiting, order.get(i.kind, 0), i.on or date.max))
     return items

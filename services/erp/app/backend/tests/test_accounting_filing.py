@@ -70,10 +70,12 @@ def _jobs(outbox: Path) -> list[dict]:
     return [json.loads(p.read_text()) for p in sorted((outbox / "jobs").glob("*.json"))]
 
 
-def _result(outbox: Path, filing_id: int, status: str = "filed", error: str | None = None) -> None:
+def _result(
+    outbox: Path, filing_id: int, status: str = "filed", error: str | None = None, revision: int = 0,
+) -> None:
     (outbox / "results").mkdir(exist_ok=True)
     (outbox / "results" / f"{filing_id}.json").write_text(
-        json.dumps({"id": filing_id, "status": status, "error": error})
+        json.dumps({"id": filing_id, "revision": revision, "status": status, "error": error})
     )
 
 
@@ -215,7 +217,7 @@ async def test_a_result_is_taken_in_and_a_failure_can_be_retried(
     assert r.status_code == 200, r.text
     assert (outbox / "jobs" / f"{filing_id}.json").exists(), "retry must publish the job again"
 
-    _result(outbox, filing_id, "filed")
+    _result(outbox, filing_id, "filed", revision=1)  # the second attempt
     r = await client.get(f"/api/v1/accounting-filings/invoice/{inv['id']}", headers=headers)
     mine = next(f for f in r.json()["filings"] if f["id"] == filing_id)
     assert mine["status"] == "filed"
@@ -317,7 +319,7 @@ async def test_an_upload_without_a_root_says_where_to_set_it(
         files={"file": ("x.pdf", b"%PDF", "application/pdf")},
     )
     assert r.status_code == 400
-    assert "Settings" in r.json()["detail"]
+    assert "Administration > Company" in r.json()["detail"]
 
 
 # ── Tenant isolation ─────────────────────────────────────────────────────────

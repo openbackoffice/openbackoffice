@@ -139,6 +139,8 @@ class PropertyOut(BaseModel):
     max_guests: Optional[int]
     listing_url_airbnb: Optional[str]
     listing_url_booking: Optional[str]
+    #: Learned from a payout statement, never typed.
+    booking_com_ref: Optional[str]
     ical_url_airbnb: Optional[str]
     ical_url_booking: Optional[str]
     guest_booklet_url: Optional[str]

@@ -41,8 +41,12 @@ function UnreadBadge({ count, collapsed }: { count: number; collapsed: boolean }
 // Active state carries the ACTIVE COMPANY's accent (blue for tenant A, orange for
 // tenant B) plus a left bar, so "which company am I in" and "where am I" are the
 // same glance. Inactive entries stay neutral — accent is the scarce signal.
+/** A tablet held upright has this menu too, and a finger on it. Asks for the finger and
+ *  not for a width: under a mouse the entries stay as close as they are. */
+const FINGER_HEIGHT = "[@media(pointer:coarse)]:min-h-[44px]";
+
 const navLinkClass = (collapsed: boolean) => ({ isActive }: { isActive: boolean }) =>
-  `relative flex items-center gap-2.5 py-2 rounded-lg text-sm transition-colors ${
+  `relative flex items-center gap-2.5 py-2 rounded-lg text-sm transition-colors ${FINGER_HEIGHT} ${
     collapsed ? "justify-center px-2" : "pl-3.5 pr-3"
   } ${
     isActive
@@ -362,7 +366,7 @@ export default function Layout() {
           title={folded ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={folded ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!folded}
-          className={`flex flex-shrink-0 mx-2 mb-1 items-center gap-2 rounded-lg py-2 text-xs text-gray-400 hover:bg-gray-100 hover:text-gray-800 transition-colors ${
+          className={`flex flex-shrink-0 mx-2 mb-1 items-center gap-2 rounded-lg py-2 text-xs text-gray-400 hover:bg-gray-100 hover:text-gray-800 transition-colors ${FINGER_HEIGHT} ${
             folded ? "justify-center px-2" : "px-3"
           }`}
         >

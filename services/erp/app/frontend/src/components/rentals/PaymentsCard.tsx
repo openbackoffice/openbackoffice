@@ -163,6 +163,10 @@ function FeeEntry({ paymentId, onChanged }: { paymentId: number; onChanged: () =
   );
 }
 
+/** What the banks on the way kept of a guest's transfer: a fee, not a debt. */
+const setBankCharges = (paymentId: number, amount: string) =>
+  api.put(`/rental-payments/${paymentId}/bank-charges`, { amount });
+
 function PaymentRow({ line, currency, onChanged }: {
   line: RentalPaymentLine; currency: string; onChanged: () => void;
 }) {
@@ -189,11 +193,21 @@ function PaymentRow({ line, currency, onChanged }: {
     }
   }
 
+  async function noCharges() {
+    try {
+      await setBankCharges(line.id, "0");
+      onChanged();
+    } catch (err) {
+      toast(errorText(err, "Could not update the payment."), "error");
+    }
+  }
+
   // A card payment learns its fee from the NightsBridge transfer that paid it
   // out; the fee lives on the payment, not on its share of this booking.
   const feeValue = line.fee ?? (line.source === "paybridge_card" ? line.payment_fee : null);
   const fee = feeValue != null ? formatWithSign(feeValue, currency) : null;
   const feeByHand = line.payment_fee === null && FEE_BY_HAND.includes(line.source);
+  const chargesKept = line.source === "eft" && Number(line.payment_fee ?? 0) > 0;
   const details = (
       <>
         {line.external_id && <div className="text-xs text-gray-400">{line.external_id}</div>}
@@ -211,23 +225,38 @@ function PaymentRow({ line, currency, onChanged }: {
         {!line.counts_as_paid && line.source === "nb_transfer" && (
           <div className="text-xs text-gray-400">Settles card payments already counted; shows the fee</div>
         )}
+        {line.bank_line_on && line.bank_line_amount && (
+          <div className="text-xs text-gray-400">
+            On the bank statement {formatDate(line.bank_line_on)}: {formatWithSign(line.bank_line_amount, currency)}
+          </div>
+        )}
+        {chargesKept && line.bank_line_on && (
+          <div className="text-xs text-gray-400">The fee is what the banks kept on the way</div>
+        )}
         {line.note && <div className="text-xs text-gray-400">{line.note}</div>}
       </>
   );
-  const bank = (
+  const badge = (
+    <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? <>Bank <Icon name="check" inline /></> : "Announced"}</Badge>
+  );
+  // A tick the bank statement proves is a fact, not a switch.
+  const bank = line.bank_line_on ? badge : (
     <button
       type="button"
       onClick={toggleBank}
       className={cx("text-left", TOUCH_TARGET)}
       title={confirmed ? "Found on the bank statement. Click to undo." : "Tick when it is on the bank statement"}
     >
-      <Badge tone={confirmed ? "success" : "neutral"}>{confirmed ? <>Bank <Icon name="check" inline /></> : "Announced"}</Badge>
+      {badge}
     </button>
   );
   const actions = (
     <>
       {line.mail_id && (
         <Link className="inline-flex items-center gap-1 text-sm text-accent-600 hover:underline mr-3" to={`/mail?mail=${line.mail_id}`}>Mail <Icon name="external" inline /></Link>
+      )}
+      {chargesKept && (
+        <Button size="sm" variant="ghost" onClick={() => void noCharges()}>Undo bank charges</Button>
       )}
       {line.editable && (
         <Button size="sm" variant="ghost" onClick={remove}>Remove</Button>
@@ -317,6 +346,16 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
     }
   }
 
+  async function bankCharges(paymentId: number, amount: string) {
+    try {
+      await setBankCharges(paymentId, amount);
+      toast("Booked as bank charges. Nothing is open any more.");
+      refresh();
+    } catch (err) {
+      toast(errorText(err, "Could not update the payment."), "error");
+    }
+  }
+
   if (!money) return null;
   const cur = money.currency;
   const cancelled = money.status === "cancelled";
@@ -358,6 +397,15 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
           </div>
         ))}
       </dl>
+
+      {money.charges_payment_id && money.open && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="text-sm text-gray-500">
+            Did the guest send the full amount, and banks on the way kept {formatWithSign(money.open, cur)}?
+          </p>
+          <Button size="sm" onClick={() => void bankCharges(money.charges_payment_id!, money.open!)}>Book as bank charges</Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field
@@ -429,7 +477,7 @@ export default function PaymentsCard({ booking, tenantId }: { booking: Booking; 
       ) : (
         <p className="text-sm text-gray-500">
           {money.collection === "platform_collects"
-            ? "No payout yet. Payout mails from Airbnb are read automatically; Booking.com payouts come with the tracking sheet."
+            ? "No payout yet. Payout mails from Airbnb are read automatically; Booking.com payouts come from its payout statement: drop it in on Rentals, Payments."
             : "No payment recorded. PayBridge card payments are read from the NightsBridge mails automatically."}
         </p>
       )}

@@ -27,6 +27,7 @@ from app.api.v1.deps import (
 from app.core.database import get_session
 from app.models.accounting_filing import (
     KIND_PROFIT_LOSS_SHEET,
+    KIND_RENTAL_SHEET,
     SHEET_KINDS,
     STATUS_FAILED,
     STATUS_QUEUED,
@@ -37,7 +38,7 @@ from app.models.invoice import Invoice
 from app.models.payment import Payment
 from app.models.tenant import Tenant
 from app.models.user import User
-from app.services import accounting_filing, expenses, profit_loss_sheet
+from app.services import accounting_filing, expenses, profit_loss_sheet, rental_payments_sheet
 
 router = APIRouter(prefix="/accounting-filings", tags=["accounting-filings"])
 
@@ -284,8 +285,9 @@ async def retry_filing(
         """
         year = accounting_filing.sheet_year(filing)
         if year is not None:
-            if filing.kind == KIND_PROFIT_LOSS_SHEET:
-                rebuilt = await profit_loss_sheet.rebuild(
+            if filing.kind in (KIND_PROFIT_LOSS_SHEET, KIND_RENTAL_SHEET):
+                sheet = profit_loss_sheet if filing.kind == KIND_PROFIT_LOSS_SHEET else rental_payments_sheet
+                rebuilt = await sheet.rebuild(
                     session, tenant=await session.get(Tenant, filing.tenant_id),
                     year=year, user_id=user.id,
                 )

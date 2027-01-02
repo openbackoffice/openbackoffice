@@ -51,8 +51,14 @@ pillow==13.0.0
 
 # The rentals export as a real spreadsheet (RENT-FIN-2 walk-through): a CSV
 # opens unformatted, with several stays crammed into one cell. Pure Python, no
-# dependencies, write-only (nothing in the app reads xlsx).
+# dependencies, write-only.
 XlsxWriter==3.3.5
+
+# Reads the bank's spreadsheet export (RENT-FIN-5). Pure Python, one dependency
+# (et_xmlfile, pinned for the same reason as cryptography above). Written files
+# stay with XlsxWriter.
+openpyxl==3.1.5
+et_xmlfile==2.0.0
 
 # Meeting recorder (MEET-1): local speech-to-text. CTranslate2 on the CPU, int8,
 # model `medium` — measured on the bot in step 0 (10 min: 107 s, 2.7 GB peak).

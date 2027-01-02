@@ -71,9 +71,11 @@ from app.models.rental_payment import (
     COLLECTIONS,
     GUEST_MONEY_SOURCES,
     PAYOUT_SOURCES,
+    SOURCE_EFT,
     SOURCE_LEGACY,
     SOURCE_NB_TRANSFER,
     STATE_ANNOUNCED,
+    STATE_BANK_CONFIRMED,
     RentalPayment,
     RentalPaymentAllocation,
     RentalPaymentLink,
@@ -90,6 +92,9 @@ LINK_VALID_DAYS = 3
 NB_LINK_DAYS_BEFORE_ARRIVAL = 30
 MIN_DAYS_AFTER_BOOKING = 3
 PAYOUT_GRACE_DAYS = 7
+#: What is missing may be called bank charges up to this share of the stay's
+#: value. More than that is money the guest still owes.
+MAX_CHARGES_SHARE = Decimal("0.05")
 
 #: Movements that reach the bank account themselves. A card payment does not —
 #: its money comes with the NightsBridge transfer; Bitcoin goes to the wallet;
@@ -225,24 +230,45 @@ async def allocate(
     return row
 
 
-def refs_of(payment: RentalPayment) -> list[tuple[str, Optional[Decimal]]]:
+@dataclass(frozen=True)
+class RefShare:
+    ref: str
+    net: Optional[Decimal] = None
+    #: Only when a document states it (RENT-FIN-5); a payout mail does not.
+    fee: Optional[Decimal] = None
+
+
+def write_refs(shares: list[RefShare]) -> str:
+    """The inverse of `refs_of`."""
+    return ",".join(
+        s.ref + ("" if s.net is None else f"={s.net}") + ("" if s.fee is None else f"/{s.fee}")
+        for s in shares
+    )
+
+
+def refs_of(payment: RentalPayment) -> list[RefShare]:
     """`booking_ref` as the readers write it: "NB-123" or, for a payout that
-    covers several stays, "HMAAAA=1200.00,HMBBBB=800.00" (ref = net share)."""
+    covers several stays, "HMAAAA=1200.00,HMBBBB=800.00" (ref = net share),
+    with "/<fee>" behind the share where a document stated it."""
     out = []
     for part in (payment.booking_ref or "").split(","):
         part = part.strip()
         if not part:
             continue
         ref, _, amount = part.partition("=")
-        out.append((ref, Decimal(amount) if amount else None))
+        net, _, fee = amount.partition("/")
+        out.append(RefShare(ref, Decimal(net) if net else None, Decimal(fee) if fee else None))
     return out
 
 
 def _share(
-    payment: RentalPayment, booking: Booking, net: Optional[Decimal]
+    payment: RentalPayment, booking: Booking, net: Optional[Decimal], fee: Optional[Decimal] = None,
 ) -> tuple[Optional[Decimal], Optional[Decimal]]:
-    """(amount, fee) of a movement on one stay: a payout at the stay's value
-    with the platform's cut as fee, anything else as it came."""
+    """(amount, fee) of a movement on one stay: a payout as its document says,
+    else at the stay's value with the platform's cut as fee; anything else as
+    it came."""
+    if net is not None and fee is not None:
+        return net + fee, fee
     if payment.source in PAYOUT_SOURCES and net is not None:
         value = booking.booking_value
         if value is not None and Decimal(value) >= net:
@@ -250,10 +276,15 @@ def _share(
     return net, None
 
 
+def net_of(payment: RentalPayment) -> Decimal:
+    """What reaches the bank, as far as it is known."""
+    return Decimal(payment.amount_gross if payment.amount_net is None else payment.amount_net)
+
+
 async def attach_by_hand(session: AsyncSession, payment: RentalPayment, booking: Booking) -> bool:
     """A person says which stay an unmatched movement belongs to."""
-    net = Decimal(payment.amount_gross) if payment.source in PAYOUT_SOURCES else None
-    amount, fee = _share(payment, booking, net)
+    net = net_of(payment) if payment.source in PAYOUT_SOURCES else None
+    amount, fee = _share(payment, booking, net, payment.fee)
     return await allocate(
         session, payment, booking, amount, payment.fee if fee is None else fee,
     ) is not None
@@ -270,15 +301,15 @@ async def attach_refs(session: AsyncSession, payment: RentalPayment) -> int:
     have = {r.booking_id for r in rows}
     cut = payment.source in PAYOUT_SOURCES  # its shares are the stays' values, fee included
     placed = sum((Decimal(r.amount) - Decimal(r.fee or 0 if cut else 0) for r in rows), Decimal("0"))
-    if rows and abs(placed) >= abs(Decimal(payment.amount_gross)):
+    if rows and abs(placed) >= abs(net_of(payment) if cut else Decimal(payment.amount_gross)):
         # All of it has its stays, possibly because a person said so. A booking
         # that turns up later under the mail's number must not get it again.
         return 0
-    for ref, net in refs_of(payment):
-        booking = await booking_by_ref(session, payment.tenant_id, ref)
+    for part in refs_of(payment):
+        booking = await booking_by_ref(session, payment.tenant_id, part.ref)
         if booking is None or booking.id in have:
             continue
-        amount, fee = _share(payment, booking, net)
+        amount, fee = _share(payment, booking, part.net, part.fee)
         if await allocate(session, payment, booking, amount, fee):
             attached += 1
             have.add(booking.id)
@@ -471,6 +502,14 @@ async def money_for(session: AsyncSession, booking: Booking, today: date) -> Boo
         invoice_id=booking.invoice_id, invoice_paid=invoice_paid,
     )
     _status(money, booking, today)
+    if money.status == STATUS_OVERDUE and money.payout_expected_on is not None:
+        # Nothing recorded is not the same as not paid: as long as no document
+        # covers the day, what is missing is the document.
+        from app.services import rental_payout_proof
+
+        if not await rental_payout_proof.is_late(session, booking, money.payout_expected_on):
+            money.status = STATUS_PAYOUT_EXPECTED
+            money.status_text = f"Payout expected {_ddmm(money.payout_expected_on)}"
     return money
 
 
@@ -514,6 +553,33 @@ def _status(m: BookingMoney, booking: Booking, today: date) -> None:
     if m.paid > 0:
         return say(STATUS_DEPOSIT_PAID, f"Deposit paid, balance due {_ddmm(due)}")
     return say(STATUS_PAYMENT_DUE, f"Payment due {_ddmm(due)}")
+
+
+def charges_payment(m: BookingMoney) -> Optional[RentalPayment]:
+    """The transfer that can take the open rest as charges of the banks on the
+    way: the newest one the bank has confirmed (before that nobody knows what
+    arrived), paying this stay alone. None when the rest is no such thing."""
+    if (m.collection != COLLECTION_WE or m.status not in (STATUS_OVERDUE, STATUS_DEPOSIT_PAID)
+            or not m.open or not m.value or m.open > m.value * MAX_CHARGES_SHARE):
+        return None
+    return next((l.payment for l in reversed(m.lines)
+                 if l.payment.source == SOURCE_EFT and l.payment.state == STATE_BANK_CONFIRMED
+                 and not l.shared_with), None)
+
+
+async def set_bank_charges(session: AsyncSession, payment: RentalPayment, amount: Decimal) -> None:
+    """The guest sent `amount` more than arrived, the banks kept it. What the
+    bank shows does not change; 0 takes the charges back."""
+    net = net_of(payment)
+    payment.amount_gross, payment.fee, payment.amount_net = net + amount, amount, net
+    payment.updated_at = datetime.utcnow()
+    session.add(payment)
+    for row in (await session.exec(
+        select(RentalPaymentAllocation).where(RentalPaymentAllocation.payment_id == payment.id)
+    )).all():
+        row.amount, row.fee = payment.amount_gross, amount
+        session.add(row)
+    await session.flush()
 
 
 async def paid_by_guest(session: AsyncSession, booking: Booking) -> Decimal:
@@ -667,6 +733,21 @@ async def add_review(session: AsyncSession, *, tenant_id: int, dedupe_key: str, 
     session.add(row)
     await session.flush()
     return row
+
+
+async def settle_review(session: AsyncSession, tenant_id: int, dedupe_key: str, note: str) -> None:
+    """Close an item the ERP could settle after all. One a person closed stays
+    as the person left it."""
+    row = (await session.exec(
+        select(RentalPaymentReview).where(
+            RentalPaymentReview.tenant_id == tenant_id,
+            RentalPaymentReview.dedupe_key == dedupe_key,
+            RentalPaymentReview.status == "open",
+        )
+    )).first()
+    if row is not None:
+        row.status, row.resolved_at, row.resolution_note = "done", datetime.utcnow(), note
+        session.add(row)
 
 
 async def unallocated(session: AsyncSession, tenant_ids: list[int]) -> list[RentalPayment]:

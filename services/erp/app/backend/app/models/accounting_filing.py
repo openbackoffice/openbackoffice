@@ -32,10 +32,15 @@ KIND_POP = "proof_of_payment"           # 05_Proof_of_Payments
 KIND_EXPENSE_SHEET = "expense_sheet"
 #: FIN-PL-1: `<root>/<yyyy>/Profit_and_Loss_<yyyy>.xlsx`, the second of its kind.
 KIND_PROFIT_LOSS_SHEET = "profit_loss_sheet"
+#: RENT-FIN-5: `<root>/<yyyy>/Rental_Payments_<yyyy>.xlsx`, the third.
+KIND_RENTAL_SHEET = "rental_payments_sheet"
 #: The kinds the ERP builds itself, one per company and year.
-SHEET_KINDS = (KIND_EXPENSE_SHEET, KIND_PROFIT_LOSS_SHEET)
+SHEET_KINDS = (KIND_EXPENSE_SHEET, KIND_PROFIT_LOSS_SHEET, KIND_RENTAL_SHEET)
+#: RENT-FIN-5: a file out of the `_Inbox` that has no place of its own in the
+#: month folders (an archive, a second copy, a pro forma): `<_Inbox>/_done`.
+KIND_INBOX_DONE = "inbox_done"
 FILING_KINDS = (
-    KIND_SALES, KIND_PURCHASE, KIND_RECEIPT, KIND_BANK, KIND_POP, *SHEET_KINDS,
+    KIND_SALES, KIND_PURCHASE, KIND_RECEIPT, KIND_BANK, KIND_POP, *SHEET_KINDS, KIND_INBOX_DONE,
 )
 
 #: copy = a file the ERP holds (rendered PDF, mail attachment, upload) goes up.
@@ -45,7 +50,7 @@ FILING_KINDS = (
 #: The third one is a deliberate hole in "never overwrite anything in
 #: OneDrive", and it is narrow on purpose: the host script accepts it only for
 #: a file name the ERP itself generates (`Expenses_<yyyy>.xlsx`,
-#: `Profit_and_Loss_<yyyy>.xlsx`), never for a document an accountant may have booked. The rule exists because a scanned
+#: `Profit_and_Loss_<yyyy>.xlsx`, `Rental_Payments_<yyyy>.xlsx`), never for a document an accountant may have booked. The rule exists because a scanned
 #: invoice is evidence; a derived sheet is a view, and a view that cannot be
 #: replaced is a view that is wrong from the second expense onwards.
 ACTION_COPY = "copy"
@@ -82,6 +87,11 @@ class AccountingFiling(SQLModel, table=True):
 
     status: str = Field(default=STATUS_QUEUED, index=True)
     error: Optional[str] = None
+    #: Goes up every time the row is put back on its way, and travels with the job
+    #: and its result. One row can be queued again while the host still uploads
+    #: what it held before (a year's sheet, 2027-01-01); only a result of THIS
+    #: revision says anything about the row.
+    revision: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
 
     dedupe_key: str = Field(unique=True, index=True)
     #: FIN-PL-1: what the profit and loss sheet was built from, so a year that

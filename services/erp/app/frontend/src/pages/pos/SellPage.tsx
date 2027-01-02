@@ -267,11 +267,11 @@ export default function SellPage() {
     setSelling(method);
     setBasketOpen(false);
     try {
-      const res = await api.post("/pos/sales", {
+      const res = await api.post<PosSale>("/pos/sales", {
         payment_method: method,
         lines: lines.map((p) => ({ product_id: p.id, quantity: String(cart[p.id]) })),
       });
-      const sale: PosSale = res.data;
+      const sale = res.data;
       if (sale.payment_status === "pending") {
         // Bitcoin: the sale exists, the money does not yet. No "recorded"
         // toast — nothing has been paid, and the screen says what to do.

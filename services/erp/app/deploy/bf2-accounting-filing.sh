@@ -12,14 +12,20 @@
 #
 # THE EXCHANGE (~/bf2/outbox, mounted as /outbox in bf2_backend)
 # --------------------------------------------------------------
-#   jobs/<id>.json      {"id", "action": "copy"|"move", "source", "target"}
+#   jobs/<id>.json      {"id", "revision", "action": "copy"|"move"|"replace", "source", "target"}
 #   files/<id>/<name>   the bytes for a copy
-#   results/<id>.json   written HERE: {"id", "status": "filed"|"failed", "error"}
+#   results/<id>.json   written HERE: {"id", "revision", "status": "filed"|"failed", "error"}
 #
 # The result is written BEFORE the job is removed. The backend re-publishes a
 # queued job whose file is missing; in the other order there would be a moment
 # with neither, and the job would run twice. Running twice is harmless anyway
 # (below), but that is the second line of defence, not the first.
+#
+# A JOB CAN BE REPLACED WHILE IT RUNS (2027-01-01). A year's sheet keeps its id,
+# so an expense recorded during the upload writes a newer job under the same
+# name. It is removed only if it still is the revision that was carried out, and
+# the result names that revision. Before that, the newer job went with the older
+# one and the sheet stayed one expense behind while the ERP said "filed".
 #
 # WHAT IT REFUSES
 # ---------------
@@ -85,7 +91,7 @@ BACKOFF_CAP_MINUTES="${BF2_FILING_BACKOFF_CAP_MINUTES:-60}"
 # The only file names an overwrite is allowed to land on (EXP-1). A python
 # regular expression, matched against the target's BASE NAME; keep it in step
 # with services/accounting_filing.expense_sheet_name() and
-# profit_loss_sheet_name() (FIN-PL-1).
+# profit_loss_sheet_name() (FIN-PL-1) and rental_sheet_name() (RENT-FIN-5b).
 #
 # ⚠️ The default is NOT written as `${BF2_FILING_REPLACEABLE:-^Expenses_…$}`.
 # The `}` of `{4}` closes the parameter expansion, so the pattern arrives as
@@ -94,7 +100,7 @@ BACKOFF_CAP_MINUTES="${BF2_FILING_BACKOFF_CAP_MINUTES:-60}"
 # cause is nowhere near the message. Measured, not feared: that is exactly what
 # the first run of this script did.
 REPLACEABLE="${BF2_FILING_REPLACEABLE:-}"
-[ -n "$REPLACEABLE" ] || REPLACEABLE='^(Expenses|Profit_and_Loss)_[0-9]{4}\.xlsx$'
+[ -n "$REPLACEABLE" ] || REPLACEABLE='^(Expenses|Profit_and_Loss|Rental_Payments)_[0-9]{4}\.xlsx$'
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] bf2-filing: $*"; }
 
@@ -122,6 +128,41 @@ fi
 
 mkdir -p "$RESULTS" "$ATTEMPTS"
 
+# Take a finished job off jobs/, unless a newer one has been written under its
+# name meanwhile. Renamed first and looked at second: between "is it still mine?"
+# and "delete it" the ERP could write the next one. What turns out to be newer
+# goes back, except where an even newer one is already there. Exit 1 when the
+# directory does not let us.
+remove_job() {  # id revision
+  python3 - "$JOBS" "$1" "$2" <<'PY'
+import json, os, sys
+jobs, job_id, revision = sys.argv[1:4]
+path, aside = os.path.join(jobs, f"{job_id}.json"), os.path.join(jobs, f".{job_id}.json.done")
+try:
+    os.rename(path, aside)
+except FileNotFoundError:
+    sys.exit(0)
+except OSError:
+    sys.exit(1)
+try:
+    with open(aside, encoding="utf-8") as fh:
+        text = fh.read()
+    newer = int(json.loads(text).get("revision") or 0) != int(revision)
+except (OSError, ValueError, TypeError, AttributeError):
+    newer = False
+if newer:
+    try:
+        # "x" refuses a name that is taken. Written, not linked: the job belongs
+        # to the container's root, and Linux lets nobody else hard-link it.
+        with open(path, "x", encoding="utf-8") as fh:
+            fh.write(text)
+    except FileExistsError:
+        pass
+    print(f"[bf2-filing] job {job_id}: a newer version is waiting, next run")
+os.unlink(aside)
+PY
+}
+
 # Set when a finished job cannot be taken off jobs/. The job then runs again
 # next minute (harmless: the target already holds the file, so it reports
 # "filed" again), but it never ends — so the run exits non-zero and the host
@@ -131,19 +172,20 @@ mkdir -p "$RESULTS" "$ATTEMPTS"
 # services/accounting_filing.shared_dir).
 REMOVE_FAILED=0
 
+# Uses $revision, the one the current job was read with (set by the main loop).
 write_result() {  # id status error
   local id="$1" status="$2" error="${3:-}"
-  python3 - "$RESULTS" "$id" "$status" "$error" <<'PY'
+  python3 - "$RESULTS" "$id" "$status" "$error" "$revision" <<'PY'
 import json, os, sys
-results, job_id, status, error = sys.argv[1:5]
+results, job_id, status, error, revision = sys.argv[1:6]
 tmp = os.path.join(results, f".{job_id}.json.tmp")
 with open(tmp, "w", encoding="utf-8") as fh:
-    json.dump({"id": int(job_id), "status": status, "error": error or None}, fh)
+    json.dump({"id": int(job_id), "revision": int(revision), "status": status, "error": error or None}, fh)
 os.replace(tmp, os.path.join(results, f"{job_id}.json"))
 PY
   log "job ${id}: ${status}${error:+ — ${error}}"
   rm -f "${ATTEMPTS}/${id}"
-  if ! rm -f "${JOBS}/${id}.json" 2>/dev/null; then
+  if ! remove_job "$id" "$revision"; then
     log "job ${id}: cannot remove ${JOBS}/${id}.json ($(stat -c '%U %a' "$JOBS" 2>/dev/null)) — it will run again"
     REMOVE_FAILED=1
   fi
@@ -246,8 +288,9 @@ transient() {  # id message — count the attempt, give up after MAX_ATTEMPTS
 }
 
 # Parse and validate every job in one python3 call (no jq on this box, the
-# same choice as the intake script). Output: id<TAB>action<TAB>source<TAB>target,
-# or id<TAB>invalid<TAB>reason.
+# same choice as the intake script). Output:
+# id<TAB>revision<TAB>action<TAB>source<TAB>target, or id<TAB>revision<TAB>invalid<TAB>reason.
+# A job without a revision counts as 0, like the row it was written from.
 mapfile -t LINES < <(python3 - "$JOBS" "$FILES" "$ALLOWED_PREFIX" "$REPLACEABLE" "$ALLOWED_FOLDERS" <<'PY'
 import json, os, re, sys
 jobs_dir, files_dir, prefix, replaceable, folders = sys.argv[1:6]
@@ -284,33 +327,34 @@ for name in sorted(os.listdir(jobs_dir)):
         job = json.load(open(os.path.join(jobs_dir, name), encoding="utf-8"))
         job_id = int(job["id"])
         assert str(job_id) == stem
+        head = f"{job_id}\t{int(job.get('revision') or 0)}"
     except Exception:
         continue  # half-written or foreign; never act on it
     action, source, target = job.get("action"), job.get("source"), job.get("target")
     if not safe_remote(target):
-        print(f"{job_id}\tinvalid\t{NOT_ALLOWED}")
+        print(f"{head}\tinvalid\t{NOT_ALLOWED}")
     elif action == "move" and not safe_remote(source):
-        print(f"{job_id}\tinvalid\tThe document is in a folder the server may not move files out of.")
+        print(f"{head}\tinvalid\tThe document is in a folder the server may not move files out of.")
     elif action in ("copy", "replace") and (
         not isinstance(source, str) or "/" in source or bad_chars.search(source)
         or not os.path.isfile(os.path.join(files_dir, str(job_id), source))
     ):
-        print(f"{job_id}\tinvalid\tthe file for this job is missing on the box")
+        print(f"{head}\tinvalid\tthe file for this job is missing on the box")
     elif action == "replace" and not (
         replaceable_re and replaceable_re.match(target.rsplit("/", 1)[-1])
     ):
         # The narrow hole, checked HERE: a job asking to replace anything but
         # the ERP's own generated sheet is refused by the box, not trusted.
-        print(f"{job_id}\tinvalid\tthis file may not be replaced")
+        print(f"{head}\tinvalid\tthis file may not be replaced")
     elif action not in ("copy", "move", "replace"):
-        print(f"{job_id}\tinvalid\tunknown action")
+        print(f"{head}\tinvalid\tunknown action")
     else:
-        print(f"{job_id}\t{action}\t{source}\t{target}")
+        print(f"{head}\t{action}\t{source}\t{target}")
 PY
 )
 
 for line in "${LINES[@]}"; do
-  IFS=$'\t' read -r id action source target <<< "$line"
+  IFS=$'\t' read -r id revision action source target <<< "$line"
   if [ "$action" = "invalid" ]; then
     write_result "$id" failed "$source"
     continue

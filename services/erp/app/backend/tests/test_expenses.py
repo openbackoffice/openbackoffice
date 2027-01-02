@@ -701,6 +701,7 @@ def test_the_host_script_accepts_exactly_the_name_the_erp_generates():
     assert allowed.match(af.expense_sheet_name(2031))
     # FIN-PL-1: the second sheet the ERP builds itself.
     assert allowed.match(af.profit_loss_sheet_name(2026))
+    assert allowed.match(af.rental_sheet_name(2026))
     # And nothing a supplier ever sent us.
     for refused in ("Invoice_B10.pdf", "Expenses_2026.xlsx.pdf", "slip.jpg", "Expenses_26.xlsx",
                     "Profit_and_Loss_2026.pdf", "Profit_2026.xlsx"):

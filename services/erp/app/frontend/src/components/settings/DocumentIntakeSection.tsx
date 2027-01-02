@@ -55,6 +55,7 @@ const STATUS_TONE: Record<string, "neutral" | "success" | "warning" | "danger"> 
   processed: "success",
   not_an_invoice: "warning",
   failed: "danger",
+  unknown: "warning",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -63,7 +64,14 @@ const STATUS_LABEL: Record<string, string> = {
   processed: "Draft created",
   not_an_invoice: "Not an invoice",
   failed: "Failed",
+  unknown: "Needs you",
 };
+
+/** In a folder for documents "processed" means filed: no draft comes of it. */
+function statusLabel(file: IntakeFile, folders: IntakeFolder[]): string {
+  const documents = folders.find((f) => f.id === file.folder_id)?.purpose === "documents";
+  return documents && file.status === "processed" ? "Filed" : STATUS_LABEL[file.status] ?? file.status;
+}
 
 export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasic[] }) {
   const toast = useToast();
@@ -90,6 +98,7 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
   const [remotePath, setRemotePath] = useState("");
   const [label, setLabel] = useState("");
   const [paidBy, setPaidBy] = useState("");
+  const [purpose, setPurpose] = useState<IntakeFolder["purpose"]>("invoices");
   const [busy, setBusy] = useState(false);
 
   function refresh() {
@@ -147,13 +156,15 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
         remote_path: remotePath.trim(),
         label: label.trim() || null,
         enabled: true,
-        receipts_paid_by: paidBy.trim() || null,
+        purpose,
+        receipts_paid_by: purpose === "invoices" ? paidBy.trim() || null : null,
       });
       refresh();
       setAdding(false);
       setRemotePath("");
       setLabel("");
       setPaidBy("");
+      setPurpose("invoices");
       toast("Folder added and switched on.");
     } catch (e) {
       failed(e, "The folder could not be added.");
@@ -169,6 +180,7 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
         remote_path: folder.remote_path,
         label: folder.label,
         enabled: !folder.enabled,
+        purpose: folder.purpose,
         receipts_paid_by: folder.receipts_paid_by,
       });
       refresh();
@@ -205,17 +217,19 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
     }
   }
 
-  async function decide(folderId: number, action: "import" | "ignore") {
+  async function decide({ id, purpose: kind }: IntakeFolder, action: "import" | "ignore") {
     setBusy(true);
     try {
       const { data } = await api.post<IntakeScanResult>(
-        `/document-intake/folders/${folderId}/initial-scan`,
+        `/document-intake/folders/${id}/initial-scan`,
         { action },
       );
       refresh();
       toast(
         action === "import"
-          ? `${data.created} draft(s) created.`
+          ? kind === "documents"
+            ? `${data.filed} filed, ${data.unknown} left for you under Rentals > Payments.`
+            : `${data.created} draft(s) created.`
           : `${data.baseline} document(s) recorded as already dealt with.`,
       );
     } catch (e) {
@@ -233,11 +247,11 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
 
   return (
     <section className="space-y-4">
-      <Eyebrow>Supplier invoice intake</Eyebrow>
+      <Eyebrow>Watched folders</Eyebrow>
       <p className="text-sm text-gray-500">
-        Invoices dropped into a watched OneDrive folder are read automatically and appear as draft
-        incoming invoices for that folder's company. Nothing is ever posted: a person approves
-        every draft.
+        Files dropped into one of these OneDrive folders are picked up automatically. Supplier
+        invoices become drafts that a person approves. Documents in an inbox move to their month in
+        the accounting folder, and what the ERP does not recognise is listed under Rentals &gt; Payments.
       </p>
 
       {!status.configured && (
@@ -277,15 +291,15 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
             <strong className="font-medium">
               {f.pending_count} documents are already in {f.label || f.remote_path}.
             </strong>{" "}
-            That is more than a to-pay folder usually holds, so nothing has been imported yet.
-            Import them as drafts, or record them as already dealt with and start from the next
-            document that arrives.
+            {f.purpose === "documents"
+              ? "That is more than an inbox usually holds, so nothing has been moved yet. File them, or record them as already dealt with and start from the next document that arrives."
+              : "That is more than a to-pay folder usually holds, so nothing has been imported yet. Import them as drafts, or record them as already dealt with and start from the next document that arrives."}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => decide(f.id, "import")}>
-              Import all {f.pending_count}
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => decide(f, "import")}>
+              {f.purpose === "documents" ? "File" : "Import"} all {f.pending_count}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide(f.id, "ignore")}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide(f, "ignore")}>
               They are already dealt with
             </Button>
           </div>
@@ -314,6 +328,23 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
           </div>
 
           <Field
+            label="What lies in it"
+            htmlFor="intake-purpose"
+            hint={purpose === "documents"
+              ? "A folder inside the accounting folder, for example _Inbox. Create it in OneDrive first."
+              : "A folder with invoices that still have to be paid, or with receipts."}
+          >
+            <Select
+              id="intake-purpose"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value as IntakeFolder["purpose"])}
+            >
+              <option value="invoices">Supplier invoices and receipts</option>
+              <option value="documents">Any documents for the books</option>
+            </Select>
+          </Field>
+
+          <Field
             label="OneDrive folder *"
             htmlFor="intake-path"
             hint={`Pick it in OneDrive — the address the sync tool needs is not the path Windows shows you. A folder on the server itself (where ${assistantName} puts photographed receipts) is written box:name.`}
@@ -340,13 +371,13 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
             </div>
           </Field>
 
-          <Field
+          {purpose === "invoices" && <Field
             label="Receipts already paid by"
             htmlFor="intake-paid-by"
             hint="Only for a folder of receipts, e.g. 'Company card'. A slip read without doubt is then recorded as paid and filed under Purchase Receipts / Slips. Leave empty for invoices still to pay."
           >
             <Input id="intake-paid-by" value={paidBy} onChange={(e) => setPaidBy(e.target.value)} />
-          </Field>
+          </Field>}
 
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setAdding(false)} disabled={busy}>
@@ -401,7 +432,7 @@ export default function DocumentIntakeSection({ tenants }: { tenants: TenantBasi
                     </Link>
                   )}
                   <Badge tone={STATUS_TONE[f.status] ?? "neutral"}>
-                    {STATUS_LABEL[f.status] ?? f.status}
+                    {statusLabel(f, status.folders)}
                   </Badge>
                 </span>
               </li>
@@ -448,6 +479,12 @@ function FolderCard({
       {/* break-words, not break-all: a path breaks at its separators, and
           break-all is what produced one character per line. */}
       <p className="text-xs text-gray-500 break-words font-mono">{folder.remote_path}</p>
+
+      {folder.purpose === "documents" && (
+        <p className="text-xs text-gray-500">
+          Inbox for documents: recognised files move to their month.
+        </p>
+      )}
 
       {folder.receipts_paid_by && (
         <p className="text-xs text-gray-500">
@@ -530,7 +567,7 @@ function describeScan(r: IntakeScanResult): string {
   if (r.awaiting_confirmation > 0) {
     return `${r.awaiting_confirmation} documents are waiting for your decision below.`;
   }
-  if (r.created === 0 && r.failed === 0) {
+  if (r.created === 0 && r.failed === 0 && r.filed === 0 && r.unknown === 0) {
     // FB1 — the two sentences the operator could not tell apart, twice. "Nothing new"
     // after a real fetch is an answer; "nothing new" when nobody looked at
     // OneDrive is a shrug wearing an answer's clothes.
@@ -538,7 +575,10 @@ function describeScan(r: IntakeScanResult): string {
       ? "Fetched from OneDrive — nothing new."
       : "Read what is on the server — nothing new. OneDrive was not reached, so anything added in the last few minutes may not be here yet.";
   }
-  const parts = [`${r.created} draft(s) created`];
+  const parts: string[] = [];
+  if (r.created || (!r.filed && !r.unknown)) parts.push(`${r.created} draft(s) created`);
+  if (r.filed) parts.push(`${r.filed} filed`);
+  if (r.unknown) parts.push(`${r.unknown} left for you under Rentals > Payments`);
   if (r.failed) parts.push(`${r.failed} failed`);
   if (r.not_an_invoice) parts.push(`${r.not_an_invoice} not an invoice`);
   return `${parts.join(", ")}.`;

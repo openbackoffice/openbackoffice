@@ -29,7 +29,7 @@ from app.core import database
 from app.core.timezone import business_now, business_today
 from app.models.accounting_filing import AccountingFiling
 from app.models.tenant import Tenant
-from app.services import accounting_filing, profit_loss
+from app.services import accounting_filing, profit_loss, rental_payments_sheet
 from app.services.expenses import MONTHS_SHORT, WRITTEN_BY
 from app.services.profit_loss import EXCLUDED, EXPENSE, INCOME, ProfitLoss
 
@@ -208,7 +208,9 @@ async def rebuild(
 
 
 async def run_tick() -> dict:
-    """File this year's and last year's sheet wherever they changed.
+    """File this year's and last year's sheets wherever they changed: the profit
+    and loss, and the rental payments beside it (RENT-FIN-5b), which are kept
+    current the same way and for the same reason.
 
     Last year stays in because December's bills are paid in January and
     corrected in February. Anything older changes by hand at most, and the
@@ -221,20 +223,20 @@ async def run_tick() -> dict:
     async with database.AsyncSessionLocal() as session:
         tenant_ids = (await session.exec(select(Tenant.id).order_by(Tenant.id))).all()
     for tenant_id in tenant_ids:
-        for y in (year, year - 1):
+        for build, y in ((b, y) for b in (rebuild, rental_payments_sheet.rebuild) for y in (year, year - 1)):
             # A session of its own per sheet: one company's failure must not
             # roll back or hide the next one's.
             async with database.AsyncSessionLocal() as session:
                 try:
                     tenant = await session.get(Tenant, tenant_id)
-                    filing = await rebuild(session, tenant=tenant, year=y, only_if_changed=True)
+                    filing = await build(session, tenant=tenant, year=y, only_if_changed=True)
                     if filing is not None:
                         await session.commit()
                         accounting_filing.publish([filing])
                         queued += 1
                 except Exception:
-                    logger.exception("Profit and loss sheet %s for tenant %s failed", y, tenant_id)
+                    logger.exception("The %s sheet of %s for tenant %s failed", y, build.__module__, tenant_id)
     if queued:
-        logger.info("Profit and loss: %d sheet(s) queued for filing", queued)
+        logger.info("Year sheets: %d queued for filing", queued)
     return {"queued": queued}
 

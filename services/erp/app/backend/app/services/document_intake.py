@@ -71,6 +71,7 @@ from app.models.document_intake import (
     NOT_AN_INVOICE,
     PENDING,
     PROCESSED,
+    PURPOSE_DOCUMENTS,
     DocumentIntakeFile,
     DocumentIntakeFolder,
     is_box_path,
@@ -174,6 +175,7 @@ async def write_control_file(session: AsyncSession) -> Optional[Path]:
                 "tenant": tenants[f.tenant_id].name if f.tenant_id in tenants else None,
                 "remote_path": f.remote_path,
                 "local_dir": str(f.id),
+                "purpose": f.purpose,
                 "enabled": f.enabled,
             }
             for f in folders
@@ -297,13 +299,14 @@ def _list_files(directory: Path) -> list[tuple[str, Path]]:
     return found
 
 
-def list_mirrored_files(root: Path, folder_id: int) -> list[tuple[str, Path]]:
-    """Public view of what is sitting in one folder's mirror right now.
+def _files_of(folder: DocumentIntakeFolder, directory: Path) -> list[tuple[str, Path]]:
+    """What counts as a file depends on what the folder is for: an invoice is
+    something the scanner can read, a document can be anything."""
+    if folder.purpose == PURPOSE_DOCUMENTS:
+        from app.services import rental_doc_inbox
 
-    The settings screen needs the COUNT to ask "import these 47?" — asking
-    without the number would be asking the admin to go and look.
-    """
-    return _list_files(folder_dir(root, folder_id))
+        return rental_doc_inbox.list_files(directory)
+    return _list_files(directory)
 
 
 #: A folder whose mirror directory does not exist at all. Not the same as an
@@ -318,14 +321,14 @@ MIRROR_EMPTY = "empty"
 MIRROR_POPULATED = "populated"
 
 
-def mirror_state(root: Optional[Path], folder_id: int) -> tuple[str, int]:
+def mirror_state(root: Optional[Path], folder: DocumentIntakeFolder) -> tuple[str, int]:
     """(state, file count) for one folder's mirror directory."""
     if root is None:
         return MIRROR_MISSING, 0
-    directory = folder_dir(root, folder_id)
+    directory = folder_dir(root, folder.id)
     if not directory.is_dir():
         return MIRROR_MISSING, 0
-    files = _list_files(directory)
+    files = _files_of(folder, directory)
     return (MIRROR_POPULATED if files else MIRROR_EMPTY), len(files)
 
 
@@ -639,7 +642,8 @@ async def scan_folder(
     the three attempts over half an hour rather than three minutes.
     """
     summary = {"baseline": 0, "created": 0, "failed": 0, "skipped": 0,
-               "not_an_invoice": 0, "awaiting_confirmation": 0, "not_mirrored": 0}
+               "not_an_invoice": 0, "awaiting_confirmation": 0, "not_mirrored": 0,
+               "filed": 0, "unknown": 0}
     root = intake_root()
     if root is None:
         raise IntakeNotConfigured("No intake directory configured (DOCUMENT_INTAKE_PATH)")
@@ -656,7 +660,7 @@ async def scan_folder(
         summary["not_mirrored"] = 1
         return summary
 
-    files = _list_files(directory)
+    files = _files_of(folder, directory)
     known = {
         row.file_key: row
         for row in (
@@ -671,9 +675,10 @@ async def scan_folder(
         if len(files) > FIRST_SCAN_CONFIRM_LIMIT:
             # Hold, do not import, do not mark done: the admin decides, and the
             # folder keeps saying so on every pass until they do.
+            usual = "an inbox" if folder.purpose == PURPOSE_DOCUMENTS else "a to-pay queue"
             folder.last_error = (
                 f"{len(files)} documents are in this folder on the first check. "
-                f"That is more than a to-pay queue usually holds, so nothing was "
+                f"That is more than {usual} usually holds, so nothing was "
                 f"imported yet — confirm below to import them, or mark them as "
                 f"already dealt with."
             )
@@ -689,6 +694,12 @@ async def scan_folder(
         folder.initial_scan_done = True
         session.add(folder)
         await session.commit()
+
+    if folder.purpose == PURPOSE_DOCUMENTS:
+        from app.services import booking_bitcoin, rental_doc_inbox
+
+        return {**summary,
+                **await rental_doc_inbox.scan(session, folder, directory, booking_bitcoin.local_today())}
 
     # ── Steady state: only what has no row yet, plus retryable rows ──
     for file_key, path in files:
@@ -845,7 +856,7 @@ async def mark_existing_as_handled(session: AsyncSession, folder: DocumentIntake
         ).all()
     }
     recorded = 0
-    for file_key, path in _list_files(folder_dir(root, folder.id)):
+    for file_key, path in _files_of(folder, folder_dir(root, folder.id)):
         if file_key in known:
             continue
         session.add(
@@ -855,6 +866,8 @@ async def mark_existing_as_handled(session: AsyncSession, folder: DocumentIntake
                 file_key=file_key,
                 file_name=path.name,
                 size_bytes=path.stat().st_size,
+                # An inbox knows a file by its content, see the model.
+                content_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                 status=BASELINE,
             )
         )
@@ -887,7 +900,8 @@ async def scan_box_folders(session: Optional[AsyncSession] = None) -> dict:
 
 async def _scan_all(session: AsyncSession, *, box_only: bool = False) -> dict:
     totals = {"folders": 0, "baseline": 0, "created": 0, "failed": 0, "skipped": 0,
-              "not_an_invoice": 0, "awaiting_confirmation": 0, "not_mirrored": 0}
+              "not_an_invoice": 0, "awaiting_confirmation": 0, "not_mirrored": 0,
+              "filed": 0, "unknown": 0}
     if intake_root() is None:
         return totals
     folders = (

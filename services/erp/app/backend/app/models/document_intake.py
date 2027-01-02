@@ -49,7 +49,19 @@ NOT_AN_INVOICE = "not_an_invoice"
 #: on later passes until MAX_ATTEMPTS, then left alone and shown as failed.
 FAILED = "failed"
 
-INTAKE_STATUSES = [BASELINE, PENDING, PROCESSED, NOT_AN_INVOICE, FAILED]
+#: Only in a folder for documents (`PURPOSE_DOCUMENTS`): the ERP does not know
+#: the file, or cannot use it, so it stays where it is and a person is asked.
+UNKNOWN = "unknown"
+
+INTAKE_STATUSES = [BASELINE, PENDING, PROCESSED, NOT_AN_INVOICE, FAILED, UNKNOWN]
+
+#: What a folder is for. `invoices`: every file is a supplier's invoice and
+#: becomes a draft. `documents` (RENT-FIN-5): the `_Inbox` beside the year
+#: folders, for anything the books need; the ERP recognises a file by what it
+#: says and moves it to its month, so the folder is empty when all is done.
+PURPOSE_INVOICES = "invoices"
+PURPOSE_DOCUMENTS = "documents"
+PURPOSES = (PURPOSE_INVOICES, PURPOSE_DOCUMENTS)
 
 #: A folder that lives ON THE BOX rather than in OneDrive (BOT-BELEG-1,
 #: 2026-10-29): `box:card-receipts`. the bot drops a photographed slip into its
@@ -85,6 +97,7 @@ class DocumentIntakeFolder(SQLModel, table=True):
     #: file that the host mirror script reads (deploy/bf2-onedrive-intake.sh).
     remote_path: str
     label: Optional[str] = None
+    purpose: str = Field(default=PURPOSE_INVOICES, sa_column_kwargs={"server_default": PURPOSE_INVOICES})
 
     #: Off until someone switches it on. A newly created folder therefore does
     #: nothing at all, not even baseline, which is what makes it safe to save a
@@ -152,6 +165,10 @@ class DocumentIntakeFile(SQLModel, table=True):
     #: join — same reasoning as `payments.tenant_id`.
     tenant_id: int = Field(foreign_key="tenants.id", index=True)
 
+    #: In a folder for documents the CONTENT is the identity instead: a platform
+    #: calls every month's archive the same. There a row lasts as long as the
+    #: file lies in the folder, and a changed `content_sha256` is a new file.
+    #:
     #: Path relative to the folder root. The file's identity, mirroring the mail
     #: poller's (account, uid, folder): stable, and it is what a human sees.
     file_key: str

@@ -46,6 +46,8 @@ class Table:
     #: The totals are left out when the rows mix currencies: a sum of two
     #: currencies is a number nobody can use.
     totals: bool = True
+    #: One sentence under the table (XLSX only), for a file that travels alone.
+    note: Optional[str] = None
 
     def add(self, row: list[Any], *, continues: bool = False) -> None:
         if continues:
@@ -137,6 +139,8 @@ def to_xlsx(table: Table) -> bytes:
             # is for viewers that never recalculate (previews, mail clients).
             sheet.write_formula(r, c, f"=SUBTOTAL(9,{letter}2:{letter}{last + 1})",
                                 bold_money, float(value))
+    if table.note:
+        sheet.write_string(last + 4, 0, table.note, book.add_format({"font_color": "#808080"}))
     sheet.freeze_panes(1, 0)
     sheet.set_landscape()
     sheet.fit_to_pages(1, 0)

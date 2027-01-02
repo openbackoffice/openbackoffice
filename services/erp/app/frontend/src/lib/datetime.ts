@@ -73,6 +73,11 @@ export function formatDayShort(iso: string | null | undefined, missing = "–"):
   return itsYear === thisYear ? asDay(iso, { day: "2-digit", month: "short" }) : formatDate(iso);
 }
 
+/** "December 2026", for any day of that month. */
+export function formatMonth(iso: string): string {
+  return asDay(iso, { month: "long", year: "numeric" });
+}
+
 const isDay = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso);
 
 function asDay(iso: string, options: Intl.DateTimeFormatOptions): string {

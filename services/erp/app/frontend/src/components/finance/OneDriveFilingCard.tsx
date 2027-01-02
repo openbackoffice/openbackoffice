@@ -26,6 +26,8 @@ const KIND_LABEL: Record<AccountingFiling["kind"], string> = {
   // being total is what made the compiler point at the missing one.
   expense_sheet: "Expense sheet",
   profit_loss_sheet: "Profit and loss sheet",
+  rental_payments_sheet: "Rental payments sheet",
+  inbox_done: "Inbox, done",
 };
 
 const STATUS_TONE = { queued: "info", filed: "success", failed: "danger" } as const;

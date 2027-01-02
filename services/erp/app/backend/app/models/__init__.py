@@ -59,7 +59,7 @@ from app.models.booking_payment import BookingPayLink, BookingPayment
 from app.models.rental_payment import (  # RENT-FIN-1
     RentalMailRead, RentalPayment, RentalPaymentAllocation, RentalPaymentLink, RentalPaymentReview,
 )
-from app.models.rental_document import RentalExpectedDocument  # RENT-FIN-2
+from app.models.rental_document import RentalDocumentRead, RentalDocumentTask, RentalExpectedDocument  # RENT-FIN-2, RENT-FIN-5
 from app.models.rental_followup import RentalFollowup  # RENT-FIN-3
 from app.models.invoice_bitcoin import InvoiceBitcoinPayment, InvoicePayLink  # INV-BTC-1
 from app.models.receipt_link import ReceiptLink
@@ -136,5 +136,7 @@ __all__ = [
     "WhatsAppMessage",
     "RentalPayment", "RentalPaymentAllocation", "RentalPaymentLink", "RentalMailRead",
     "RentalPaymentReview",
+    "RentalDocumentRead",
+    "RentalDocumentTask",
     "RentalExpectedDocument",
 ]

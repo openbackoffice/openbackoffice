@@ -30,7 +30,7 @@ from app.models.booking import Booking
 from app.models.mail import Mail
 from app.models.mail_attachment import MailAttachment
 from app.models.property import Property
-from app.models.rental_document import RentalExpectedDocument
+from app.models.rental_document import RentalDocumentTask, RentalExpectedDocument
 from app.models.rental_payment import RentalPayment, RentalPaymentAllocation
 from app.models.task import Task
 from app.models.tenant import Tenant
@@ -143,9 +143,9 @@ def test_ref_of_reads_only_the_two_measured_names():
 
 def test_upload_name_follows_the_convention():
     doc = RentalExpectedDocument(tenant_id=1, rule="bk_payout", dedupe_key="k", title="t",
-                                 file_day=date(2033, 3, 10), available_from=date(2033, 3, 10),
+                                 month=date(2033, 3, 1), file_day=date(2033, 3, 31), available_from=date(2033, 3, 10),
                                  due_on=date(2033, 3, 17))
-    assert rd.upload_name(doc, "payout 8i07.pdf") == "BK_Payout_2033-03-10_payout 8i07.pdf"
+    assert rd.upload_name(doc, "payout 8i07.pdf") == "BK_Payout_2033-03_payout 8i07.pdf"
     doc.rule = "bank_statement"
     assert rd.upload_name(doc, "../x/stmt.pdf") == "Statement_2033-03_stmt.pdf"
 
@@ -153,25 +153,28 @@ def test_upload_name_follows_the_convention():
 # ── Planning ─────────────────────────────────────────────────────
 
 
-async def test_one_payout_statement_for_all_stays_of_a_payout(db, admin_user, fern42_user):
+async def test_one_payout_statement_per_month_and_listing(db, admin_user, fern42_user):
     co = await _company(db, admin_user, fern42_user)
     parent = await _property(db, co.id)
     studio_a = await _property(db, co.id, parent.id)
     studio_b = await _property(db, co.id, parent.id)
-    # Both check out on Mon 7 March 2033 -> paid on Thursday 10 March.
+    # Out on Mon 7 March 2033 -> paid on Thursday 10 March; `c` a week later.
     a = await _booking(db, studio_a, date(2033, 3, 4))
     b = await _booking(db, studio_b, date(2033, 3, 5), nights=2)
+    c = await _booking(db, studio_b, date(2033, 3, 11))
     guest_pays = await _booking(db, studio_a, date(2033, 3, 1), collection="we_collect")
     cancelled = await _booking(db, studio_b, date(2033, 3, 4), status="cancelled")
 
     specs = {s.key: s for s in await rd.plan(db, co, date(2033, 1, 1), date(2033, 4, 30))}
-    payout = specs[f"bk_payout:2033-03-10:{parent.id}"]
-    assert sorted(payout.booking_ids) == sorted([a.id, b.id])
-    assert payout.file_day == date(2033, 3, 10)
+    payout = specs[f"bk_payout:2033-03:{parent.id}"]
+    assert sorted(payout.booking_ids) == sorted([a.id, b.id, c.id])
+    assert (payout.month, payout.file_day, payout.available_from, payout.due_on) == (
+        date(2033, 3, 1), date(2033, 3, 31), date(2033, 4, 1), date(2033, 4, 10))
+    assert not [s for s in await rd.plan(db, co, date(2033, 1, 1), date(2033, 3, 31)) if s.rule == "bk_payout"]
     # One commission invoice per check-out month and listed property, issued on the 3rd.
     commission = specs[f"bk_commission:2033-03:{parent.id}"]
-    assert sorted(commission.booking_ids) == sorted([a.id, b.id, guest_pays.id])
-    assert commission.available_from == date(2033, 4, 3)
+    assert sorted(commission.booking_ids) == sorted([a.id, b.id, c.id, guest_pays.id])
+    assert (commission.month, commission.available_from) == (date(2033, 3, 1), date(2033, 4, 3))
     assert cancelled.id not in payout.booking_ids + commission.booking_ids
     assert not any(guest_pays.id in s.booking_ids for s in specs.values() if s.rule == "bk_payout")
 
@@ -197,7 +200,7 @@ async def test_airbnb_gets_one_report_per_finished_month(db, admin_user, fern42_
     b = await _booking(db, prop, date(2033, 3, 20), channel="airbnb")
 
     async def reports(today: date) -> list[rd.Spec]:
-        return [s for s in await rd.plan(db, co, date(2033, 1, 1), today) if s.rule.startswith("airbnb")]
+        return [s for s in await rd.plan(db, co, date(2033, 1, 1), today) if s.rule == "airbnb_report"]
 
     assert await reports(date(2033, 3, 31)) == []
     [report] = await reports(date(2033, 4, 1))
@@ -205,21 +208,51 @@ async def test_airbnb_gets_one_report_per_finished_month(db, admin_user, fern42_
     assert report.booking_ids == [a.id, b.id]
     assert (report.file_day, report.available_from) == (date(2033, 3, 31), date(2033, 4, 1))
 
-    # What was asked for per payout before that is closed, its task with it.
-    old = RentalExpectedDocument(
-        tenant_id=co.id, rule="airbnb_payout", dedupe_key=f"airbnb_payout:{a.id}", title="Airbnb payout",
-        file_day=date(2033, 3, 5), available_from=date(2033, 3, 5), due_on=date(2033, 3, 12))
-    task = Task(title="Airbnb payout", owner_user_id=admin_user.id, tenant_id=co.id, module="rentals")
-    db.add(task)
+    # The fee invoices go by arrival, and come with it.
+    [fees] = [s for s in await rd.plan(db, co, date(2033, 1, 1), date(2033, 4, 1)) if s.rule == "airbnb_fees"]
+    assert (fees.key, sorted(fees.booking_ids)) == ("airbnb_fees:2033-03", sorted([a.id, b.id]))
+
+
+async def test_the_month_is_the_one_the_money_came_in(db, admin_user, fern42_user):
+    co = await _company(db, admin_user, fern42_user)
+    prop = await _property(db, co.id)
+    b = await _booking(db, prop, date(2033, 3, 24))  # expected on 31 March
+    paid = RentalPayment(tenant_id=co.id, source="booking_payout", external_id=f"rf2-{_n()}",
+                         paid_on=date(2033, 4, 1), amount_gross=Decimal("500.00"), currency="XXX",
+                         state="announced", origin="manual")
+    await rd.reconcile(db, date(2033, 4, 2), only=[co.id])
+    assert [d.dedupe_key for d in await _docs(db, co.id) if d.rule == "bk_payout"] == [f"bk_payout:2033-03:{prop.id}"]
+    db.add(paid)
     await db.flush()
-    old.task_id, old.task_made = task.id, True
-    db.add(old)
+    db.add(RentalPaymentAllocation(tenant_id=co.id, payment_id=paid.id, booking_id=b.id, amount=Decimal("500.00")))
     await db.commit()
-    await rd.reconcile(db, date(2033, 3, 31), only=[co.id])
-    await db.refresh(old)
-    await db.refresh(task)
-    assert (old.status, task.completed_at is not None) == ("done", True)
-    assert "monthly report" in old.note
+    await rd.reconcile(db, date(2033, 5, 2), only=[co.id])
+    assert [d.dedupe_key for d in await _docs(db, co.id) if d.rule == "bk_payout"] == [f"bk_payout:2033-04:{prop.id}"]
+
+
+async def test_what_is_no_longer_asked_for_goes_away(db, admin_user, fern42_user):
+    co = await _company(db, admin_user, fern42_user)
+    prop = await _property(db, co.id)
+    gone = await _booking(db, prop, date(2033, 3, 4))
+
+    def row(rule: str, key: str, **extra) -> RentalExpectedDocument:
+        return RentalExpectedDocument(tenant_id=co.id, rule=rule, dedupe_key=key, title=key, month=date(2033, 3, 1),
+                                      file_day=date(2033, 3, 5), available_from=date(2033, 3, 5),
+                                      due_on=date(2033, 3, 12), **extra)
+    db.add_all([row("airbnb_payout", "airbnb_payout:1"), row("nb_recon", "nb_recon:2033-03"),
+                row("bk_payout", f"bk_payout:2033-03-10:{prop.id}"),
+                row("bk_payout", f"bk_payout:2033-03-17:{prop.id}", note="asked the platform"),
+                row("bk_commission", "mail:bk_commission:1"), row("nb_recon", "nb_recon:2033-02", status="done")])
+    await db.commit()
+    await rd.reconcile(db, date(2033, 4, 5), only=[co.id])
+    left = {d.dedupe_key: d.status for d in await _docs(db, co.id)}
+    assert left.pop(f"bk_payout:2033-03:{prop.id}") == "open"
+    assert {k: v for k, v in left.items() if k.startswith(("airbnb", "nb_", "mail", "bk_payout"))} == {
+        f"bk_payout:2033-03-17:{prop.id}": "done", "mail:bk_commission:1": "open", "nb_recon:2033-02": "done"}
+    gone.status = "cancelled"
+    await db.commit()
+    await rd.reconcile(db, date(2033, 4, 5), only=[co.id])
+    assert f"bk_payout:2033-03:{prop.id}" not in {d.dedupe_key for d in await _docs(db, co.id)}
 
 
 def test_first_run_sets_the_start_and_keeps_it():
@@ -228,7 +261,7 @@ def test_first_run_sets_the_start_and_keeps_it():
     assert rd.ensure_docs_from(t, date(2034, 2, 9)) == date(2033, 12, 1)
 
 
-async def test_card_month_brings_reconciliation_and_processor_invoice(db, admin_user, fern42_user):
+async def test_card_month_brings_the_processor_invoice(db, admin_user, fern42_user):
     co = await _company(db, admin_user, fern42_user)
     await _property(db, co.id)
     db.add(RentalPayment(tenant_id=co.id, source="paybridge_card", external_id=f"rf2-{_n()}",
@@ -236,49 +269,86 @@ async def test_card_month_brings_reconciliation_and_processor_invoice(db, admin_
                          state="announced", origin="mail"))
     await db.commit()
     keys = {s.key for s in await rd.plan(db, co, date(2033, 1, 1), date(2033, 3, 1))}
-    assert {"nb_recon:2033-02", "paybridge_inv:2033-02"} <= keys
-    assert "nb_recon:2033-01" not in keys
+    assert "paybridge_inv:2033-02" in keys and "paybridge_inv:2033-01" not in keys
+    assert not [k for k in keys if k.startswith("nb_recon")]  # dropped, scope sync 2027-01-01
 
 
 # ── The pass and its tasks ───────────────────────────────────────
 
 
-async def test_one_task_per_document_owned_by_the_rule(db, admin_user, fern42_user):
+async def _tasks(db, tenant_id: int) -> dict[tuple, Task]:
+    rows = (await db.exec(select(RentalDocumentTask).where(RentalDocumentTask.tenant_id == tenant_id)
+                          .execution_options(populate_existing=True))).all()
+    return {(r.month, r.user_id): await db.get(Task, r.task_id, populate_existing=True) if r.task_id else None
+            for r in rows}
+
+
+async def test_one_task_per_month_and_person(db, admin_user, fern42_user):
     co = await _company(db, admin_user, fern42_user)
     prop = await _property(db, co.id)
     await _booking(db, prop, date(2033, 1, 10))
-    await rd.reconcile(db, date(2033, 2, 25), only=[co.id])
-    await rd.reconcile(db, date(2033, 2, 25), only=[co.id])  # a second pass changes nothing
+    january = date(2033, 1, 1)
+    await rd.reconcile(db, date(2033, 1, 21), only=[co.id])
+    tasks = await _tasks(db, co.id)
+    assert list(tasks) == [(january, fern42_user.id)]  # the bank statement has its own day and person
+    await rd.reconcile(db, date(2033, 2, 3), only=[co.id])
+    assert len(await _tasks(db, co.id)) == 1           # the documents are there, the visit is not due yet
+    for _ in range(2):
+        await rd.reconcile(db, date(2033, 2, 4), only=[co.id])
+    tasks = await _tasks(db, co.id)
+    assert sorted(tasks) == sorted([(january, fern42_user.id), (january, admin_user.id)])
+    task = tasks[(january, admin_user.id)]
+    assert (task.title, task.module, task.links) == ("Rental documents January 2033", "rentals", ["/rentals/payments"])
+    assert task.due_date.date() == date(2033, 2, 10)
+    for said in (f"payout statement January 2033, {prop.name}", "commission invoice January 2033", "Extranet"):
+        assert said in task.description
+    assert "Bank statement" not in task.description
+    assert "Bank statement January 2033" in tasks[(january, fern42_user.id)].description
 
-    docs = await _docs(db, co.id)
-    assert len({d.dedupe_key for d in docs}) == len(docs)
-    tasks = {d.rule: await db.get(Task, d.task_id) for d in docs}
-    assert len([d for d in docs if d.task_id]) == len(docs)
-    assert tasks["bank_statement"].owner_user_id == fern42_user.id
-    assert tasks["bk_payout"].owner_user_id == admin_user.id
-    assert tasks["bk_payout"].module == "rentals"
-    assert tasks["bk_payout"].links == ["/rentals/payments"]
-    assert "Extranet" in tasks["bk_payout"].description
-    assert "02_Purchase" not in tasks["bk_payout"].description  # a payout goes to 01
-    assert "01_Sales_Invoices_Debtors" in tasks["bk_payout"].description
 
-
-async def test_task_done_or_deleted_closes_the_document_for_good(db, admin_user, fern42_user):
+async def test_the_task_follows_the_list_and_the_erp_ticks_it_off(db, admin_user, fern42_user):
     co = await _company(db, admin_user, fern42_user)
-    await _property(db, co.id)
-    await _booking(db, (await _property(db, co.id)), date(2033, 1, 10))
-    await rd.reconcile(db, date(2033, 1, 22), only=[co.id])
+    prop = await _property(db, co.id)
+    await _booking(db, prop, date(2033, 1, 10))
+    day, key = date(2033, 2, 5), (date(2033, 1, 1), admin_user.id)
+    await rd.reconcile(db, day, only=[co.id])
     docs = {d.rule: d for d in await _docs(db, co.id)}
-    done_task = await db.get(Task, docs["bk_payout"].task_id)
-    done_task.completed_at = datetime.utcnow()
-    await db.delete(await db.get(Task, docs["bank_statement"].task_id))
+    await rd.close(db, docs["bk_payout"], "done", admin_user.id)
+    task = (await _tasks(db, co.id))[key]
+    assert task.completed_at is None and "payout" not in task.description
+    await rd.close(db, docs["bk_commission"], "done", admin_user.id)
+    assert (await _tasks(db, co.id))[key].completed_at is not None
+    # Something of the month is open again: the ERP had ticked it, the ERP takes it back.
+    await rd.reopen(db, docs["bk_payout"])
+    task = (await _tasks(db, co.id))[key]
+    assert task.completed_at is None and "commission" not in task.description
+    # A text the person changed is theirs.
+    task.description += "\nasked the hotline"
     await db.commit()
+    await rd.reopen(db, docs["bk_commission"])
+    assert (await _tasks(db, co.id))[key].description.endswith("asked the hotline")
 
-    await rd.reconcile(db, date(2033, 1, 22), only=[co.id])
-    docs = {d.rule: d for d in await _docs(db, co.id)}
-    assert docs["bk_payout"].status == "done"
-    assert docs["bank_statement"].status == "done"
-    assert docs["bank_statement"].task_id is None  # not made again
+
+@pytest.mark.parametrize("how", ["ticked", "deleted"])
+async def test_a_task_the_person_is_done_with_does_not_come_back(db, admin_user, fern42_user, how):
+    co = await _company(db, admin_user, fern42_user)
+    await _booking(db, await _property(db, co.id), date(2033, 1, 10))
+    day, key = date(2033, 2, 5), (date(2033, 1, 1), admin_user.id)
+    await rd.reconcile(db, day, only=[co.id])
+    task = (await _tasks(db, co.id))[key]
+    if how == "ticked":
+        task.completed_at = datetime.utcnow()
+    else:
+        await db.delete(task)
+    await db.commit()
+    before = len((await db.exec(select(Task.id).where(Task.tenant_id == co.id))).all())
+    for _ in range(2):
+        await rd.reconcile(db, day, only=[co.id])
+    task = (await _tasks(db, co.id))[key]
+    assert (task is None) == (how == "deleted") and (task is None or task.completed_at is not None)
+    assert len((await db.exec(select(Task.id).where(Task.tenant_id == co.id))).all()) == before
+    # The documents are still asked for, on the page.
+    assert {d.status for d in await _docs(db, co.id) if d.rule.startswith("bk_")} == {"open"}
 
 
 # ── Mail ─────────────────────────────────────────────────────────
@@ -304,7 +374,7 @@ async def test_mailed_invoice_is_filed_once_into_the_month_it_is_dated(
     await rd.reconcile(db, date(2033, 11, 2), only=[co.id])
 
     filed = [d for d in await _docs(db, co.id) if d.doc_ref == number]
-    assert len(filed) == 1 and filed[0].status == "filed" and filed[0].task_id is None
+    assert len(filed) == 1 and filed[0].status == "filed"
     filing = await db.get(AccountingFiling, filed[0].filing_id)
     assert filing.target == f"{ROOT}/2033/10_October/02_Purchase_Invoices_Expenses_Creditors/{number}.pdf"
     assert (filing_on / "outbox" / "jobs" / f"{filing.id}.json").exists()
@@ -346,7 +416,6 @@ async def test_commission_invoice_mail_closes_its_month(db, admin_user, fern42_u
     await rd.reconcile(db, date(2033, 8, 3), only=[co.id])
     doc = [d for d in await _docs(db, co.id) if d.rule == "bk_commission"]
     assert len(doc) == 1 and doc[0].status == "filed" and doc[0].doc_ref == number
-    assert (await db.get(Task, doc[0].task_id)).completed_at is not None
     filing = await db.get(AccountingFiling, doc[0].filing_id)
     assert "/2033/08_August/02_Purchase_Invoices_Expenses_Creditors/" in filing.target
 
@@ -386,7 +455,7 @@ async def _fern42_only(client: AsyncClient, admin_user, tenants) -> dict:
 async def _open_doc(db, tenant_id: int, rule: str = "bk_commission") -> RentalExpectedDocument:
     doc = RentalExpectedDocument(
         tenant_id=tenant_id, rule=rule, dedupe_key=f"rf2-api-{_n()}", title="Commission May 2033",
-        file_day=date(2033, 6, 3), available_from=date(2033, 6, 3), due_on=date(2033, 6, 10),
+        month=date(2033, 5, 1), file_day=date(2033, 6, 3), available_from=date(2033, 6, 3), due_on=date(2033, 6, 10),
     )
     db.add(doc)
     await db.commit()
@@ -411,18 +480,11 @@ async def fern42_root(session_factory, tenants):
         await s.commit()
 
 
-async def test_upload_files_by_convention_and_closes_the_task(
+async def test_upload_files_by_convention(
     client: AsyncClient, db, admin_user, fern42_root, filing_on,
 ):
     fern42 = fern42_root
     doc = await _open_doc(db, fern42.id)
-    task = Task(tenant_id=fern42.id, owner_user_id=admin_user.id, title=doc.title, module="rentals")
-    db.add(task)
-    await db.flush()
-    doc.task_id, doc.task_made = task.id, True
-    db.add(doc)
-    await db.commit()
-
     headers = auth_headers(admin_user)
     r = await client.post(f"/api/v1/rental-documents/{doc.id}/upload", headers=headers,
                           files={"file": ("invoice-42.pdf", b"%PDF-1.4 test", "application/pdf")})
@@ -430,9 +492,7 @@ async def test_upload_files_by_convention_and_closes_the_task(
     body = r.json()
     assert body["status"] == "filed"
     assert body["filing_target"] == (
-        f"{ROOT}/2033/06_June/02_Purchase_Invoices_Expenses_Creditors/BK_Commission_2033-06_invoice-42.pdf")
-    task_id = task.id
-    assert (await db.get(Task, task_id, populate_existing=True)).completed_at is not None
+        f"{ROOT}/2033/06_June/02_Purchase_Invoices_Expenses_Creditors/BK_Commission_2033-05_invoice-42.pdf")
 
     again = await client.post(f"/api/v1/rental-documents/{doc.id}/upload", headers=headers,
                               files={"file": ("x.pdf", b"%PDF-1.4", "application/pdf")})

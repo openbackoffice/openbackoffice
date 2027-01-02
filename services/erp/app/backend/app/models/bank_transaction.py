@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
-from sqlalchemy import Column, Numeric
+from sqlalchemy import Column, Numeric, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
@@ -15,6 +15,9 @@ BANK_TRANSACTION_STATUSES = ["pending", "categorized", "matched"]
 
 class BankTransactionRaw(SQLModel, table=True):
     __tablename__ = "bank_transactions_raw"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "bank_account", "line_key", name="uq_bank_raw_tenant_account_line"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     tenant_id: int = Field(foreign_key="tenants.id", index=True)
@@ -29,6 +32,12 @@ class BankTransactionRaw(SQLModel, table=True):
     counterparty: str  # generic CSV "Description" column
     memo: Optional[str] = None  # generic CSV "Reference" column
     balance_after: Optional[Decimal] = Field(default=None, sa_column=Column(Numeric(12, 2), nullable=True))
+
+    #: Day, amount and balance of a line read from a statement (RENT-FIN-5).
+    #: Statements overlap as a rule, and these three are the same in every
+    #: format the bank prints. NULL for the generic CSV import, whose files
+    #: carry no balance that could be relied on.
+    line_key: Optional[str] = None
 
     raw_data: dict = Field(default_factory=dict, sa_column=Column(JSONB))  # original CSV row, for debugging
     status: str = Field(default="pending")  # see BANK_TRANSACTION_STATUSES

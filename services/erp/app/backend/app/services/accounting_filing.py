@@ -25,7 +25,9 @@ why that is a platform limit). The outbox is a directory shared with the host:
 
     files/<id>/<name>      the bytes, for a copy
     jobs/<id>.json         written AFTER the database commit, so a rolled-back
-                           transaction never leaves an instruction behind
+                           transaction never leaves an instruction behind.
+                           Carries the row's revision, and so does its result:
+                           a row may be queued again during the upload
     results/<id>.json      written by deploy/bf2-accounting-filing.sh
 
 `sync()` reads results and re-publishes queued jobs whose file went missing.
@@ -74,6 +76,7 @@ from app.models.accounting_filing import (
     KIND_EXPENSE_SHEET,
     KIND_POP,
     KIND_PROFIT_LOSS_SHEET,
+    KIND_RENTAL_SHEET,
     KIND_PURCHASE,
     KIND_RECEIPT,
     KIND_SALES,
@@ -393,6 +396,11 @@ def profit_loss_sheet_name(year: int) -> str:
     return f"Profit_and_Loss_{year}.xlsx"
 
 
+def rental_sheet_name(year: int) -> str:
+    """And the third (RENT-FIN-5b)."""
+    return f"Rental_Payments_{year}.xlsx"
+
+
 # ── Outbox ───────────────────────────────────────────────────────────────────
 
 def outbox_root() -> Optional[Path]:
@@ -454,15 +462,19 @@ def publish(filings: Iterable[Optional[AccountingFiling]]) -> None:
                 "action": filing.action,
                 "source": filing.source,
                 "target": filing.target,
+                "revision": filing.revision,
             }))
         except OSError:
             logger.exception("accounting filing: could not publish job %s", filing.id)
 
 
-async def _existing(session: AsyncSession, dedupe_key: str) -> Optional[AccountingFiling]:
-    return (await session.exec(
-        select(AccountingFiling).where(AccountingFiling.dedupe_key == dedupe_key)
-    )).first()
+async def _existing(
+    session: AsyncSession, dedupe_key: str, *, lock: bool = False
+) -> Optional[AccountingFiling]:
+    query = select(AccountingFiling).where(AccountingFiling.dedupe_key == dedupe_key)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    return (await session.exec(query)).first()
 
 
 async def _queue(
@@ -714,7 +726,7 @@ async def file_upload(
     if accounting_root(tenant) is None:
         raise FilingRefused(
             f"No accounting folder is set for {tenant.display_name if tenant else 'this company'}. "
-            "Add it in Settings → Company."
+            "Add it under Administration > Company."
         )
     if outbox_root() is None:
         raise FilingRefused("Filing is not set up on this installation.")
@@ -768,13 +780,35 @@ async def file_profit_loss_sheet(
     return filing
 
 
+async def file_rental_sheet(
+    session: AsyncSession, *, tenant: Optional[Tenant], year: int, data: bytes, digest: str,
+    user_id: Optional[int],
+) -> Optional[AccountingFiling]:
+    """The same for the year's rental payments (RENT-FIN-5b)."""
+    filing = await _file_sheet(
+        session, tenant=tenant, year=year, data=data, user_id=user_id,
+        kind=KIND_RENTAL_SHEET, name=rental_sheet_name(year), key=RENTAL_SHEET_KEY,
+    )
+    if filing is not None:
+        filing.content_digest = digest
+        session.add(filing)
+    return filing
+
+
 PROFIT_LOSS_KEY = "profit-loss"
+RENTAL_SHEET_KEY = "rental-payments"
 
 
 async def profit_loss_filing(
     session: AsyncSession, tenant_id: int, year: int
 ) -> Optional[AccountingFiling]:
     return await _existing(session, f"{PROFIT_LOSS_KEY}:{tenant_id}:{year}")
+
+
+async def rental_sheet_filing(
+    session: AsyncSession, tenant_id: int, year: int
+) -> Optional[AccountingFiling]:
+    return await _existing(session, f"{RENTAL_SHEET_KEY}:{tenant_id}:{year}")
 
 
 def sheet_year(filing: AccountingFiling) -> Optional[int]:
@@ -806,6 +840,10 @@ async def _file_sheet(
     The bytes are written through a temporary name and renamed into place. The
     host script may be uploading the previous version at this moment, and
     `write_bytes` truncates first — which would hand rclone half a workbook.
+
+    The row is locked until the caller commits. Without that, `sync()` could take
+    in the result of the version before while this one is being written: it would
+    mark the row as filed and clear away the bytes just put there.
     """
     root = accounting_root(tenant)
     outbox = outbox_root()
@@ -814,7 +852,7 @@ async def _file_sheet(
 
     key = f"{key}:{tenant.id}:{year}"
     target = target_path(root, kind, date(year, 1, 1), name)
-    filing = await _existing(session, key)
+    filing = await _existing(session, key, lock=True)
     if filing is None:
         filing = AccountingFiling(
             tenant_id=tenant.id,
@@ -861,11 +899,21 @@ async def sync(session: AsyncSession) -> int:
     for path in sorted(results.glob("*.json")) if results.is_dir() else []:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            filing = await session.get(AccountingFiling, int(data["id"]))
-        except (OSError, ValueError, KeyError, TypeError):
+            revision = int(data.get("revision") or 0)
+            filing = await session.get(
+                AccountingFiling, int(data["id"]), with_for_update=True, populate_existing=True,
+            )
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             logger.warning("accounting filing: unreadable result %s", path.name)
             continue
-        if filing is not None and filing.status == STATUS_QUEUED:
+        if filing is not None and filing.status == STATUS_QUEUED and filing.revision != revision:
+            # About a version that has been replaced since. The newer one is
+            # still on its way, and its bytes are in the same folder.
+            logger.info(
+                "accounting filing %s: result for revision %s ignored, now at %s",
+                filing.id, revision, filing.revision,
+            )
+        elif filing is not None and filing.status == STATUS_QUEUED:
             ok = data.get("status") == STATUS_FILED
             filing.status = STATUS_FILED if ok else STATUS_FAILED
             filing.error = None if ok else (str(data.get("error") or "failed"))[:500]
@@ -892,7 +940,8 @@ async def sync(session: AsyncSession) -> int:
             path.unlink()
         except OSError:
             pass
-    if changed:
+        # One at a time: the lock ends here, and two of them are never held at
+        # once, so this cannot deadlock with a request filing two sheets.
         await session.commit()
 
     # A queued row without a job file: the publish after its commit failed, or
@@ -982,7 +1031,11 @@ def _requeue(filing: AccountingFiling) -> None:
     forget is the dismissal: a row somebody left as it is must come back into
     view the moment it is tried again, or a second failure stays invisible
     (FIL-DISMISS).
+
+    The revision goes up with it, which is what makes a result of the attempt
+    before recognisable as that (`sync`).
     """
+    filing.revision += 1
     filing.status = STATUS_QUEUED
     filing.error = None
     filing.done_at = None

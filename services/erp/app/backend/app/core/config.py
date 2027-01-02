@@ -254,6 +254,11 @@ class Settings(BaseSettings):
     # fact about the vendor, not about this installation (allow-listed in
     # tests/test_instance_neutrality.py).
     nightsbridge_senders: str = "booking@nightsbridge.co.za,noreply@nightsbridge.co.za"
+    # Who may bring a bank statement by mail (RENT-FIN-5): domains of banks,
+    # comma-separated. The sender alone proves nothing, so a mailed statement
+    # also has to be protected with the company's own number; see
+    # services/rental_doc_intake.py. A fact about the bank, like the above.
+    bank_statement_domains: str = "standardbank.co.za"
     # The iCal feed sync is OFF since the NightsBridge mails arrived (the operator,
     # 2026-10-08): the feeds mirrored a booking from one platform as a block on
     # the other, so the calendar showed blocked dates instead of guests. The

@@ -2,27 +2,31 @@
 
 the operator, walk-through 2026-12-02: for the books he wants every document behind
 every money movement of the rentals, filed where the accountants look. The ERP
-knows which document to expect, files it itself when it arrives by mail, and
-otherwise makes ONE task per document with a due date, an owner and the two
-things a person needs: where to get it, where it goes.
+knows which document to expect, files it itself when it arrives, and otherwise
+makes ONE task per month (`rental_document_tasks`) that lists what is missing and
+where to get it.
 
 ── The rules ────────────────────────────────────────────────────────────────
 
-Taken from the hand-kept "Doc Rules" sheet (R01-M03), scope sync 2026-12-03:
+Taken from the hand-kept "Doc Rules" sheet (R01-M03), scope syncs 2026-12-03 and
+2027-01-01. Everything is asked for per MONTH, because that is what the platforms
+issue: one file per month and listing, complete once the month is over.
 
-    bk_payout       platform payout statement, one per payout date and property
-                    (one weekly payout covers several stays: one file for all)
-    bk_commission   platform commission invoice, one per check-out month and
-                    property, issued on the 3rd of the following month
-    airbnb_payout   payout details, one per stay (paid ~1 day after check-in)
-    nb_recon        channel manager's payment reconciliation, one per MONTH
-                    with card payments (per transfer would be nine a month)
-    paybridge_inv   the card processor's monthly invoice, same months
+    bk_payout       platform payout statement, per listing
+    bk_commission   platform commission invoice, per listing, by check-out,
+                    issued on the 3rd of the following month
+    airbnb_report   earnings report, by payout day
+    airbnb_fees     service fee invoices, by arrival
+    paybridge_inv   the card processor's invoice, for a month with card payments
     bank_statement  the company's monthly statement, from the 21st, to the
                     person who looks after the bank account, with the list of
                     money that should be on it
     nb_invoice      the channel manager's own invoice: arrives by mail, never
                     planned, only filed (and closes nothing)
+
+The channel manager's payment reconciliation is no longer asked for: the bank
+statement and the processor's invoice give the same answer (scope sync
+2027-01-01).
 
 Fixed in code on purpose (lean rule, scope sync): a rule changes when a
 platform changes how it works, and that is a code change anyway.
@@ -57,7 +61,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Optional
 
-from sqlalchemy import or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -76,25 +79,26 @@ from app.models.rental_document import (
     RentalExpectedDocument,
 )
 from app.models.rental_payment import (
+    PAYOUT_SOURCES,
+    SOURCE_LABELS,
     SOURCE_NB_TRANSFER,
     SOURCE_PAYBRIDGE_CARD,
-    PAYOUT_SOURCES,
+    STATE_BANK_CONFIRMED,
     RentalPayment,
     RentalPaymentAllocation,
 )
-from app.models.task import Task
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.services import accounting_filing, rental_payments
 
 logger = logging.getLogger(__name__)
 
+#: Where a person finds the accounting folder, in the words of the menu.
+COMPANY_SETTINGS = "Administration > Company"
+
 FROM_KEY = "rental_docs_from"
 OWNER_KEY = "rental_docs_owner_user_id"
 BANK_OWNER_KEY = "rental_docs_bank_owner_user_id"
-
-#: Where the task points (task_links: the first internal link wins).
-PAGE = "/rentals/payments"
 
 #: The statement cycle ends around the 20th (sheet M01: "cycle ends ~20th").
 BANK_CYCLE_END_DAY = 20
@@ -103,64 +107,65 @@ BANK_CYCLE_END_DAY = 20
 @dataclass(frozen=True)
 class Rule:
     label: str
-    where: str
+    where: str                # the way there, short enough for one line
     kind: str                 # accounting_filing kind -> month subfolder
     prefix: str               # file name convention for an upload
     owner: str = OWNER_DEFAULT
-    #: days after `available_from` the task is due
-    due_after: int = 7
+    hint: str = ""            # what else to know, a tap further
 
+
+#: Everything but the bank statement is fetched in one go after the month, once
+#: the last of it (the commission invoice, on the 3rd) is out.
+DUE_DAY = 10
+BANK_DUE_DAYS = 5
 
 RULES: dict[str, Rule] = {
     "bk_payout": Rule(
         "Booking.com payout statement",
-        "Extranet > Finance > Payout information > click the payout > PDF. "
-        "One payout covers all stays listed here: one file for all of them.",
+        "Extranet > Finance > Payouts > the month > PDF",
         KIND_SALES, "BK_Payout",
+        hint="One per listing, once the month is over. It covers every payout of that month.",
     ),
     "bk_commission": Rule(
         "Booking.com commission invoice",
-        "Extranet > Finance > Invoices and documents > PDF (issued on the 3rd for "
-        "the previous month's check-outs, one per property).",
+        "Extranet > Finance > Invoices > PDF",
         KIND_PURCHASE, "BK_Commission",
+        hint="One per listing, issued on the 3rd for the stays that left in the month before.",
     ),
     # One per month since 2026-12-19: Airbnb offers no PDF for a single payout,
     # only a report of a finished month (the operator, with the account open).
     "airbnb_report": Rule(
         "Airbnb earnings report",
-        "Airbnb on a computer > Earnings > View all reports > the month > Get PDF report. "
-        "It covers every payout of that month.",
-        KIND_SALES, "ABNB_Report",
+        "Airbnb on a computer > Earnings > View all reports > the month > Get PDF report",
+        KIND_SALES, "ABNB_Report", hint="It covers every payout of that month.",
     ),
-    # No longer planned; the name stays for rows from before.
-    "airbnb_payout": Rule(
-        "Airbnb payout details", "Not issued for a single payout. See the monthly report.",
-        KIND_SALES, "ABNB_Payout",
-    ),
-    "nb_recon": Rule(
-        "NightsBridge payment reconciliation",
-        "NightsBridge > Payments > Payment Recon > the month as date range > Excel. "
-        "Its transfer numbers are the NIGHTSB lines on the bank statement.",
-        KIND_SALES, "NB_Recon",
+    "airbnb_fees": Rule(
+        "Airbnb service fee invoices",
+        "Airbnb on a computer > Earnings > View all reports > the month > VAT invoices",
+        KIND_PURCHASE, "ABNB_Fees", hint="One PDF with the invoice of every stay that arrived in the month.",
     ),
     "paybridge_inv": Rule(
         "PayBridge invoice",
-        "NightsBridge > Payments > PayBridge Invoices > download.",
-        KIND_PURCHASE, "PB_Invoice", due_after=9,
+        "NightsBridge > Payments > PayBridge Invoices",
+        KIND_PURCHASE, "PB_Invoice", hint="The fees of the month's card payments and transfers.",
     ),
     "bank_statement": Rule(
         "Bank statement",
-        "Download the monthly statement from online banking. Check that the money "
-        "listed with this task is on it; tick each payment as confirmed by the bank "
-        "on its booking (Payments), or report what is missing.",
-        KIND_BANK, "Statement", owner=OWNER_BANK, due_after=5,
+        "Online banking > the monthly statement as PDF",
+        KIND_BANK, "Statement", owner=OWNER_BANK,
+        hint="The ERP ticks every payment it finds on it. A list with money in only does not complete a month.",
     ),
     "nb_invoice": Rule(
-        "NightsBridge invoice",
-        "Arrives by mail with the monthly statement; filed by the ERP.",
-        KIND_PURCHASE, "NB",
+        "NightsBridge invoice", "Arrives by mail with the monthly statement", KIND_PURCHASE, "NB",
     ),
+    # No longer planned; the names stay for rows from before.
+    "airbnb_payout": Rule("Airbnb payout details", "Covered by the monthly report", KIND_SALES, "ABNB_Payout"),
+    "nb_recon": Rule("NightsBridge payment reconciliation", "No longer needed", KIND_SALES, "NB_Recon"),
 }
+#: Rows of these are cleared away: the rule itself is gone.
+RETIRED = ("airbnb_payout", "nb_recon")
+#: A payout row used to stand for one day's payout, a file nobody can download.
+DAY_KEY = re.compile(r"^bk_payout:\d{4}-\d\d-\d\d:")
 
 #: The platform's invoice mail (measured: "Booking.com Invoice <number>",
 #: attachment `invoice-<number>.pdf`). The channel manager's domains come from
@@ -244,10 +249,17 @@ class Spec:
     rule: str
     key: str
     title: str
+    month: date
     file_day: date
     available_from: date
     property_id: Optional[int] = None
     booking_ids: list[int] = field(default_factory=list)
+
+    @property
+    def due_on(self) -> date:
+        if self.rule == "bank_statement":
+            return self.available_from + timedelta(days=BANK_DUE_DAYS)
+        return next_month(self.month).replace(day=DUE_DAY)
 
 
 async def _tenant_bookings(session: AsyncSession, tenant_id: int) -> tuple[list[Booking], dict[int, Property]]:
@@ -274,42 +286,53 @@ def _root(props: dict[int, Property], pid: int) -> Property:
     return p
 
 
+async def _paid_on(session: AsyncSession, tenant_id: int) -> dict[int, date]:
+    """The day a stay's platform payout really came, where one is recorded."""
+    return {bid: day for bid, day in (await session.exec(
+        select(RentalPaymentAllocation.booking_id, RentalPayment.paid_on)
+        .join(RentalPayment, RentalPayment.id == RentalPaymentAllocation.payment_id)  # type: ignore[arg-type]
+        .where(RentalPayment.tenant_id == tenant_id, RentalPayment.source.in_(PAYOUT_SOURCES))  # type: ignore[attr-defined]
+        .order_by(RentalPayment.paid_on.desc())  # type: ignore[attr-defined]
+    )).all()}
+
+
 async def plan(session: AsyncSession, tenant: Tenant, start: date, today: date) -> list[Spec]:
     """Every document this company should have by today, from `start` on."""
     bookings, props = await _tenant_bookings(session, tenant.id)
     if not props:
         return []
+    paid = await _paid_on(session, tenant.id)
     specs: dict[str, Spec] = {}
 
-    def add(spec: Spec, booking_id: Optional[int] = None) -> None:
-        existing = specs.setdefault(spec.key, spec)
-        if booking_id is not None and booking_id not in existing.booking_ids:
-            existing.booking_ids.append(booking_id)
+    def add(rule: str, month: date, file_day: date, ready: date, *, listing: Optional[Property] = None,
+            booking_id: Optional[int] = None) -> None:
+        if month < month_start(start) or ready > today:
+            return
+        key = f"{rule}:{month:%Y-%m}" + (f":{listing.id}" if listing is not None else "")
+        title = f"{RULES[rule].label} {month:%B %Y}" + (f", {listing.name}" if listing is not None else "")
+        spec = specs.setdefault(key, Spec(rule, key, title, month, file_day, ready,
+                                          listing.id if listing is not None else None))
+        if booking_id is not None and booking_id not in spec.booking_ids:
+            spec.booking_ids.append(booking_id)
+
+    def add_month(rule: str, day: date, booking_id: int, listing: Optional[Property] = None) -> None:
+        month = month_start(day)
+        add(rule, month, month_end(month), next_month(month), listing=listing, booking_id=booking_id)
 
     for b in bookings:
         ch = _channel(b)
         root = _root(props, b.property_id)
+        paid_on = paid.get(b.id) or rental_payments.expected_payout(b, today)
         if ch == "booking_com":
-            if b.collection == rental_payments.COLLECTION_PLATFORM:
-                paid_on = rental_payments.expected_payout(b, today)
-                if paid_on and start <= paid_on <= today:
-                    add(Spec("bk_payout", f"bk_payout:{paid_on}:{root.id}",
-                             f"Booking.com payout statement {paid_on:%d.%m.%Y}, {root.name}",
-                             paid_on, paid_on, root.id), b.id)
+            if b.collection == rental_payments.COLLECTION_PLATFORM and paid_on:
+                add_month("bk_payout", paid_on, b.id, root)
             month = month_start(b.check_out)
             issued = next_month(month).replace(day=3)
-            if month >= month_start(start) and issued <= today:
-                add(Spec("bk_commission", f"bk_commission:{month:%Y-%m}:{root.id}",
-                         f"Booking.com commission invoice {month:%B %Y}, {root.name}",
-                         issued, issued, root.id), b.id)
-        elif ch == "airbnb":
-            paid_on = rental_payments.expected_payout(b, today)
-            if paid_on and paid_on >= start and next_month(paid_on) <= today:
-                month = month_start(paid_on)
-                add(Spec("airbnb_report", f"airbnb_report:{month:%Y-%m}",
-                         f"Airbnb earnings report {month:%B %Y}", month_end(month), next_month(month)), b.id)
+            add("bk_commission", month, issued, issued, listing=root, booking_id=b.id)
+        elif ch == "airbnb" and paid_on:
+            add_month("airbnb_report", paid_on, b.id)
+            add_month("airbnb_fees", b.check_in, b.id)
 
-    # Card months: the channel manager's reconciliation and the processor's invoice.
     card_days = (await session.exec(
         select(RentalPayment.paid_on).where(
             RentalPayment.tenant_id == tenant.id,
@@ -318,21 +341,13 @@ async def plan(session: AsyncSession, tenant: Tenant, start: date, today: date) 
         )
     )).all()
     for month in sorted({month_start(d) for d in card_days}):
-        ready = next_month(month)
-        if ready > today:
-            continue
-        add(Spec("nb_recon", f"nb_recon:{month:%Y-%m}",
-                 f"NightsBridge payment reconciliation {month:%B %Y}", month_end(month), ready))
-        add(Spec("paybridge_inv", f"paybridge_inv:{month:%Y-%m}",
-                 f"PayBridge invoice {month:%B %Y}", month_end(month), ready))
+        add("paybridge_inv", month, month_end(month), next_month(month))
 
     # The bank statement: every month from the start, for a company with stays.
     if bookings:
         for month in _months(start, today):
             ready = month.replace(day=BANK_CYCLE_END_DAY + 1)
-            if ready <= today:
-                add(Spec("bank_statement", f"bank_statement:{month:%Y-%m}",
-                         f"Bank statement {month:%B %Y}", ready, ready))
+            add("bank_statement", month, ready, ready)
     return list(specs.values())
 
 
@@ -347,81 +362,27 @@ async def bank_checklist(session: AsyncSession, doc: RentalExpectedDocument) -> 
         ).order_by(RentalPayment.paid_on, RentalPayment.id)
     )).all()
     lines: list[str] = []
-    cards = [p for p in rows if p.source == SOURCE_PAYBRIDGE_CARD]
+    cards = [p for p in rows if p.source == SOURCE_PAYBRIDGE_CARD and p.state != STATE_BANK_CONFIRMED]
     for p in rows:
         if p.source in (*PAYOUT_SOURCES, SOURCE_NB_TRANSFER, "eft", "refund"):
-            tick = "✓" if p.state == "bank_confirmed" else "○"
+            tick = "✓" if p.state == STATE_BANK_CONFIRMED else "○"
             amount = p.amount_net if p.amount_net is not None else p.amount_gross
-            lines.append(f"{tick} {p.paid_on:%d.%m.%Y} {p.source} {p.external_id or ''} {amount} {p.currency}".replace("  ", " "))
+            lines.append(f"{tick} {p.paid_on:%d.%m.%Y} {SOURCE_LABELS.get(p.source, p.source)} {p.external_id or ''} "
+                         f"{amount} {p.currency}".replace("  ", " "))
     if cards:
         total = sum((Decimal(p.amount_gross) for p in cards), Decimal("0"))
-        lines.append(f"○ {len(cards)} card payments ({total} {cards[0].currency} gross) "
-                     "arrive as NIGHTSB transfers, net of the card fee")
+        lines.append(f"○ Card payments not seen yet: {len(cards)}, {total} {cards[0].currency} before fees. "
+                     "They arrive as NIGHTSB transfers")
     bookings, _props = await _tenant_bookings(session, doc.tenant_id)
+    paid = await _paid_on(session, doc.tenant_id)
     for b in bookings:
+        if b.id in paid:
+            continue  # its payout is a line of its own above
         if _channel(b) in ("booking_com", "airbnb") and b.collection == rental_payments.COLLECTION_PLATFORM:
             paid_on = rental_payments.expected_payout(b, end)
             if paid_on and begin <= paid_on <= end:
                 lines.append(f"○ {paid_on:%d.%m.%Y} payout expected, {_channel(b)} #{b.id}")
     return lines
-
-
-# ── Tasks ─────────────────────────────────────────────────────────────────
-
-async def _bookings_text(session: AsyncSession, ids: list[int]) -> str:
-    out = []
-    for bid in ids[:12]:
-        b = await session.get(Booking, bid)
-        if b is not None:
-            out.append(f"#{b.id} {b.guest_name or 'Guest'} {b.check_in:%d.%m.}-{b.check_out:%d.%m.%Y}")
-    return "; ".join(out)
-
-
-async def task_text(session: AsyncSession, doc: RentalExpectedDocument) -> str:
-    rule = RULES[doc.rule]
-    parts = [
-        f"Where to get it: {rule.where}",
-        f"Where it goes: {target_folder(rule, doc.file_day)}. Upload it on Rentals > Payments "
-        "(Documents); the ERP names it, files it and closes this task.",
-    ]
-    if doc.booking_ids:
-        parts.append(f"Stays: {await _bookings_text(session, doc.booking_ids)}")
-    if doc.rule == "bank_statement":
-        lines = await bank_checklist(session, doc)
-        if lines:
-            parts.append("Should be on it:\n" + "\n".join(lines))
-    return "\n\n".join(parts)
-
-
-async def _sync_task(session: AsyncSession, tenant: Tenant, doc: RentalExpectedDocument) -> None:
-    now = datetime.utcnow()
-    task = await session.get(Task, doc.task_id) if doc.task_id else None
-    if doc.status == STATUS_OPEN:
-        if task is not None and task.completed_at is not None:
-            doc.status, doc.closed_at = STATUS_DONE, now
-            doc.closed_by_user_id = task.owner_user_id
-            doc.note = doc.note or "Task completed"
-        elif task is None and doc.task_made:
-            doc.status, doc.closed_at = STATUS_DONE, now
-            doc.note = doc.note or "Task deleted"
-        elif task is None:
-            owner = await owner_for(session, tenant, doc.owner_role)
-            if owner is None:
-                return
-            task = Task(
-                tenant_id=tenant.id, owner_user_id=owner, title=doc.title,
-                description=await task_text(session, doc),
-                due_date=datetime.combine(doc.due_on, time(9, 0)),
-                module="rentals", links=[PAGE], visibility="company",
-            )
-            session.add(task)
-            await session.flush()
-            doc.task_id, doc.task_made = task.id, True
-        doc.updated_at = now
-        session.add(doc)
-    elif task is not None and task.completed_at is None:
-        task.completed_at = now
-        session.add(task)
 
 
 # ── Mail ──────────────────────────────────────────────────────────────────
@@ -563,6 +524,7 @@ async def _record_mail_doc(
         doc = RentalExpectedDocument(
             tenant_id=tenant.id, rule=found.rule, dedupe_key=f"mail:{found.rule}:{found.ref}",
             title=f"{rule.label} {found.ref}", file_day=found.issued,
+            month=found.period or month_start(found.issued),
             available_from=found.issued, due_on=found.issued, owner_role=rule.owner,
         )
     doc.doc_ref = found.ref
@@ -585,29 +547,33 @@ async def _upsert(session: AsyncSession, tenant: Tenant, spec: Spec) -> None:
     if doc is None:
         session.add(RentalExpectedDocument(
             tenant_id=tenant.id, rule=spec.rule, dedupe_key=spec.key, title=spec.title,
-            property_id=spec.property_id, booking_ids=spec.booking_ids, file_day=spec.file_day,
-            available_from=spec.available_from,
-            due_on=spec.available_from + timedelta(days=rule.due_after), owner_role=rule.owner,
+            property_id=spec.property_id, booking_ids=spec.booking_ids, month=spec.month, file_day=spec.file_day,
+            available_from=spec.available_from, due_on=spec.due_on, owner_role=rule.owner,
         ))
     elif doc.status == STATUS_OPEN and sorted(doc.booking_ids or []) != sorted(spec.booking_ids):
-        doc.booking_ids = spec.booking_ids  # a stay added to the same payout
+        doc.booking_ids = spec.booking_ids  # a stay added to the same month
         doc.updated_at = datetime.utcnow()
         session.add(doc)
 
 
-async def _retire_airbnb_payouts(session: AsyncSession, tenant_id: int) -> None:
-    """Close what asks for a document Airbnb does not issue. Its task follows."""
+async def _clear_away(session: AsyncSession, tenant_id: int, planned: set[str]) -> None:
+    """Open rows the plan no longer asks for: a rule that is gone, a stay that
+    was cancelled, a payout that came a month later than expected. One nobody
+    touched says nothing and goes; one somebody did is closed when its rule is
+    gone, and otherwise left alone."""
     now = datetime.utcnow()
     for doc in (await session.exec(
         select(RentalExpectedDocument).where(
-            RentalExpectedDocument.tenant_id == tenant_id,
-            RentalExpectedDocument.rule == "airbnb_payout",
-            RentalExpectedDocument.status == STATUS_OPEN,
-        )
+            RentalExpectedDocument.tenant_id == tenant_id, RentalExpectedDocument.status == STATUS_OPEN)
     )).all():
-        doc.status, doc.closed_at, doc.updated_at = STATUS_DONE, now, now
-        doc.note = "Airbnb has no PDF for a single payout. The monthly report covers it."
-        session.add(doc)
+        if doc.dedupe_key in planned or doc.dedupe_key.startswith("mail:"):
+            continue
+        if doc.filing_id is None and not doc.note:
+            await session.delete(doc)
+        elif doc.rule in RETIRED or DAY_KEY.match(doc.dedupe_key):
+            doc.status, doc.closed_at, doc.updated_at = STATUS_DONE, now, now
+            session.add(doc)
+    await session.flush()
 
 
 async def _tenants_with_rentals(session: AsyncSession) -> list[int]:
@@ -617,6 +583,8 @@ async def _tenants_with_rentals(session: AsyncSession) -> list[int]:
 async def reconcile(session: AsyncSession, today: date, only: Optional[list[int]] = None) -> dict:
     """Plan, file what came by mail, keep tasks in step. Commits per company.
     `only` limits the pass to these companies (tests)."""
+    from app.services import rental_doc_intake, rental_document_tasks  # they build on this module
+
     report = {"planned": 0, "filed_from_mail": 0, "tasks": 0}
     # Ids, not rows: a commit or rollback for one company must not leave the
     # next one as an expired object (MissingGreenlet in an async session).
@@ -629,29 +597,25 @@ async def reconcile(session: AsyncSession, today: date, only: Optional[list[int]
                 continue
             start = ensure_docs_from(tenant, today)
             session.add(tenant)
-            for spec in await plan(session, tenant, start, today):
+            specs = await plan(session, tenant, start, today)
+            for spec in specs:
                 await _upsert(session, tenant, spec)
                 report["planned"] += 1
-            await _retire_airbnb_payouts(session, tenant.id)
             await session.flush()
-            queued = await file_mails(session, tenant, start)
+            # RENT-FIN-5: read by content first; what the readers do not know
+            # is still filed by its name.
+            queued = await rental_doc_intake.read_mails(session, tenant, start, today)
+            queued += await file_mails(session, tenant, start)
+            await rental_doc_intake.settle(session, tenant, today)
+            await _clear_away(session, tenant.id, {s.key for s in specs})
             report["filed_from_mail"] += len(queued)
-            docs = (await session.exec(
-                select(RentalExpectedDocument).where(
-                    RentalExpectedDocument.tenant_id == tenant.id,
-                    or_(RentalExpectedDocument.status == STATUS_OPEN,
-                        RentalExpectedDocument.task_id != None),  # noqa: E711
-                ).order_by(RentalExpectedDocument.id)
-            )).all()
-            before = sum(1 for d in docs if d.task_made)
-            for doc in docs:
-                await _sync_task(session, tenant, doc)
-            report["tasks"] += sum(1 for d in docs if d.task_made) - before
+            report["tasks"] += await rental_document_tasks.sync(session, tenant, today)
             await session.commit()
             accounting_filing.publish(queued)
         except Exception:
             logger.exception("Rental documents for company %s could not be planned", tid)
             await session.rollback()
+    report["filed_from_mail"] += await rental_doc_intake.read_other_companies(session, today, only)
     return report
 
 
@@ -659,15 +623,15 @@ async def reconcile(session: AsyncSession, today: date, only: Optional[list[int]
 
 def upload_name(doc: RentalExpectedDocument, original: str) -> str:
     rule = RULES[doc.rule]
-    period = doc.file_day.isoformat() if doc.rule in ("bk_payout", "airbnb_payout") \
-        else f"{doc.file_day:%Y-%m}"
-    return f"{rule.prefix}_{period}_{accounting_filing.safe_filename(original)}"
+    return f"{rule.prefix}_{doc.month:%Y-%m}_{accounting_filing.safe_filename(original)}"
 
 
 async def upload(
-    session: AsyncSession, doc: RentalExpectedDocument, *, filename: str, data: bytes, user_id: int
+    session: AsyncSession, doc: RentalExpectedDocument, *, filename: str, data: bytes, user_id: int,
+    move_from: Optional[str] = None,
 ) -> AccountingFiling:
-    """The file a person fetched: name it, file it, close the row and its task.
+    """The file a person fetched: name it, file it, close the row. `move_from`: it
+    lies in the accounting folder already and is moved.
     Commits; the caller publishes."""
     if doc.status != STATUS_OPEN:
         raise accounting_filing.FilingRefused("This document is already closed. Reopen it first.")
@@ -678,7 +642,7 @@ async def upload(
     tenant = await session.get(Tenant, doc.tenant_id)
     if accounting_filing.accounting_root(tenant) is None:
         raise accounting_filing.FilingRefused(
-            "No accounting folder is set for this company. Add it in Settings > Company."
+            f"No accounting folder is set for this company. Add it under {COMPANY_SETTINGS}."
         )
     if accounting_filing.outbox_root() is None:
         raise accounting_filing.FilingRefused("Filing is not set up on this installation.")
@@ -686,7 +650,7 @@ async def upload(
         session, tenant=tenant, kind=RULES[doc.rule].kind, day=doc.file_day,
         filename=upload_name(doc, filename),
         dedupe_key=f"rentaldoc:{doc.id}:{datetime.utcnow():%Y%m%d%H%M%S%f}",
-        data=data, user_id=user_id,
+        data=None if move_from else data, move_from=move_from, user_id=user_id,
     )
     assert filing is not None  # root and outbox checked above
     await close(session, doc, STATUS_FILED, user_id, filing_id=filing.id)
@@ -704,24 +668,21 @@ async def close(
     if note is not None:
         doc.note = note.strip() or None
     session.add(doc)
-    if doc.task_id:
-        task = await session.get(Task, doc.task_id)
-        if task is not None and task.completed_at is None:
-            task.completed_at = now
-            session.add(task)
+    await _tasks_follow(session, doc)
     await session.commit()
 
 
+async def _tasks_follow(session: AsyncSession, doc: RentalExpectedDocument) -> None:
+    from app.services import rental_document_tasks
+
+    await session.flush()
+    await rental_document_tasks.sync(session, await session.get(Tenant, doc.tenant_id))
+
+
 async def reopen(session: AsyncSession, doc: RentalExpectedDocument) -> None:
-    """Back to open; its task too (or a new one on the next pass)."""
+    """Back to open, and back on its month's task if the ERP had ticked it off."""
     doc.status, doc.closed_at, doc.closed_by_user_id = STATUS_OPEN, None, None
     doc.updated_at = datetime.utcnow()
-    if doc.task_id:
-        task = await session.get(Task, doc.task_id)
-        if task is not None:
-            task.completed_at = None
-            session.add(task)
-    else:
-        doc.task_made = False
     session.add(doc)
+    await _tasks_follow(session, doc)
     await session.commit()

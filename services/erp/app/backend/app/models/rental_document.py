@@ -13,11 +13,14 @@ three stays is one statement and one row; `booking_ids` says which stays.
 What a row is for is `rule` (see services/rental_documents.py, where the rules,
 their dates and the "where to get it" text live). A row is
 
-    open    expected, not here yet; it has a task with a due date and an owner
-    filed   the ERP put the document into the accountants' folder (from a mail
-            or an upload), `filing_id` says where
-    done    closed without a file from the ERP: filed by hand, not issued, or
-            the person deleted its task
+    open    expected, not here yet; its month's task names it
+    filed   the ERP put the document into the accountants' folder (from a mail,
+            a drop or the inbox folder), `filing_id` says where
+    done    closed without a file from the ERP: filed by hand, or not issued
+
+The reminder is ONE task per month and person (`RentalDocumentTask`), not one
+per row (RENT-FIN-5): a month has about seven documents, and seven tasks with
+four dates were seven things to tick for one visit to one page.
 
 `dedupe_key` is the idempotency, UNIQUE per company (the 15-B rule): the pass
 that plans the documents runs after every mail sync and must find its own rows
@@ -70,6 +73,9 @@ class RentalExpectedDocument(SQLModel, table=True):
 
     #: Which month folder it belongs in (the document's own date).
     file_day: date
+    #: The month the document is ABOUT (its first day): the commission for March
+    #: is issued in April and filed there, and belongs to March all the same.
+    month: date = Field(index=True)
     available_from: date
     due_on: date
     owner_role: str = Field(default=OWNER_DEFAULT)
@@ -84,18 +90,96 @@ class RentalExpectedDocument(SQLModel, table=True):
         default=None,
         sa_column=Column(Integer, ForeignKey("mails.id", ondelete="SET NULL"), nullable=True),
     )
-    task_id: Optional[int] = Field(
-        default=None,
-        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"),
-                         nullable=True, index=True),
-    )
-    #: Set once a task was made. A task is hard-deleted (into the trash), which
-    #: nulls `task_id`; without this flag the next pass could not tell "never
-    #: had one" from "the person deleted it" and would make it again.
-    task_made: bool = Field(default=False)
-
     note: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     closed_at: Optional[datetime] = None
     closed_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class RentalDocumentTask(SQLModel, table=True):
+    """The reminder for one month's documents, one per company and person.
+
+    The row outlives its task. A task is hard-deleted (into the trash), which
+    nulls `task_id`, and that is how a later pass knows the person wanted it
+    gone: it is not made again. `closed_by_erp` tells the ERP closing it with
+    the last document, which a document that comes later may undo, from a person
+    ticking it off, which nothing undoes."""
+    __tablename__ = "rental_document_tasks"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "month", "user_id", name="uq_rental_document_tasks_month_user"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    month: date
+    #: The list as the ERP wrote it last. A person who adds a line of their own
+    #: owns the text from then on.
+    written: str = Field(default="")
+    user_id: int = Field(sa_column=Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False))
+    task_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True),
+    )
+    closed_by_erp: bool = Field(default=False)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+#: How a document came in.
+ORIGIN_DROP = "drop"
+ORIGIN_MAIL = "mail"
+ORIGIN_INBOX = "inbox"
+
+#: What became of it.
+READ_FILED = "filed"            # read, and a copy went to the accountants' folder
+READ_NOTED = "noted"            # read, its figures are used, nothing (or nothing yet) to file
+READ_UNREADABLE = "unreadable"  # ours, but its numbers do not prove themselves
+READ_IGNORED = "ignored"        # a mail attachment that is none of ours
+
+
+class RentalDocumentRead(SQLModel, table=True):
+    """One file the ERP has read (RENT-FIN-5): what it is and what it says.
+
+    The memory that makes reading idempotent: the same bytes of the same company
+    are read once (`sha256`, UNIQUE per company), whichever way they came and
+    whatever they were called. `facts` is the reading itself
+    (services/rental_doc_reader.Reading.facts), kept because one document
+    explains another that may come weeks later: a fee invoice before the payout
+    it belongs to, a commission invoice before the payout statement."""
+    __tablename__ = "rental_document_reads"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "sha256", name="uq_rental_document_reads_tenant_sha"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    sha256: str
+    #: As it was called when it came. A label, never evidence.
+    filename: str
+    rule: str = Field(index=True)
+    #: The document's own number, where it has one.
+    number: Optional[str] = None
+    #: The platform's number of the listed property.
+    property_ref: Optional[str] = Field(default=None, index=True)
+    period_start: Optional[date] = None
+    period_end: Optional[date] = None
+    outcome: str = Field(default=READ_NOTED, index=True)
+    reason: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    facts: dict = Field(default_factory=dict, sa_column=Column(JSONB, nullable=False, server_default="{}"))
+    filing_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("accounting_filings.id", ondelete="SET NULL"),
+                         nullable=True, index=True),
+    )
+    mail_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("mails.id", ondelete="SET NULL"), nullable=True),
+    )
+    #: The draft made from a commission invoice that has to be paid.
+    incoming_invoice_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("incoming_invoices.id", ondelete="SET NULL"), nullable=True),
+    )
+    origin: str = Field(default=ORIGIN_DROP)
+    created_by_user_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=datetime.utcnow)

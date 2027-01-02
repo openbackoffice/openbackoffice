@@ -838,7 +838,11 @@ export interface AccountingFiling {
     | "proof_of_payment"
     | "expense_sheet"
     /** FIN-PL-1: `Profit_and_Loss_<yyyy>.xlsx`, the same way. */
-    | "profit_loss_sheet";
+    | "profit_loss_sheet"
+    /** RENT-FIN-5: `Rental_Payments_<yyyy>.xlsx`, the same way. */
+    | "rental_payments_sheet"
+    /** RENT-FIN-5: a file that leaves the accounting folder's inbox. */
+    | "inbox_done";
   action: "copy" | "move" | "replace";
   /** Full rclone path, file name included. */
   target: string;
@@ -3150,6 +3154,9 @@ export interface IntakeFolder {
   /** BOT-BELEG-1: set for a folder of receipts that are already paid ("tenant A
    *  card"). A cleanly read slip is booked as paid and filed by its date. */
   receipts_paid_by: string | null;
+  /** `documents`: an inbox whose files are recognised and put into their month
+   *  (RENT-FIN-5). `invoices`: a to-pay folder whose files become drafts. */
+  purpose: "invoices" | "documents";
   /** A `box:` folder: its files arrive on the server (the bot drops them),
    *  there is nothing in OneDrive to sync. */
   on_box: boolean;
@@ -3172,7 +3179,9 @@ export type IntakeFileStatus =
   | "pending"
   | "processed"
   | "not_an_invoice"
-  | "failed";
+  | "failed"
+  /** Only in a folder for documents: a person has to say what it is. */
+  | "unknown";
 
 /** One file the watcher has seen. Every outcome has a row, including the ones
  *  that produced no draft — otherwise "nothing was silently dropped" would be
@@ -3220,6 +3229,9 @@ export interface IntakeScanResult {
    *  means only the local mirror was read — the on-demand timer is missing, or
    *  it did not answer in time. */
   mirror_refreshed: boolean;
+  /** From folders for documents: recognised, and left for a person. */
+  filed: number;
+  unknown: number;
 }
 
 // ---- Expenses (EXP-1) ----
@@ -4697,6 +4709,9 @@ export interface RentalPaymentLine {
   mail_id: number | null;
   note: string | null;
   bank_confirmed_at: string | null;
+  /** The bank line behind the tick. Without one, a person ticked it. */
+  bank_line_on: string | null;
+  bank_line_amount: string | null;
   editable: boolean;
 }
 
@@ -4719,13 +4734,19 @@ export interface BookingMoney {
   payout_expected_on: string | null;
   link_sent_at: string | null;
   open_reviews: number;
+  /** The transfer that can take what is open as bank charges. */
+  charges_payment_id: number | null;
   payments: RentalPaymentLine[];
   bitcoin: { id: number; paid_on: string | null; amount: string; invoice_id: string | null }[];
 }
 
-/** RENT-FIN-1 walk-through: one line of Rentals → Payments, "What to chase". */
+/** One line of Rentals → Payments: what needs a person, and what only waits. */
 export interface RentalPaymentTodo {
-  kind: "overdue" | "due_soon" | "payout_late" | "check" | "unreadable_mail" | "unattached_payment";
+  kind:
+    | "overdue" | "payout_late" | "check" | "unreadable_mail" | "unattached_payment" | "inbox_file"
+    | "due_soon" | "payout_expected";
+  /** Nothing to do yet: the money is not due. */
+  waiting: boolean;
   tenant_id: number;
   booking_id: number | null;
   label: string;
@@ -4735,9 +4756,17 @@ export interface RentalPaymentTodo {
   on: string | null;
   /** check: the check-list item id; unreadable_mail: the mail-read id. */
   review_id: number | null;
+  /** check: what it is about, e.g. value_differs or bank_in_unknown. */
+  check_kind: string | null;
+  /** check: what "apply" would write. */
+  proposed_value: string | null;
   mail_id: number | null;
   /** unattached_payment: what to assign to a stay. */
   payment_id: number | null;
+  /** A balance that may be what the banks kept of this transfer. */
+  charges_payment_id: number | null;
+  /** inbox_file: a file in the accounting folder's inbox. */
+  inbox_file_id: number | null;
 }
 
 /** A booking an unmatched payment could belong to. */
@@ -4746,6 +4775,17 @@ export interface RentalStayChoice {
   label: string;
   /** The payment mail names this guest. */
   suggested: boolean;
+}
+
+/** RENT-FIN-5: what became of one dropped document. */
+export interface RentalDropResult {
+  name: string;
+  status: "filed" | "known" | "read" | "unreadable" | "unknown" | "refused";
+  label: string | null;
+  tenant_id: number | null;
+  filed_as: string | null;
+  done: string[];
+  attention: string[];
 }
 
 /** RENT-FIN-2: one document the accountants need for the rentals' money. */
@@ -4758,15 +4798,24 @@ export interface RentalDocument {
   doc_ref: string | null;
   /** open | filed | done */
   status: string;
+  /** What a person sees. */
+  state: "to_fetch" | "incomplete" | "filing" | "filed" | "failed" | "done";
+  /** One line beside it: where to get it, what is missing, why it failed. */
+  detail: string;
+  /** What a filed document says, where the ERP has read it. */
+  stays: number;
+  amount: string | null;
+  currency: string | null;
+  month: string;
   file_day: string;
   available_from: string;
   due_on: string;
   overdue: boolean;
   where: string;
+  hint: string;
   folder: string;
   bookings: { id: number; label: string }[];
   owner_name: string | null;
-  task_id: number | null;
   filing_status: string | null;
   filing_target: string | null;
   filing_error: string | null;
@@ -4774,4 +4823,17 @@ export interface RentalDocument {
   note: string | null;
   checklist: string[];
   closed_at: string | null;
+}
+
+/** RENT-FIN-5: one month's documents, over all companies the user holds. */
+export interface RentalDocumentMonth {
+  month: string;
+  previous: string | null;
+  next: string | null;
+  docs_done: number;
+  docs_total: number;
+  /** Payments that reach the bank account, and how many it has confirmed. */
+  payments_in: number;
+  payments_matched: number;
+  documents: RentalDocument[];
 }

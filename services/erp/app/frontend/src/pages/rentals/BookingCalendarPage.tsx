@@ -22,7 +22,9 @@ import { CalendarLegend, CalendarToolbar } from "@/components/calendar/CalendarT
 import {
   NUDGE_WEEKS, calendarWindow, fromISO, stepMonth, toISO, windowTitle, windowTitleShort,
 } from "@/lib/monthWindow";
+import { useAppliedTheme } from "@/lib/useAppearance";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { THEMES, hexToRgb, rgbToHex } from "@/lib/themeMath";
 import { appLocale } from "@/lib/regional";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import "@/styles/calendar-theme.css";
@@ -261,6 +263,20 @@ export default function BookingCalendarPage() {
     [colorOf],
   );
 
+  // A stay that is over is paler. The FILL is, with its label chosen for the paler
+  // one: lowered opacity took both, and the guest's name was 2.3 to 3.6 : 1 on all
+  // eight colours (2027-01-02).
+  const { card } = THEMES[useAppliedTheme()].surfaces;
+  const barOf = useMemo(
+    () => (b: Booking) => {
+      const fill = fillOf(b);
+      if (b.status !== "completed") return fill;
+      const under = hexToRgb(card);
+      return rgbToHex(hexToRgb(fill).map((v, i) => v * 0.65 + under[i] * 0.35));
+    },
+    [fillOf, card],
+  );
+
   // The timed check-in/out blocks belong to the week grid only; in the month
   // they would double every stay.
   const events = useMemo<CalendarEvent[]>(
@@ -273,7 +289,7 @@ export default function BookingCalendarPage() {
   const bars = useMemo<MonthBar[]>(
     () =>
       shown.map((b) => {
-        const color = fillOf(b);
+        const color = barOf(b);
         return {
           id: String(b.id),
           start: b.check_in,
@@ -292,12 +308,11 @@ export default function BookingCalendarPage() {
             // Derived from the fill — see readableOn. A fixed white failed AA
             // on most slots of the property palette.
             color: readableOn(color),
-            opacity: b.status === "completed" ? 0.65 : 1,
           },
           onClick: () => setSelected(b),
         };
       }),
-    [shown, fillOf],
+    [shown, barOf],
   );
 
   const { min, max } = useMemo(() => gridWindow(events), [events]);
@@ -488,7 +503,7 @@ export default function BookingCalendarPage() {
                   components={{ eventWrapper: StayBar, toolbar: () => null }}
                   onSelectEvent={(ev: CalendarEvent) => setSelected(ev.booking)}
                   eventPropGetter={(ev: CalendarEvent) => {
-                    const color = fillOf(ev.booking);
+                    const color = barOf(ev.booking);
                     // HK-1b: a check-in/out at the house rule is an OUTLINE (it is
                     // the default, not an agreement); an agreed time is solid.
                     // Outline rather than lowered opacity, which would drop the
@@ -514,7 +529,6 @@ export default function BookingCalendarPage() {
                         // literal and therefore the one thing the 14-D text scale
                         // cannot grow. The size belongs to `.rbc-event` in
                         // calendar-theme.css, in rem.
-                        opacity: ev.booking.status === "completed" ? 0.65 : 1,
                       },
                     };
                   }}

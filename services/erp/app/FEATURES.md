@@ -33,7 +33,10 @@ Switch each one on per installation; a user sees only what they hold.
 - **Rentals** — Properties, bookings and guest stays, with calendar feeds pulled
   from booking channels, automated guest messages, check-in and housekeeping
   lists opened from a QR code, inventory and indemnity forms, and optional
-  Bitcoin payment for website guests.
+  Bitcoin payment for website guests. **Drop in payout statements, commission
+  invoices and bank statements together**: each is recognised by its content,
+  filed, and matched with the stays and the bank account. Only what does not
+  agree is shown to you.
 
 - **Staff (HR)** — Employees, leave and sick leave by the local labour-law
   cycle, reviews, exit certificates, an annual-bonus run and self-service

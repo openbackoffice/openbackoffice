@@ -538,7 +538,7 @@ const ReplyEditor = forwardRef<ReplyEditorHandle, Props>(function ReplyEditor(
               type="button"
               onClick={editQuote}
               title="Move the quoted mail into the text, to shorten it or answer inside it"
-              className="px-2 py-1 hover:text-gray-900 max-md:min-h-[44px]"
+              className="px-2 py-1 hover:text-gray-900 max-md:min-h-[44px] max-md:min-w-[44px]"
             >
               Edit
             </button>
@@ -546,7 +546,7 @@ const ReplyEditor = forwardRef<ReplyEditorHandle, Props>(function ReplyEditor(
               type="button"
               onClick={() => onDraftChange({ quote_html: "" })}
               title="Send without the quoted mail"
-              className="px-2 py-1 hover:text-gray-900 max-md:min-h-[44px]"
+              className="px-2 py-1 hover:text-gray-900 max-md:min-h-[44px] max-md:min-w-[44px]"
             >
               Remove
             </button>

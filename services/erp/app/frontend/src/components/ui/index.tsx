@@ -708,6 +708,16 @@ export function PageHeader(props: PageHeaderProps) {
   return isMobile ? <PhoneHeader {...props} /> : <DesktopHeader {...props} />;
 }
 
+/** The box around the title and the company on a phone.
+ *
+ *  What is pressed is the `<select>` that lies over the company, 44px high. Centred
+ *  on it, it would reach out below the header once the company stands in the second
+ *  line, and take the taps of the tabs there. So it reaches further up than down, and
+ *  the box cuts off what sticks out: 46px beside the title, 44 under it. */
+const TITLE_AND_SCOPE =
+  "-ml-1 flex h-12 min-w-0 flex-wrap content-center items-center gap-x-2 overflow-hidden pl-1 " +
+  "[&_select]:-top-3.5 [&_select]:h-[54px] [&_select]:translate-y-0";
+
 /** ONE row of 48px, and then the content.
  *
  *  · The title, and beside it, quietly, which company.
@@ -718,6 +728,10 @@ export function PageHeader(props: PageHeaderProps) {
  *    placed by the `data-page-actions` rules in index.css, because that is where
  *    the thumb is and because one loud thing is easier to find than five.
  *  · Every other action waits behind the three dots.
+ *
+ *  Title and company stand side by side, and the company goes under the title where
+ *  the two do not fit (the operator, 2027-01-02). Both used to give way, and a phone of
+ *  320px said "Ma… Umo…". Two lines of 24px are the same 48.
  *
  *  A record shows the way back instead of the app's icons, and its name in full,
  *  however long it is. A name may take two lines; the name of a module never has
@@ -773,18 +787,19 @@ function PhoneHeader({ title, subtitle, actions, scope, meta }: PageHeaderProps)
     >
       <div className={cx("flex min-h-12", back ? "items-start" : "items-center gap-1")}>
         {back}
-        <h1
-          title={text}
-          className={cx(
-            "min-w-0 text-lg font-semibold text-gray-900",
-            back ? "flex-1 break-words py-2.5 [overflow-wrap:anywhere]" : "truncate",
-          )}
-        >
-          {title}
-        </h1>
-        {back
-          ? meta && <span className="ml-2 mt-3.5 flex-shrink-0">{meta}</span>
-          : scope && <div className="flex min-w-0 items-center pl-1">{scope}</div>}
+        <div className={back ? "contents" : TITLE_AND_SCOPE}>
+          <h1
+            title={text}
+            className={cx(
+              "min-w-0 text-lg font-semibold text-gray-900",
+              back ? "flex-1 break-words py-2.5 [overflow-wrap:anywhere]" : "truncate leading-6",
+            )}
+          >
+            {title}
+          </h1>
+          {!back && scope && <div className="flex h-6 min-w-0 items-center">{scope}</div>}
+        </div>
+        {back && meta && <span className="ml-2 mt-3.5 flex-shrink-0">{meta}</span>}
         {/* The margin is the air inside an icon. Without one it pulled the badge
             to the edge of the screen. */}
         <div className={cx("ml-auto flex flex-shrink-0 items-center", back ? "pt-1.5" : "", (!back || folded > 0) && "-mr-2.5")}>
